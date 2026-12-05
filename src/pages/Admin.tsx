@@ -29,7 +29,12 @@ async function ensureArtist(name: string): Promise<string> {
   const found = await findArtist(name)
   if (found) return found.id
   const made = await supabase!.from('artists').insert({ name }).select('id').single()
-  if (made.error) throw new Error(`Không tạo được nghệ sĩ "${name}": ${made.error.message}`)
+  if (made.error)
+    throw new Error(
+      /column "kind"/.test(made.error.message)
+        ? 'Cơ sở dữ liệu chưa cập nhật: chạy đoạn SQL bỏ cột "kind" trong Supabase (SQL Editor) rồi thử lại.'
+        : `Không tạo được nghệ sĩ "${name}": ${made.error.message}`,
+    )
   return made.data.id
 }
 
@@ -297,24 +302,35 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
     if (audio.size > 50 * 1024 * 1024) return setStatus({ busy: false, msg: 'File nhạc lớn hơn 50 MB.', ok: false })
 
     const db = supabase!
+    // Files uploaded so far, removed again if saving fails.
+    const uploaded: { bucket: 'audio' | 'images'; path: string }[] = []
+    const upload = async (bucket: 'audio' | 'images', f: File) => {
+      const res = await uploadFile(bucket, f)
+      uploaded.push({ bucket, path: res.path })
+      return res
+    }
+    let saved = false
+    let newAlbumId: string | null = null
     try {
-      setStatus({ busy: true, msg: 'Đang tải file nhạc lên…' })
-      const audioFile = await uploadFile('audio', audio)
-      let coverFile: { path: string; url: string } | null = null
-      if (cover) {
-        setStatus({ busy: true, msg: 'Đang tải ảnh bài hát…' })
-        coverFile = await uploadFile('images', cover)
-      }
-
-      setStatus({ busy: true, msg: 'Đang lưu thông tin…' })
+      // Artists first: a problem there shouldn't cost a 50 MB upload.
+      setStatus({ busy: true, msg: 'Đang kiểm tra nghệ sĩ…' })
       const performerIds: string[] = []
       for (const name of performers) performerIds.push(await ensureArtist(name))
 
+      setStatus({ busy: true, msg: 'Đang tải file nhạc lên…' })
+      const audioFile = await upload('audio', audio)
+      let coverFile: { path: string; url: string } | null = null
+      if (cover) {
+        setStatus({ busy: true, msg: 'Đang tải ảnh bài hát…' })
+        coverFile = await upload('images', cover)
+      }
+
+      setStatus({ busy: true, msg: 'Đang lưu thông tin…' })
       let album: string | null = null
       if (albumMode === 'existing') album = albumId
       if (albumMode === 'new') {
-        const ownerId = await ensureArtist(owner)
-        const albumCover = newAlbumCover ? await uploadFile('images', newAlbumCover) : null
+        const ownerId = performerIds[performers.indexOf(owner)] ?? (await ensureArtist(owner))
+        const albumCover = newAlbumCover ? await upload('images', newAlbumCover) : null
         const made = await db
           .from('albums')
           .insert({
@@ -328,7 +344,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
           .select('id')
           .single()
         if (made.error) throw new Error(made.error.message)
-        album = made.data.id
+        album = newAlbumId = made.data.id
       }
 
       const song = await db
@@ -350,13 +366,25 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
       const links = await db
         .from('song_artists')
         .insert(performerIds.map((artist_id, position) => ({ song_id: song.data.id, artist_id, position })))
-      if (links.error) throw new Error(links.error.message)
+      if (links.error) {
+        await db.from('songs').delete().eq('id', song.data.id)
+        throw new Error(links.error.message)
+      }
+      saved = true
 
       setStatus({ busy: false, msg: `Đã thêm "${title.trim()}".`, ok: true })
       reset()
       await onSaved()
     } catch (err) {
       setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      if (!saved) {
+        // Don't leave half a song behind: the new album and the uploaded files.
+        if (newAlbumId) await db.from('albums').delete().eq('id', newAlbumId)
+        for (const bucket of ['audio', 'images'] as const) {
+          const paths = uploaded.filter((u) => u.bucket === bucket).map((u) => u.path)
+          if (paths.length) await db.storage.from(bucket).remove(paths)
+        }
+      }
     }
   }
 
