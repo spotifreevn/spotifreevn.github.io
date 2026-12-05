@@ -101,7 +101,7 @@ export default function PlaylistPage() {
           </button>
           {menuOpen && (
             <div
-              className="absolute top-10 left-0 z-30 w-56 rounded-md bg-[#282828] p-1 text-sm shadow-2xl"
+              className="absolute top-10 left-0 z-30 w-56 rounded-xl bg-[#1d1d27] p-1.5 text-sm shadow-2xl ring-1 ring-white/10"
               onMouseLeave={() => setMenuOpen(false)}
             >
               <button

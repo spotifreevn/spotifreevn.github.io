@@ -113,7 +113,7 @@ export function PlaylistCover({ playlist, className = '' }: { playlist: Playlist
 
   if (!tracks.length) {
     return (
-      <div className={`@container flex shrink-0 items-center justify-center rounded bg-[#282828] ${className}`}>
+      <div className={`@container flex shrink-0 items-center justify-center rounded bg-[#1d1d27] ${className}`}>
         <Music className="h-[36cqw] w-[36cqw] text-subdued" />
       </div>
     )

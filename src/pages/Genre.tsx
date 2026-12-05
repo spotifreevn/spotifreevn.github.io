@@ -33,8 +33,8 @@ export default function GenrePage() {
   return (
     <div className="pb-10">
       <header
-        className="grain relative isolate overflow-hidden px-4 pt-20 pb-8 md:px-6 md:pt-28"
-        style={{ background: `linear-gradient(to bottom, ${genre.color}, color-mix(in srgb, ${genre.color} 40%, #121212))` }}
+        className="grain relative isolate min-h-[300px] overflow-hidden px-4 pt-24 pb-8 md:min-h-[360px] md:rounded-t-[var(--radius-panel)] md:px-7 md:pt-32"
+        style={{ background: `linear-gradient(150deg, ${genre.color}, color-mix(in srgb, ${genre.color} 30%, transparent) 80%)` }}
       >
         {/* Fan of album covers on the right, like a playlist cover collage. */}
         <div className="pointer-events-none absolute top-10 -right-10 hidden md:block">
@@ -44,12 +44,16 @@ export default function GenrePage() {
               className="absolute"
               style={{ right: 40 + i * 110, top: i * 18, transform: `rotate(${(i - 1) * 8}deg)` }}
             >
-              <Cover spec={a.cover} eager className="h-44 w-44 shadow-[0_12px_40px_rgba(0,0,0,0.5)]" />
+              <Cover spec={a.cover} eager className="h-48 w-48 rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] ring-1 ring-white/10" />
             </div>
           ))}
         </div>
-        <div className="relative text-sm font-semibold">Thể loại</div>
-        <h1 className="relative mt-2 text-5xl font-extrabold tracking-tighter md:text-7xl xl:text-8xl">{genre.name}</h1>
+        <span className="relative inline-block rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
+          Thể loại
+        </span>
+        <h1 className="fade-up relative mt-3 max-w-[60%] text-5xl leading-[0.95] font-black tracking-[-0.045em] drop-shadow-lg md:text-7xl xl:text-[96px]">
+          {genre.name}
+        </h1>
         <div className="relative mt-3 text-sm text-white/85">
           {artistItems.length} nghệ sĩ • {genreAlbums.length} bản phát hành • {tracks.length} bài hát
         </div>

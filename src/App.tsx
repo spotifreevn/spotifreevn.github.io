@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { useCoverColor } from './lib/color'
+import { useTrack } from './store/tracks'
 import { Route, Routes, useLocation } from 'react-router'
 import { FullPlayer, MiniPlayer, MobileNav } from './components/Mobile'
 import { NowPlayingPanel } from './components/NowPlayingPanel'
@@ -40,9 +42,10 @@ export default function App() {
   useKeyboardShortcuts()
 
   return (
-    <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] md:gap-2 md:p-2 md:pt-2">
+    <div className="relative isolate flex h-full flex-col pt-[env(safe-area-inset-top)] md:gap-3 md:p-3">
+      <Aurora />
       {isElectron && <TitleBar />}
-      <div className="flex min-h-0 flex-1 md:gap-2">
+      <div className="flex min-h-0 flex-1 md:gap-3">
         <Sidebar />
         <main
           ref={mainRef}
@@ -50,7 +53,7 @@ export default function App() {
             const scrolled = e.currentTarget.scrollTop > 40
             if (scrolled !== useUi.getState().scrolled) useUi.setState({ scrolled })
           }}
-          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface md:rounded-xl"
+          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface/70 md:glass md:rounded-[var(--radius-panel)]"
         >
           <TopBar />
           <div className="-mt-16">
@@ -86,6 +89,13 @@ export default function App() {
       <EditPlaylistModal />
     </div>
   )
+}
+
+/** Soft glows behind everything, tinted by the playing song's artwork. */
+function Aurora() {
+  const track = useTrack(usePlayer((s) => s.currentId))
+  const color = useCoverColor(track?.cover)
+  return <div className="aurora" style={{ '--tint': track ? color : undefined } as CSSProperties} aria-hidden />
 }
 
 function useKeyboardShortcuts() {

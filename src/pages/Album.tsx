@@ -1,7 +1,7 @@
 import { ExternalLink, Heart } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
-import { PlayButton } from '../components/Buttons'
+import { GlassIconButton, PlayButton } from '../components/Buttons'
 import { ContextCard, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
@@ -46,7 +46,7 @@ export default function AlbumPage() {
         backdrop={album.cover.image}
         kind={album.type}
         title={album.title}
-        cover={<Cover spec={album.cover} eager className="h-full w-full rounded-lg" />}
+        cover={<Cover spec={album.cover} eager className="h-full w-full rounded-none" />}
         meta={
           <>
             <Cover spec={artist.cover} round className="h-6 w-6" />
@@ -70,14 +70,13 @@ export default function AlbumPage() {
           playing={playing}
           onClick={() => usePlayer.getState().playContextOrToggle(album.trackIds, context)}
         />
-        <button
-          aria-label={saved ? 'Xóa khỏi Thư viện' : 'Lưu vào Thư viện'}
-          title={saved ? 'Xóa khỏi Thư viện' : 'Lưu vào Thư viện'}
+        <GlassIconButton
+          label={saved ? 'Xóa khỏi Thư viện' : 'Lưu vào Thư viện'}
+          active={saved}
           onClick={() => toast(useLibrary.getState().toggleSaveAlbum(id) ? 'Đã lưu vào Thư viện' : 'Đã xóa khỏi Thư viện')}
-          className={`transition hover:scale-105 ${saved ? 'text-accent' : 'text-subdued hover:text-white'}`}
         >
-          <Heart size={32} fill={saved ? 'currentColor' : 'none'} />
-        </button>
+          <Heart size={22} fill={saved ? 'currentColor' : 'none'} />
+        </GlassIconButton>
         {album.sourceUrl && (
           <a
             href={album.sourceUrl}
@@ -92,7 +91,7 @@ export default function AlbumPage() {
 
       <TrackList rows={rows} context={context} showAlbum={false} showCover={false} />
 
-      <div className="px-4 pt-8 text-xs leading-relaxed text-subdued md:px-6">
+      <div className="px-4 pt-8 text-xs leading-relaxed text-subdued md:px-7">
         {licenses.length === 0 && (
           <div>
             {album.year && `${album.year} `}© {artist.name}. Phát trực tiếp từ MV chính thức trên YouTube.

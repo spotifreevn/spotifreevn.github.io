@@ -198,7 +198,7 @@ function MiniPlayerWindow() {
   return (
     <div
       className="flex h-full flex-col gap-3 p-4 font-sans"
-      style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 70%, #121212), #121212)` }}
+      style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 70%, #0e0e14), #0e0e14)` }}
     >
       <Cover spec={track.cover} eager className="mx-auto aspect-square min-h-0 w-full max-w-[260px] flex-1 rounded-lg shadow-xl" />
       <div className="flex items-center justify-between gap-2">

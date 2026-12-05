@@ -38,20 +38,20 @@ export function PlayerBar() {
 
   return (
     <footer
-      className="grid h-[76px] shrink-0 grid-cols-[minmax(180px,1fr)_minmax(320px,2fr)_minmax(180px,1fr)] items-center gap-4 rounded-xl px-3 transition-colors duration-700"
+      className="glass grid h-[84px] shrink-0 grid-cols-[minmax(200px,1fr)_minmax(320px,2fr)_minmax(200px,1fr)] items-center gap-4 rounded-[var(--radius-panel)] px-4 transition-colors duration-700"
       style={{
-        background: track
-          ? `linear-gradient(90deg, color-mix(in srgb, ${color} 38%, #0c0c0c), #0c0c0c 55%)`
-          : '#0c0c0c',
+        backgroundImage: track
+          ? `linear-gradient(90deg, color-mix(in srgb, ${color} 34%, transparent), transparent 45%)`
+          : undefined,
       }}
     >
       <div className="flex min-w-0 items-center gap-3">
         {!track && <span className="text-sm text-subdued">Chọn một bài hát để bắt đầu nghe</span>}
         {track && (
           <>
-            <Cover spec={track.cover} eager className="h-14 w-14 rounded-lg shadow-lg" />
+            <Cover spec={track.cover} eager className="h-14 w-14 rounded-xl shadow-[0_6px_20px_rgba(0,0,0,0.5)]" />
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-white">
+              <div className="truncate text-[15px] font-semibold text-white">
                 {track.albumId ? (
                   <Link to={`/album/${track.albumId}`} className="hover:underline">
                     {track.title}
@@ -100,7 +100,7 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
 
   return (
     <div className={`flex flex-col items-center gap-1 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-6">
         <IconButton label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'} active={shuffle} onClick={toggleShuffle}>
           <Shuffle size={16} />
         </IconButton>
@@ -110,9 +110,9 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
         <button
           aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
           onClick={toggle}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
+          className="bg-brand flex h-10 w-10 items-center justify-center rounded-full text-[#04130d] shadow-glow transition hover:scale-[1.07] hover:brightness-110 active:scale-95"
         >
-          {isPlaying ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" className="ml-0.5" />}
+          {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
         </button>
         <IconButton label="Tiếp" onClick={() => next()}>
           <SkipForward size={18} fill="currentColor" />
@@ -127,7 +127,7 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
       </div>
       <div className="flex w-full max-w-[720px] items-center gap-2 text-xs text-subdued tabular-nums">
         <span className="w-10 text-right">{formatTime(currentTime)}</span>
-        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} className="flex-1" />
+        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} className="brand flex-1" />
         <span className="w-10">{formatTime(duration || undefined)}</span>
       </div>
     </div>

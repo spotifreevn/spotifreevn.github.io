@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Chip, ContextCard, HeroBanner, QuickTile, Shelf } from '../components/Card'
+import { Chip, ContextCard, GenreTile, HeroBanner, QuickTile, Shelf } from '../components/Card'
 import { LIKED_CONTEXT, useResolveContext, type ResolvedContext } from '../components/contexts'
 import {
   albumsByGenre,
@@ -9,6 +9,7 @@ import {
   featuredArtists,
   genreById,
   tracksByArtist,
+  tracksByGenre,
   vnGenres,
 } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
@@ -63,18 +64,21 @@ export default function Home() {
 
   const heroItem = hero ? resolve(artistCtx(hero.id, hero.name)) : null
 
+  const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })
+
   return (
-    <div className="relative pb-6">
+    <div className="relative pb-8">
       {/* Color wash behind the top of the page, taken from the featured artist. */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[420px] transition-colors duration-700"
-        style={{ background: `linear-gradient(to bottom, ${heroColor}, transparent)` }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] transition-colors duration-700"
+        style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${heroColor} 55%, transparent), transparent)` }}
       />
 
-      <div className="relative px-4 pt-16 md:px-6 md:pt-20">
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">{greeting()}</h1>
-        </div>
+      <div className="relative px-4 pt-20 md:px-7">
+        <header className="fade-up mb-5">
+          <div className="text-[13px] font-semibold text-white/60 first-letter:uppercase">{today}</div>
+          <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.04em] md:text-[46px]">{greeting()}</h1>
+        </header>
 
         <div className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
           <Chip to="/" active>
@@ -88,7 +92,7 @@ export default function Home() {
         </div>
 
         {heroItem && hero && (
-          <div className="mb-8">
+          <div className="fade-up mb-9" style={{ animationDelay: '60ms' }}>
             <HeroBanner
               item={heroItem}
               cover={hero.cover}
@@ -99,7 +103,8 @@ export default function Home() {
           </div>
         )}
 
-        <div className="mb-10 grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-3 2xl:grid-cols-4">
+        <div className="mb-3 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Nghe tiếp</div>
+        <div className="mb-11 grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-3 2xl:grid-cols-4">
           {resolveAll(quick).map((item) => (
             <QuickTile key={`${item.ctx.type}:${item.ctx.id}`} item={item} />
           ))}
@@ -108,7 +113,7 @@ export default function Home() {
 
       <div className="relative">
         {recent.length > 0 && (
-          <Shelf title="Nghe gần đây">
+          <Shelf title="Nghe gần đây" subtitle="Lịch sử của bạn">
             {resolveAll(recent.slice(0, 12)).map((item) => (
               <ContextCard key={`${item.ctx.type}:${item.ctx.id}`} item={item} />
             ))}
@@ -127,7 +132,25 @@ export default function Home() {
           ))}
         </Shelf>
 
-        <Shelf title="Nghệ sĩ Việt nổi bật">
+        <section className="mb-11 px-4 md:px-7">
+          <div className="mb-1 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Theo tâm trạng</div>
+          <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">Khám phá thể loại</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+            {vnGenres.map((g) => (
+              <GenreTile
+                key={g.id}
+                to={`/genre/${g.id}`}
+                name={g.name}
+                color={g.color}
+                cover={albumsByGenre(g.id)[0]?.cover}
+                count={`${tracksByGenre(g.id).length} bài hát`}
+                className="aspect-[1.55]"
+              />
+            ))}
+          </div>
+        </section>
+
+        <Shelf title="Nghệ sĩ Việt nổi bật" subtitle="Hôm nay">
           {resolveAll(artistsToday.slice(0, 16).map((a) => artistCtx(a.id, a.name))).map((item) => (
             <ContextCard key={item.ctx.id} item={item} />
           ))}
@@ -149,24 +172,27 @@ export default function Home() {
           )
         })}
 
-        <div className="mx-4 mt-6 mb-6 border-t border-white/10 pt-8 md:mx-6">
-          <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">Nhạc quốc tế tự do</h2>
-          <p className="mt-1 text-sm text-subdued">
-            Nghệ sĩ độc lập phát hành theo Creative Commons — nghe trọn bài, cả khi khóa màn hình.
-          </p>
+        <div className="glass-soft mx-4 mt-4 mb-9 rounded-[26px] pt-7 md:mx-7">
+          <div className="px-6 md:px-7">
+            <div className="mb-1 text-[11px] font-bold tracking-[0.16em] text-accent uppercase">Creative Commons</div>
+            <h2 className="text-2xl font-black tracking-[-0.03em] md:text-3xl">Nhạc quốc tế tự do</h2>
+            <p className="mt-1 mb-6 max-w-xl text-sm text-subdued">
+              Nghệ sĩ độc lập khắp thế giới — nghe trọn bài, không quảng cáo, cả khi khóa màn hình.
+            </p>
+          </div>
+          <div className="-mx-0">
+            <Shelf title="Mix quốc tế">
+              {resolveAll(ccGenres.map((g) => genreCtx(g.id, g.name))).map((item) => (
+                <ContextCard key={item.ctx.id} item={item} />
+              ))}
+            </Shelf>
+            <Shelf title="Album nổi bật">
+              {resolveAll(featuredAlbums.map((a) => albumCtx(a.id, a.title))).map((item) => (
+                <ContextCard key={item.ctx.id} item={item} />
+              ))}
+            </Shelf>
+          </div>
         </div>
-
-        <Shelf title="Mix quốc tế">
-          {resolveAll(ccGenres.map((g) => genreCtx(g.id, g.name))).map((item) => (
-            <ContextCard key={item.ctx.id} item={item} />
-          ))}
-        </Shelf>
-
-        <Shelf title="Album quốc tế nổi bật">
-          {resolveAll(featuredAlbums.map((a) => albumCtx(a.id, a.title))).map((item) => (
-            <ContextCard key={item.ctx.id} item={item} />
-          ))}
-        </Shelf>
 
         <Credits />
       </div>
@@ -176,7 +202,7 @@ export default function Home() {
 
 export function Credits() {
   return (
-    <footer className="mx-4 mt-4 space-y-2 border-t border-white/10 pt-6 text-xs leading-relaxed text-subdued md:mx-6">
+    <footer className="mx-4 mt-2 space-y-2 border-t border-white/[0.07] pt-6 text-xs leading-relaxed text-subdued md:mx-7">
       <p>
         Nhạc Việt trên Spotifree được phát trực tiếp từ MV chính thức trên kênh YouTube của nghệ sĩ và hãng đĩa, qua
         trình phát YouTube nhúng. Spotifree không lưu trữ hay sao chép nhạc. Thông tin bài hát và ảnh bìa lấy từ Apple

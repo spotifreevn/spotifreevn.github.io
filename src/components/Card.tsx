@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useCoverColor } from '../lib/color'
@@ -43,13 +43,15 @@ export function Shelf({
   }
 
   return (
-    <section className="group/shelf mb-8 md:mb-10">
-      <div className="mb-3 flex items-end justify-between gap-4 px-4 md:px-6">
+    <section className="mb-9 md:mb-11">
+      <div className="mb-3 flex items-end justify-between gap-4 px-4 md:px-7">
         <div className="min-w-0">
-          {subtitle && <div className="text-sm text-subdued">{subtitle}</div>}
-          <h2 className="truncate text-xl font-bold tracking-tight md:text-2xl">
+          {subtitle && (
+            <div className="mb-1 truncate text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">{subtitle}</div>
+          )}
+          <h2 className="truncate text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">
             {to ? (
-              <Link to={to} className="hover:underline">
+              <Link to={to} className="transition hover:text-accent">
                 {title}
               </Link>
             ) : (
@@ -59,11 +61,14 @@ export function Shelf({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {to && (
-            <Link to={to} className="text-sm font-semibold text-subdued hover:text-white hover:underline">
-              Hiện tất cả
+            <Link
+              to={to}
+              className="flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
+            >
+              Xem tất cả <ArrowRight size={14} />
             </Link>
           )}
-          <div className="hidden gap-1 md:flex">
+          <div className="hidden gap-1.5 md:flex">
             <ArrowButton label="Cuộn trái" disabled={edges.start} onClick={() => scrollBy(-1)}>
               <ChevronLeft size={18} />
             </ArrowButton>
@@ -76,7 +81,7 @@ export function Shelf({
       <div
         ref={rowRef}
         onScroll={update}
-        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-2 md:scroll-px-6 md:px-3"
+        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-2 pt-1 pb-2 md:scroll-px-7 md:gap-2 md:px-4"
       >
         {children}
       </div>
@@ -100,72 +105,64 @@ function ArrowButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-white/10"
+      className="glass-soft flex h-8 w-8 items-center justify-center rounded-full transition enabled:hover:bg-white/15 disabled:opacity-30"
     >
       {children}
     </button>
   )
 }
 
-/** Album / artist / playlist card with a hover play button. */
+/** Album / artist / playlist card: artwork that lifts on hover, with a play button. */
 export function ContextCard({ item, subtitle }: { item: ResolvedContext; subtitle?: string }) {
   const { playing } = useContextState(item.ctx.type, item.ctx.id)
   const playContextOrToggle = usePlayer((s) => s.playContextOrToggle)
+  const shape = item.round ? 'rounded-full' : 'rounded-xl'
   return (
     <Link
       to={item.to}
-      className="group w-[42vw] max-w-[200px] shrink-0 snap-start rounded-xl p-2.5 transition-colors duration-300 hover:bg-white/[0.07] md:w-[188px] md:p-3"
+      className="group lift w-[42vw] max-w-[196px] shrink-0 snap-start rounded-2xl p-2.5 hover:bg-white/[0.06] md:w-[180px] md:p-3"
     >
       <div className="relative mb-3">
-        {item.cover(
-          `aspect-square w-full shadow-card transition-transform duration-300 group-hover:scale-[1.02] ${
-            item.round ? '' : 'rounded-lg'
-          }`,
-        )}
+        {item.cover(`aspect-square w-full shadow-card ${shape}`)}
+        <div className={`pointer-events-none absolute inset-0 ring-1 ring-white/10 ring-inset ${shape}`} />
         <div
           className={`absolute right-2 bottom-2 transition-all duration-300 ${
             playing
               ? 'translate-y-0 opacity-100'
-              : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100'
+              : 'translate-y-3 opacity-0 group-hover:translate-y-0 group-hover:opacity-100'
           }`}
         >
           {item.ids.length > 0 && (
-            <PlayButton
-              playing={playing}
-              onClick={() => playContextOrToggle(item.ids, item.ctx)}
-              className="shadow-xl shadow-black/50"
-            />
+            <PlayButton playing={playing} onClick={() => playContextOrToggle(item.ids, item.ctx)} />
           )}
         </div>
       </div>
-      <div className={`truncate font-semibold ${item.round ? 'text-center' : ''}`}>{item.title}</div>
-      <div className={`mt-1 line-clamp-2 text-sm text-subdued ${item.round ? 'text-center' : ''}`}>
+      <div className={`truncate text-[15px] font-semibold ${item.round ? 'text-center' : ''}`}>{item.title}</div>
+      <div className={`mt-0.5 line-clamp-2 text-[13px] leading-snug text-subdued ${item.round ? 'text-center' : ''}`}>
         {subtitle ?? item.subtitle}
       </div>
     </Link>
   )
 }
 
-/** Compact horizontal tile used in the greeting grid on the home page. */
+/** Compact tile for the "jump back in" grid on the home page. */
 export function QuickTile({ item }: { item: ResolvedContext }) {
   const { playing } = useContextState(item.ctx.type, item.ctx.id)
   const playContextOrToggle = usePlayer((s) => s.playContextOrToggle)
   return (
     <Link
       to={item.to}
-      className="group flex h-14 items-center gap-3 overflow-hidden rounded-lg bg-white/[0.08] pr-2 backdrop-blur-sm transition-colors duration-300 hover:bg-white/[0.16] md:h-16 md:pr-3"
+      className="group glass-soft flex h-[60px] items-center gap-3 overflow-hidden rounded-xl pr-2 transition hover:bg-white/[0.1] md:h-[68px] md:pr-3"
     >
-      {item.cover('h-14 w-14 rounded-none shadow-lg md:h-16 md:w-16')}
-      <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-bold md:text-[15px]">
-        {item.title}
-      </span>
+      {item.cover(`h-[60px] w-[60px] shadow-lg md:h-[68px] md:w-[68px] ${item.round ? 'rounded-none' : 'rounded-none'}`)}
+      <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug font-bold md:text-[15px]">{item.title}</span>
       {item.ids.length > 0 && (
         <span className="hidden md:block">
           <PlayButton
             size="sm"
             playing={playing}
             onClick={() => playContextOrToggle(item.ids, item.ctx)}
-            className={`shadow-lg transition-all duration-300 ${playing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+            className={`transition-all duration-300 ${playing ? 'opacity-100' : 'scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100'}`}
           />
         </span>
       )}
@@ -173,7 +170,7 @@ export function QuickTile({ item }: { item: ResolvedContext }) {
   )
 }
 
-/** Large featured banner: blurred artwork backdrop, cover, title and a play button. */
+/** Magazine-style spotlight: blurred artwork, the artwork itself fading in from the right, big title. */
 export function HeroBanner({
   item,
   cover,
@@ -193,59 +190,110 @@ export function HeroBanner({
 
   return (
     <div
-      className="grain relative isolate overflow-hidden rounded-2xl"
-      style={{ background: `linear-gradient(120deg, ${color}, color-mix(in srgb, ${color} 30%, #0a0a0a))` }}
+      className="grain relative isolate overflow-hidden rounded-[28px] ring-1 ring-white/[0.07]"
+      style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${color} 75%, #0a0a0f), #0a0a0f 85%)` }}
     >
       {cover.image && (
-        <img
-          src={cover.image}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-40 blur-3xl"
-        />
+        <>
+          <img
+            src={cover.image}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 -z-20 h-full w-full scale-125 object-cover opacity-30 blur-3xl"
+          />
+          {/* Phones: the artwork fills the banner behind the text. */}
+          <img
+            src={cover.image}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 -z-10 h-full w-full object-cover opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent_85%)] sm:hidden"
+          />
+          {/* Larger screens: the artwork itself, fading into the banner on its left edge. */}
+          <img
+            src={cover.image}
+            alt=""
+            aria-hidden
+            className="absolute inset-y-0 right-0 -z-10 hidden h-full w-[52%] object-cover [mask-image:linear-gradient(to_left,black_45%,transparent)] sm:block"
+          />
+        </>
       )}
-      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center md:gap-8 md:p-8">
-        <Link to={item.to} className="shrink-0 self-start">
-          {item.cover('h-36 w-36 rounded-xl shadow-[0_12px_40px_rgba(0,0,0,0.55)] md:h-48 md:w-48')}
+      <div className="flex min-h-[260px] flex-col justify-end gap-4 p-6 sm:max-w-[60%] md:min-h-[320px] md:p-10">
+        <div className="flex w-fit items-center gap-2 rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] text-white/85 uppercase backdrop-blur">
+          <span className="bg-brand h-1.5 w-1.5 rounded-full" />
+          {eyebrow}
+        </div>
+        <Link to={item.to}>
+          <h2 className="line-clamp-2 text-4xl leading-[1.02] font-black tracking-[-0.04em] drop-shadow-lg hover:underline md:text-6xl xl:text-7xl">
+            {item.title}
+          </h2>
         </Link>
-        <div className="min-w-0">
-          <div className="text-xs font-bold tracking-[0.18em] text-white/70 uppercase">{eyebrow}</div>
-          <Link to={item.to}>
-            <h2 className="mt-2 line-clamp-2 text-3xl leading-tight font-extrabold tracking-tight hover:underline md:text-5xl">
-              {item.title}
-            </h2>
+        <p className="line-clamp-2 text-sm text-white/75 md:text-base">{description}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => playContextOrToggle(item.ids, item.ctx)}
+            className="bg-brand flex items-center gap-2 rounded-full py-3 pr-6 pl-5 text-sm font-bold text-[#04130d] shadow-glow transition hover:scale-[1.04] hover:brightness-110 active:scale-95"
+          >
+            {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+            {playing ? 'Tạm dừng' : 'Phát ngay'}
+          </button>
+          <Link
+            to={item.to}
+            className="rounded-full bg-white/10 px-6 py-3 text-sm font-bold ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20"
+          >
+            {moreLabel}
           </Link>
-          <p className="mt-2 line-clamp-2 text-sm text-white/75 md:text-base">{description}</p>
-          <div className="mt-5 flex items-center gap-3">
-            <button
-              onClick={() => playContextOrToggle(item.ids, item.ctx)}
-              className="rounded-full bg-accent px-7 py-3 text-sm font-bold text-black transition hover:scale-105 hover:bg-accent-hover active:scale-95"
-            >
-              {playing ? 'Tạm dừng' : 'Phát ngay'}
-            </button>
-            <Link
-              to={item.to}
-              className="rounded-full border border-white/30 px-6 py-3 text-sm font-bold transition hover:scale-105 hover:border-white"
-            >
-              {moreLabel}
-            </Link>
-          </div>
         </div>
       </div>
     </div>
   )
 }
 
-/** Small rounded pill (genre filters, quick links). */
+/** Rounded pill (genre filters, quick links). */
 export function Chip({ to, active, children }: { to: string; active?: boolean; children: ReactNode }) {
   return (
     <Link
       to={to}
-      className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
-        active ? 'bg-white text-black' : 'bg-white/[0.09] hover:bg-white/[0.16]'
+      className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap transition ${
+        active ? 'bg-brand text-[#04130d] shadow-glow' : 'glass-soft text-white/90 hover:bg-white/[0.1]'
       }`}
     >
       {children}
+    </Link>
+  )
+}
+
+/** Genre / mood tile: the genre's color as a gradient, with its top artwork tilted in the corner. */
+export function GenreTile({
+  to,
+  name,
+  color,
+  cover,
+  count,
+  className = '',
+}: {
+  to: string
+  name: string
+  color: string
+  cover?: CoverSpec
+  count?: string
+  className?: string
+}) {
+  return (
+    <Link
+      to={to}
+      className={`group lift relative isolate block overflow-hidden rounded-2xl p-4 ring-1 ring-white/10 ring-inset ${className}`}
+      style={{ background: `linear-gradient(140deg, ${color}, color-mix(in srgb, ${color} 35%, #0a0a0f))` }}
+    >
+      <div className="relative z-10 text-lg leading-tight font-extrabold tracking-[-0.02em] md:text-xl">{name}</div>
+      {count && <div className="relative z-10 mt-1 text-xs font-medium text-white/70">{count}</div>}
+      {cover?.image && (
+        <img
+          src={cover.image}
+          alt=""
+          loading="lazy"
+          className="absolute -right-4 -bottom-3 h-[62%] w-auto rotate-[22deg] rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-transform duration-500 group-hover:rotate-[14deg] group-hover:scale-110"
+        />
+      )}
     </Link>
   )
 }

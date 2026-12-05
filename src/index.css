@@ -1,15 +1,45 @@
 @import "tailwindcss";
 
 @theme {
-  /* Change --color-accent to re-brand the whole app. */
+  /* Aurora: Spotifree's own look. Change --color-accent to re-brand the whole app. */
   --color-accent: #2ee6a8;
-  --color-accent-hover: #5df2c0;
-  --color-surface: #121212;
-  --color-elevated: #1c1c1e;
-  --color-highlight: #2a2a2d;
-  --color-subdued: #a7a7ad;
+  --color-accent-hover: #6af5c8;
+  --color-accent-2: #22c3ee;
+  --color-violet: #8b7bff;
+  --color-canvas: #07070b;
+  --color-surface: #0e0e14;
+  --color-elevated: #17171f;
+  --color-highlight: #24242e;
+  --color-subdued: #9d9daf;
   --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --shadow-card: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 10px 30px -8px rgb(0 0 0 / 0.65);
+  --shadow-glow: 0 10px 34px -6px rgb(46 230 168 / 0.45);
+  --radius-panel: 22px;
+}
+
+/* Brand gradient (buttons, active marks, progress). */
+@utility bg-brand {
+  background-image: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
+}
+@utility text-brand {
+  background-image: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Frosted glass panels over the aurora background. */
+@utility glass {
+  background: rgb(20 20 28 / 0.62);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    0 20px 50px -20px rgb(0 0 0 / 0.7);
+}
+@utility glass-soft {
+  background: rgb(255 255 255 / 0.045);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 
 /* Horizontal shelves: scroll without a visible scrollbar. */
@@ -38,7 +68,7 @@ body,
 
 body {
   margin: 0;
-  background: #000;
+  background: var(--color-canvas);
   color: #fff;
   overflow: hidden;
   overscroll-behavior: none;
@@ -91,13 +121,16 @@ textarea {
 .range:focus-visible {
   --fill: var(--color-accent);
 }
+.range.brand {
+  --fill: var(--color-accent);
+}
 .range:focus {
   outline: none;
 }
 .range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, var(--fill) var(--val), #4d4d4d var(--val));
+  background: linear-gradient(to right, var(--fill) var(--val), rgb(255 255 255 / 0.14) var(--val));
 }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -116,7 +149,7 @@ textarea {
 .range::-moz-range-track {
   height: 4px;
   border-radius: 9999px;
-  background: #4d4d4d;
+  background: rgb(255 255 255 / 0.14);
 }
 .range::-moz-range-progress {
   height: 4px;
@@ -175,4 +208,40 @@ textarea {
 }
 .toast {
   animation: toast-in 0.2s ease-out;
+}
+
+/* Aurora background: two soft glows, tinted by the playing song's cover. */
+.aurora {
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 45% at 18% 22%, color-mix(in srgb, var(--tint, var(--color-accent)) 26%, transparent), transparent 70%),
+    radial-gradient(42% 48% at 85% 75%, color-mix(in srgb, var(--color-violet) 18%, transparent), transparent 70%),
+    radial-gradient(30% 35% at 70% 10%, color-mix(in srgb, var(--color-accent-2) 10%, transparent), transparent 70%);
+  filter: blur(20px);
+  transition: background 1.2s ease;
+}
+
+/* Cards lift a little on hover. */
+.lift {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s;
+}
+.lift:hover {
+  transform: translateY(-4px);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade-up {
+  animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }

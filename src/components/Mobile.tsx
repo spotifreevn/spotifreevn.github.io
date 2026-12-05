@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  Compass,
   House,
   Library,
   ListMusic,
@@ -7,7 +8,6 @@ import {
   Play,
   Repeat,
   Repeat1,
-  Search,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -28,10 +28,10 @@ import { VideoSlot } from './Video'
 /** Bottom tab bar on phones. */
 export function MobileNav() {
   return (
-    <nav className="grid shrink-0 grid-cols-3 bg-black/95 pb-[env(safe-area-inset-bottom)]">
-      <Tab to="/" icon={<House size={24} />} label="Trang chủ" />
-      <Tab to="/search" icon={<Search size={24} />} label="Tìm kiếm" />
-      <Tab to="/library" icon={<Library size={24} />} label="Thư viện" />
+    <nav className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-[#0b0b10]/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl">
+      <Tab to="/" icon={<House size={22} />} label="Trang chủ" />
+      <Tab to="/search" icon={<Compass size={22} />} label="Khám phá" />
+      <Tab to="/library" icon={<Library size={22} />} label="Thư viện" />
     </nav>
   )
 }
@@ -42,11 +42,16 @@ function Tab({ to, icon, label }: { to: string; icon: ReactNode; label: string }
       to={to}
       end
       className={({ isActive }) =>
-        `flex flex-col items-center gap-1 pt-2 pb-1.5 text-[11px] ${isActive ? 'text-white' : 'text-subdued'}`
+        `relative flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-semibold ${isActive ? 'text-white' : 'text-subdued'}`
       }
     >
-      {icon}
-      {label}
+      {({ isActive }) => (
+        <>
+          <span className={isActive ? 'text-accent' : ''}>{icon}</span>
+          {label}
+          {isActive && <span className="bg-brand absolute bottom-0.5 h-1 w-1 rounded-full" />}
+        </>
+      )}
     </NavLink>
   )
 }
@@ -68,10 +73,10 @@ export function MiniPlayer() {
     <div className="shrink-0 px-2 pb-1">
       <div
         onClick={() => useUi.setState({ fullPlayerOpen: true })}
-        className="relative flex items-center gap-3 overflow-hidden rounded-lg p-2 shadow-lg transition-colors duration-700"
-        style={{ background: color }}
+        className="glass relative flex items-center gap-3 overflow-hidden rounded-2xl p-2 transition-colors duration-700"
+        style={{ backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${color} 60%, transparent), color-mix(in srgb, ${color} 25%, transparent))` }}
       >
-        <Cover spec={track.cover} eager className="h-10 w-10" />
+        <Cover spec={track.cover} eager className="h-11 w-11 rounded-xl" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{track.title}</div>
           {waiting ? <AdNotice /> : <div className="truncate text-xs text-white/70">{track.artistName}</div>}
@@ -120,7 +125,7 @@ export function FullPlayer() {
   return (
     <div
       className="fixed inset-0 z-40 flex flex-col px-6 pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+20px)]"
-      style={{ background: `linear-gradient(to bottom, ${color}, #121212 85%)` }}
+      style={{ background: `linear-gradient(to bottom, ${color}, #0b0b10 85%)` }}
     >
       <div className="flex items-center justify-between">
         <button aria-label="Thu nhỏ" onClick={close} className="-ml-2 p-2">
@@ -179,7 +184,7 @@ export function FullPlayer() {
         <button
           aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
           onClick={toggle}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black active:scale-95"
+          className="bg-brand flex h-16 w-16 items-center justify-center rounded-full text-[#04130d] shadow-glow active:scale-95"
         >
           {isPlaying ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" className="ml-1" />}
         </button>

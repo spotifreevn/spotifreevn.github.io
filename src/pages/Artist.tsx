@@ -40,28 +40,34 @@ export default function ArtistPage() {
 
   return (
     <div className="pb-10">
-      <header
-        className="grain relative isolate flex min-h-[300px] items-end overflow-hidden md:min-h-[360px]"
-        style={{ background: `linear-gradient(to bottom, ${color}, color-mix(in srgb, ${color} 40%, #121212))` }}
-      >
+      <header className="grain relative isolate flex min-h-[340px] items-end overflow-hidden md:min-h-[420px] md:rounded-t-[var(--radius-panel)]">
+        <div className="absolute inset-0 -z-20" style={{ background: color }} />
         {artist.cover.image && (
           <img
             src={artist.cover.image}
             alt=""
             aria-hidden
-            className="absolute inset-0 -z-10 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+            className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_25%] opacity-60 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]"
           />
         )}
-        <div className="flex w-full flex-col items-center gap-5 px-4 pt-20 pb-6 md:flex-row md:items-end md:gap-7 md:px-6">
-          <Cover
-            spec={artist.cover}
-            round
-            eager
-            className="h-40 w-40 shadow-[0_12px_48px_rgba(0,0,0,0.6)] md:h-52 md:w-52"
-          />
-          <div className="min-w-0 text-center md:text-left">
-            <div className="text-sm font-semibold">Nghệ sĩ{genre && ` • ${genre.name}`}</div>
-            <h1 className="my-2 text-5xl leading-none font-extrabold tracking-tighter md:text-7xl xl:text-8xl">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0e0e14] via-transparent to-black/30" />
+        <div className="flex w-full flex-col items-center gap-5 px-4 pt-24 pb-7 md:flex-row md:items-end md:gap-7 md:px-7">
+          <div className="bg-brand fade-up shrink-0 rounded-full p-[3px] shadow-[0_20px_60px_-10px_rgba(0,0,0,0.7)]">
+            <Cover spec={artist.cover} round eager className="h-36 w-36 ring-4 ring-[#0e0e14] md:h-48 md:w-48" />
+          </div>
+          <div className="fade-up min-w-0 text-center md:text-left" style={{ animationDelay: '60ms' }}>
+            <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
+              Nghệ sĩ{genre && ` • ${genre.name}`}
+            </span>
+            <h1
+              className={`my-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] drop-shadow-lg ${
+                artist.name.length > 12
+                  ? 'text-4xl md:text-5xl xl:text-6xl'
+                  : artist.name.length > 7
+                    ? 'text-5xl md:text-6xl xl:text-7xl'
+                    : 'text-5xl md:text-7xl xl:text-[96px]'
+              }`}
+            >
               {artist.name}
             </h1>
             <div className="text-sm text-white/80">
@@ -96,12 +102,12 @@ export default function ArtistPage() {
         )}
       </ActionBar>
 
-      <h2 className="mb-2 px-4 text-2xl font-bold md:px-6">Bài hát</h2>
+      <h2 className="mb-2 px-4 text-[22px] font-extrabold tracking-[-0.02em] md:px-7 md:text-[26px]">Phổ biến</h2>
       <TrackList rows={rows} context={context} showHeader={false} showArtist={false} />
       {all.length > 5 && (
         <button
           onClick={() => setExpanded(!expanded)}
-          className="mt-2 ml-4 px-4 text-sm font-bold text-subdued hover:text-white md:ml-6"
+          className="glass-soft mt-3 ml-4 rounded-full px-4 py-2 text-[13px] font-bold text-white/85 transition hover:bg-white/10 md:ml-7"
         >
           {expanded ? 'Ẩn bớt' : `Xem tất cả ${all.length} bài`}
         </button>

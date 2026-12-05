@@ -11,7 +11,7 @@ export function Toast() {
     <div
       key={t.id}
       role="status"
-      className="toast fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-md bg-white px-4 py-2.5 text-sm font-medium text-black shadow-xl"
+      className="toast fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black shadow-[0_12px_40px_rgba(0,0,0,0.5)]"
     >
       {t.msg}
     </div>
@@ -61,7 +61,7 @@ export function EditPlaylistModal() {
           e.preventDefault()
           save()
         }}
-        className="w-[524px] max-w-[92vw] rounded-lg bg-[#282828] p-6 shadow-2xl"
+        className="w-[524px] max-w-[92vw] rounded-3xl bg-[#1d1d27] p-6 shadow-2xl ring-1 ring-white/10"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-2xl font-bold">Sửa thông tin chi tiết</h2>

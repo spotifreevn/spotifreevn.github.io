@@ -24,7 +24,7 @@ export function PlayButton({
         e.stopPropagation()
         onClick()
       }}
-      className={`flex shrink-0 items-center justify-center rounded-full bg-accent text-black transition hover:scale-105 hover:bg-accent-hover active:scale-95 ${dims} ${className}`}
+      className={`bg-brand flex shrink-0 items-center justify-center rounded-full text-[#04130d] shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95 ${dims} ${className}`}
     >
       {playing ? <Pause size={icon} fill="currentColor" /> : <Play size={icon} fill="currentColor" className="ml-0.5" />}
     </button>
@@ -63,7 +63,33 @@ export function OutlineButton({ children, onClick }: { children: ReactNode; onCl
   return (
     <button
       onClick={onClick}
-      className="rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold transition hover:scale-105 hover:border-white"
+      className="glass-soft rounded-full px-5 py-2 text-sm font-bold transition hover:scale-[1.03] hover:bg-white/10"
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Round glass button for secondary actions next to the play button. */
+export function GlassIconButton({
+  label,
+  onClick,
+  active = false,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  active?: boolean
+  children: ReactNode
+}) {
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`glass-soft flex h-11 w-11 items-center justify-center rounded-full transition hover:scale-105 hover:bg-white/10 ${
+        active ? 'text-accent' : 'text-white/80 hover:text-white'
+      }`}
     >
       {children}
     </button>

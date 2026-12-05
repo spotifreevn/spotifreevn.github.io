@@ -99,10 +99,10 @@ export function TrackList({
   }
 
   return (
-    <div className="px-2 md:px-6">
+    <div className="px-2 md:px-5">
       {showHeader && (
         <div
-          className="mb-2 grid h-9 items-center gap-4 border-b border-white/10 px-4 text-sm text-subdued"
+          className="mb-2 grid h-10 items-center gap-4 border-b border-white/[0.07] px-4 text-[11px] font-bold tracking-[0.14em] text-subdued uppercase"
           style={{ gridTemplateColumns: cols }}
         >
           <div className="text-right">#</div>
@@ -151,8 +151,11 @@ function MobileRow({
   onMenu: () => void
 }) {
   return (
-    <div onClick={onPlay} className="flex items-center gap-3 rounded-md px-2 py-2 active:bg-white/10">
-      {showCover && <Cover spec={track.cover} className="h-12 w-12" />}
+    <div
+      onClick={onPlay}
+      className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors active:bg-white/10 ${active ? 'bg-white/[0.06]' : ''}`}
+    >
+      {showCover && <Cover spec={track.cover} className="h-12 w-12 rounded-lg" />}
       <div className="min-w-0 flex-1">
         <div className={`flex items-center gap-2 truncate ${active ? 'text-accent' : 'text-white'}`}>
           {playing && <Equalizer />}
@@ -209,7 +212,7 @@ const Row = memo(function Row({
         e.preventDefault()
         onMenu(e.clientX, e.clientY)
       }}
-      className="group grid h-14 items-center gap-4 rounded-md px-4 hover:bg-white/10"
+      className={`group grid h-[60px] items-center gap-4 rounded-xl px-4 transition-colors ${active ? 'bg-white/[0.07]' : 'hover:bg-white/[0.05]'}`}
       style={{ gridTemplateColumns: cols }}
     >
       <div className="flex justify-end text-subdued tabular-nums">
@@ -226,7 +229,7 @@ const Row = memo(function Row({
       </div>
 
       <div className="flex min-w-0 items-center gap-3">
-        {showCover && <Cover spec={t.cover} className="h-10 w-10" />}
+        {showCover && <Cover spec={t.cover} className="h-11 w-11 rounded-lg shadow-md" />}
         <div className="min-w-0">
           <div className={`truncate ${active ? 'text-accent' : 'text-white'}`}>{t.title}</div>
           {showArtist && (

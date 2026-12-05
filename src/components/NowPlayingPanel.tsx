@@ -24,11 +24,14 @@ export function NowPlayingPanel() {
 
   return (
     <aside
-      className="scroll-area hidden w-[300px] shrink-0 overflow-y-auto rounded-xl xl:block 2xl:w-[340px]"
-      style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 55%, #121212), #121212 420px)` }}
+      className="scroll-area glass hidden w-[316px] shrink-0 overflow-y-auto rounded-[var(--radius-panel)] xl:block 2xl:w-[352px]"
+      style={{ backgroundImage: `linear-gradient(to bottom, color-mix(in srgb, ${color} 45%, transparent), transparent 440px)` }}
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-4 backdrop-blur-xl">
-        <span className="truncate font-bold">{context?.name ?? 'Đang phát'}</span>
+      <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 backdrop-blur-xl">
+        <div className="min-w-0">
+          <div className="text-[10px] font-bold tracking-[0.18em] text-white/55 uppercase">Đang phát từ</div>
+          <div className="truncate text-sm font-bold">{context?.name ?? 'Spotifree'}</div>
+        </div>
         <button
           aria-label="Đóng"
           onClick={() => useUi.setState({ showNowPlaying: false })}
@@ -38,16 +41,16 @@ export function NowPlayingPanel() {
         </button>
       </div>
 
-      <div className="px-4 pb-4">
-        <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]" />
+      <div className="px-5 pb-5">
+        <Cover spec={track.cover} eager className="aspect-square w-full rounded-2xl shadow-[0_24px_50px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/10" />
         <div className="mt-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
             {track.albumId ? (
-              <Link to={`/album/${track.albumId}`} className="block truncate text-2xl font-bold hover:underline">
+              <Link to={`/album/${track.albumId}`} className="block truncate text-2xl font-black tracking-[-0.03em] hover:underline">
                 {track.title}
               </Link>
             ) : (
-              <div className="truncate text-2xl font-bold">{track.title}</div>
+              <div className="truncate text-2xl font-black tracking-[-0.03em]">{track.title}</div>
             )}
             <div className="truncate text-subdued">{track.artistName}</div>
           </div>
@@ -56,14 +59,14 @@ export function NowPlayingPanel() {
 
         {track.youtubeId && source === 'youtube' && (
           // YouTube requires its player to stay visible (at least 200×200), so it sits here, small.
-          <div className="mt-5 flex flex-col items-center gap-2 rounded-xl bg-white/[0.06] p-3">
+          <div className="mt-5 flex flex-col items-center gap-2 glass-soft rounded-2xl p-3">
             <VideoSlot className="h-[200px] w-[200px] rounded-lg" />
             <div className="text-center text-xs text-subdued">Phát từ MV chính thức trên YouTube • bật CC để xem lời</div>
           </div>
         )}
 
         {artist && (
-          <div className="mt-6 overflow-hidden rounded-xl bg-white/[0.06]">
+          <div className="mt-6 overflow-hidden glass-soft rounded-2xl">
             <div className="relative">
               <Cover spec={artist.cover} eager className="h-48 w-full rounded-none" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
@@ -84,7 +87,7 @@ export function NowPlayingPanel() {
         )}
 
         {track.youtubeId && (
-          <div className="mt-4 rounded-xl bg-white/[0.06] p-4 text-sm">
+          <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
             <div className="mb-2 font-bold">Nguồn</div>
             <div className="text-subdued">
               {source === 'preview'
@@ -115,7 +118,7 @@ export function NowPlayingPanel() {
         )}
 
         {(track.license || track.sourceUrl) && (
-          <div className="mt-4 rounded-xl bg-white/[0.06] p-4 text-sm">
+          <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
             <div className="mb-2 font-bold">Ghi công</div>
             <div className="text-subdued">
               "{track.title}" của <span className="text-white">{track.artistName}</span>
@@ -146,7 +149,7 @@ export function NowPlayingPanel() {
           </div>
         )}
 
-        <div className="mt-4 rounded-xl bg-white/[0.06] p-4">
+        <div className="mt-4 glass-soft rounded-2xl p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="font-bold">Tiếp theo</span>
             <Link to="/queue" className="text-sm text-subdued hover:text-white hover:underline">

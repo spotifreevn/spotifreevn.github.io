@@ -1,9 +1,8 @@
 import { Link, useSearchParams } from 'react-router'
 import { PlayButton } from '../components/Buttons'
-import { ContextCard, Shelf } from '../components/Card'
+import { ContextCard, GenreTile, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { TrackList } from '../components/TrackList'
-import { Cover } from '../components/Cover'
 import { albums, albumsByGenre, artists, ccGenres, tracks as catalogTracks, vnGenres } from '../data/catalog'
 import type { Genre } from '../types'
 import { normalize } from '../lib/format'
@@ -15,15 +14,21 @@ import type { PlayContext } from '../types'
 export default function Search() {
   const [params] = useSearchParams()
   const q = (params.get('q') ?? '').trim()
-  return <div className="px-1 pt-20 pb-10 md:px-3">{q ? <Results q={q} /> : <Browse />}</div>
+  return <div className="px-1 pt-20 pb-10 md:px-4">{q ? <Results q={q} /> : <Browse />}</div>
 }
 
 function Browse() {
   return (
     <div className="px-3">
-      <h2 className="mb-4 text-2xl font-bold">Nhạc Việt</h2>
+      <header className="fade-up mb-7">
+        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Khám phá</div>
+        <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.04em] md:text-[46px]">
+          Hôm nay nghe <span className="text-brand">gì</span>?
+        </h1>
+      </header>
+      <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em]">Nhạc Việt</h2>
       <GenreGrid list={vnGenres} />
-      <h2 className="mt-10 mb-4 text-2xl font-bold">Nhạc quốc tế tự do</h2>
+      <h2 className="mt-11 mb-4 text-[22px] font-extrabold tracking-[-0.02em]">Nhạc quốc tế tự do</h2>
       <GenreGrid list={ccGenres} local />
     </div>
   )
@@ -31,38 +36,19 @@ function Browse() {
 
 function GenreGrid({ list, local = false }: { list: Genre[]; local?: boolean }) {
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-6">
-        {list.map((g) => {
-          const art = albumsByGenre(g.id)[0]
-          return (
-            <Link
-              key={g.id}
-              to={`/genre/${g.id}`}
-              className="group relative aspect-[1.6] overflow-hidden rounded-xl p-3 text-lg font-bold transition hover:brightness-110 md:p-4 md:text-2xl"
-              style={{ background: g.color }}
-            >
-              <span className="relative z-10">{g.name}</span>
-              {art && (
-                <Cover
-                  spec={art.cover}
-                  eager
-                  className="absolute -right-3 -bottom-1 h-[58%] w-auto aspect-square rotate-[25deg] shadow-[0_4px_16px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:rotate-[18deg] group-hover:scale-105"
-                />
-              )}
-            </Link>
-          )
-        })}
-        {local && (
-        <Link
-          to="/local"
-          className="relative aspect-[1.6] overflow-hidden rounded-lg bg-[#b3486f] p-3 text-lg font-bold transition hover:brightness-110 md:p-4 md:text-2xl"
-        >
-          Tệp cục bộ
-        </Link>
-        )}
-      </div>
-    </>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] md:gap-4">
+      {list.map((g) => (
+        <GenreTile
+          key={g.id}
+          to={`/genre/${g.id}`}
+          name={g.name}
+          color={g.color}
+          cover={albumsByGenre(g.id)[0]?.cover}
+          className="aspect-[1.5]"
+        />
+      ))}
+      {local && <GenreTile to="/local" name="Tệp cục bộ" color="#b3486f" count="Nhạc trên máy bạn" className="aspect-[1.5]" />}
+    </div>
   )
 }
 
@@ -100,13 +86,13 @@ function Results({ q }: { q: string }) {
       <div className="mb-8 grid gap-6 px-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {top && (
           <section>
-            <h2 className="mb-3 text-2xl font-bold">Kết quả hàng đầu</h2>
+            <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Kết quả hàng đầu</h2>
             <TopResult item={top} />
           </section>
         )}
         {foundTracks.length > 0 && (
           <section className="min-w-0">
-            <h2 className="mb-3 text-2xl font-bold">Bài hát</h2>
+            <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Bài hát</h2>
             <div className="-mx-2 md:-mx-6">
               <TrackList
                 rows={foundTracks.slice(0, 4).map((track) => ({ track }))}
@@ -155,11 +141,11 @@ function TopResult({ item }: { item: ResolvedContext }) {
   const kinds: Record<string, string> = { artist: 'Nghệ sĩ', album: 'Album', playlist: 'Danh sách phát' }
   const kind = kinds[item.ctx.type] ?? ''
   return (
-    <Link to={item.to} className="group relative block rounded-lg bg-[#181818] p-5 transition-colors hover:bg-[#282828]">
-      {item.cover(`h-24 w-24 shadow-xl ${item.round ? '' : 'rounded-md'}`)}
-      <div className="mt-5 truncate text-3xl font-bold">{item.title}</div>
-      <div className="mt-1 text-sm text-subdued">
-        <span className="mr-2 rounded-full bg-black/40 px-3 py-1 font-bold text-white">{kind}</span>
+    <Link to={item.to} className="group glass-soft relative block rounded-2xl p-6 transition hover:bg-white/[0.09]">
+      {item.cover(`h-28 w-28 shadow-card ${item.round ? '' : 'rounded-xl'}`)}
+      <div className="mt-5 truncate text-3xl font-black tracking-[-0.03em]">{item.title}</div>
+      <div className="mt-2 text-sm text-subdued">
+        <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-white uppercase">{kind}</span>
       </div>
       <div
         className={`absolute right-5 bottom-5 transition-all ${

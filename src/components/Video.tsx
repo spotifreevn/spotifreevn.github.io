@@ -108,7 +108,7 @@ export function VideoDock() {
       }`}
     >
       {floating && (
-        <div className="flex h-8 shrink-0 items-center gap-2 bg-[#181818] pr-1 pl-3 text-xs">
+        <div className="flex h-8 shrink-0 items-center gap-2 bg-[#15151d] pr-1 pl-3 text-xs">
           <span className="min-w-0 flex-1 truncate font-semibold">{track?.title}</span>
           <button
             aria-label="Mở rộng"
