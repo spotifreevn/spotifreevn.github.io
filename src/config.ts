@@ -5,4 +5,4 @@
  * permissions in supabase/setup.sql, not by keeping these secret.
  */
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? ''
-export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
+export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''
