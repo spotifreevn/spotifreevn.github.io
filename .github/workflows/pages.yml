@@ -1,5 +1,6 @@
 # Builds the web app and publishes it to GitHub Pages on every push to main.
-# Served at https://<user>.github.io/<repo>/
+# A repo named <owner>.github.io is served at https://<owner>.github.io/,
+# any other repo at https://<owner>.github.io/<repo>/.
 name: Deploy to GitHub Pages
 
 on:
@@ -33,9 +34,12 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
       - name: Build
-        run: npm run build
+        run: |
+          if [[ "$REPO" == *.github.io ]]; then export BASE_PATH=/; else export BASE_PATH="/$REPO/"; fi
+          echo "BASE_PATH=$BASE_PATH"
+          npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          REPO: ${{ github.event.repository.name }}
 
       # GitHub Pages has no rewrites: serve the app for any unknown path.
       - name: SPA fallback
