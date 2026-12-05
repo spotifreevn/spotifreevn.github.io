@@ -26,7 +26,11 @@ npm run build          # ra dist/
 npm run preview        # xem thử bản build
 ```
 
-Deploy `dist/` lên bất kỳ host tĩnh nào. Đã có sẵn cấu hình:
+Đang chạy tại **https://minhkhoipc.github.io/spotifree/** (GitHub Pages).
+Mỗi lần `git push` lên nhánh `main`, workflow `.github/workflows/pages.yml` tự build và cập nhật web
+(xem tiến trình ở tab **Actions** của repo). Web được build với `BASE_PATH=/spotifree/` để chạy trong thư mục con.
+
+Deploy `dist/` lên host tĩnh khác cũng được. Đã có sẵn cấu hình:
 
 - **Vercel**: `vercel.json`. Import repo vào Vercel là xong.
 - **Netlify / Cloudflare Pages**: `public/_redirects`. Build command `npm run build`, thư mục `dist`.
