@@ -26,12 +26,12 @@ npm run build          # ra dist/
 npm run preview        # xem thử bản build
 ```
 
-Đang chạy tại **https://minhkhoipc.github.io/spotifree/** (GitHub Pages).
+Đang chạy tại **https://spotifreevn.github.io/** (GitHub Pages, repo `spotifreevn/spotifreevn.github.io`).
 Mỗi lần `git push` lên nhánh `main`, workflow `.github/workflows/pages.yml` tự build và cập nhật web
-(xem tiến trình ở tab **Actions** của repo). Web được build với `BASE_PATH=/spotifree/` để chạy trong thư mục con.
+(xem tiến trình ở tab **Actions** của repo). Repo tên `<owner>.github.io` nên web chạy ở gốc `/`; nếu đổi tên repo khác, workflow tự build với `BASE_PATH=/<repo>/`.
 
 GitHub Pages không hỗ trợ chuyển hướng, nên workflow chép `index.html` thành `404.html` để mọi đường dẫn
-con (ví dụ `/spotifree/album/...`) vẫn mở được app.
+con (ví dụ `/album/...`) vẫn mở được app.
 
 Web là một PWA: trên Chrome/Edge có nút "Cài đặt ứng dụng"; trên iPhone mở bằng Safari →
 Chia sẻ → **Thêm vào MH chính** để dùng như app, không cần App Store.
