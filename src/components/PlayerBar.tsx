@@ -63,7 +63,7 @@ export function PlayerBar() {
                 )}
               </div>
             </div>
-            <div className="ml-2 flex items-center gap-2">
+            <div className="ml-2">
               <LikeButton trackId={track.id} />
             </div>
           </>
@@ -189,4 +189,3 @@ function IconButton({
     </button>
   )
 }
-

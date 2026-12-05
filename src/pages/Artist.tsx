@@ -1,4 +1,3 @@
-import { isExternal } from '../lib/external'
 import { ExternalLink } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router'
@@ -8,7 +7,7 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { ActionBar } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albumsByArtist, artistById, artistsByGenre, genreById, tracksByArtist, catalogTrackById } from '../data/catalog'
+import { albumsByArtist, artistById, artistsByGenre, genreById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
@@ -75,7 +74,6 @@ export default function ArtistPage() {
       <ActionBar color={color}>
         <PlayButton
           size="lg"
-          external={isExternal(catalogTrackById[all[0]?.id ?? ''])}
           playing={playing}
           onClick={() => usePlayer.getState().playContextOrToggle(all.map((t) => t.id), context)}
         />
@@ -93,7 +91,7 @@ export default function ArtistPage() {
             rel="noreferrer"
             className="flex items-center gap-1.5 text-sm font-semibold text-subdued transition hover:text-white"
           >
-            <ExternalLink size={16} /> {artist.sourceUrl.includes('apple.com') ? 'Apple Music' : 'Jamendo'}
+            <ExternalLink size={16} /> {artist.sourceUrl.includes('youtube.com') ? 'YouTube' : 'Jamendo'}
           </a>
         )}
       </ActionBar>

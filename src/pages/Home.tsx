@@ -178,8 +178,9 @@ export function Credits() {
   return (
     <footer className="mx-4 mt-4 space-y-2 border-t border-white/10 pt-6 text-xs leading-relaxed text-subdued md:mx-6">
       <p>
-        Nhạc Việt mở trong Spotify để nghe trọn bài, có lời (Spotify miễn phí, có quảng cáo). Thông tin bài hát và ảnh
-        bìa lấy từ Apple Music, ảnh nghệ sĩ từ Deezer. Spotifree không lưu trữ hay sao chép nhạc.
+        Nhạc Việt trên Spotifree được phát trực tiếp từ MV chính thức trên kênh YouTube của nghệ sĩ và hãng đĩa, qua
+        trình phát YouTube nhúng. Spotifree không lưu trữ hay sao chép nhạc. Thông tin bài hát và ảnh bìa lấy từ Apple
+        Music; ảnh nghệ sĩ lấy từ Deezer.
       </p>
       <p>
         Nhạc quốc tế tự do là nhạc của các nghệ sĩ độc lập trên{' '}

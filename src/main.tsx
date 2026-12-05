@@ -15,7 +15,6 @@ import { initAudio } from './store/player'
 // Local files must be loaded before restoring the last played track.
 loadLocalTracks().finally(initAudio)
 
-
 // The Windows app loads from file://, where only hash URLs work.
 const isFile = location.protocol === 'file:'
 // Web builds may live in a sub-folder (GitHub Pages: /spotifree/).

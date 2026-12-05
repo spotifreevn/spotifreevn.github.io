@@ -43,7 +43,7 @@ Tải bộ cài: **https://github.com/spotifreevn/spotifreevn.github.io/releases
 
 ```bash
 npm run desktop:start  # build rồi mở app
-npm run desktop:dist   # tạo bộ cài release/Spotifree Setup 0.4.0.exe
+npm run desktop:dist   # tạo bộ cài release/Spotifree Setup 0.5.0.exe
 ```
 
 - `electron/main.cjs`: cửa sổ, thanh tiêu đề tối, chặn mở link lạ trong app
@@ -93,11 +93,11 @@ Không có Mac thì có thể:
 
 ```
 src/
-  data/catalog-vn.json Nhạc Việt (thông tin bài hát từ Apple Music; nghe trên Spotify)
-  lib/external.ts      Mở bài / album / nghệ sĩ / thể loại Việt trong Spotify
+  data/catalog-vn.json Nhạc Việt (MV chính thức trên YouTube + thông tin Apple Music)
   data/catalog.json    Nhạc quốc tế tự do (Jamendo, Creative Commons)
   data/catalog.ts      Đọc danh mục, tra cứu album/nghệ sĩ/thể loại
-  components/ListenLinks.tsx  Link "Mở trong Spotify" / Apple Music cho từng bài
+  lib/youtube.ts       Trình phát YouTube nhúng (IFrame Player API)
+  components/Video.tsx Đặt khung video vào khung "Đang phát" hoặc cửa sổ nổi
   store/               Trình phát, thư viện, bài hát, trạng thái UI
   lib/platform.ts      Nhận biết Web / Windows / iOS, bố cục điện thoại
   lib/localFiles.ts    Tệp nhạc cục bộ (IndexedDB)
@@ -113,19 +113,24 @@ public/                Icon, manifest PWA, service worker
 
 ### Nhạc Việt
 
-V-Pop, Rap Việt, Gen Z Việt, Indie, Ballad, R&B, Chill & Lo-fi, Dân gian đương đại, Bolero & Trữ tình, Nhạc Trịnh,
-EDM, Rock và Nhạc Tết (64 nghệ sĩ, gần 1.000 bài). Tên bài, album, ảnh bìa và thời lượng lấy từ Apple Music (iTunes
-Search API); ảnh nghệ sĩ từ Deezer.
+V-Pop, Rap Việt, Indie, Ballad, R&B, Dân gian đương đại, Bolero & Trữ tình, Nhạc Trịnh, EDM, Rock và Nhạc Tết.
+Mỗi bài phát **trực tiếp từ MV chính thức** trên kênh YouTube của nghệ sĩ/hãng đĩa, qua trình phát YouTube nhúng
+(YouTube cho phép nhúng; Spotifree không tải, lưu hay sao chép nhạc). Tên bài, album, ảnh bìa và thời lượng lấy từ
+Apple Music (iTunes Search API), ảnh nghệ sĩ lấy từ Deezer.
 
-Bấm một bài, album, nghệ sĩ hay thể loại nhạc Việt sẽ **mở trong Spotify**, nơi Spotify Free cho nghe trọn bài, có lời,
-miễn phí (có quảng cáo) trên web, app máy tính và điện thoại. Spotifree không lưu hay phát file nhạc Việt: tự phát nhạc
-có bản quyền cần hợp đồng với hãng đĩa.
+- Theo điều khoản YouTube, khung video phải luôn hiển thị khi đang phát: nó nằm trong khung "Đang phát"
+  (máy tính) hoặc trình phát toàn màn hình (điện thoại), và nổi ở góc màn hình khi các khung đó đóng.
+- Lời bài hát: bật phụ đề (CC) trong video nếu kênh có đăng. Spotifree không chép lời bài hát vì lời cũng có bản quyền.
+- Nếu video không cho nhúng, app tự phát đoạn nghe thử 30 giây của Apple Music.
+- Nhạc từ YouTube dừng khi khóa màn hình iPhone (giới hạn của YouTube nhúng).
 
-Thêm nghệ sĩ: thêm một dòng vào `scripts/vn-sources.mjs`, rồi chạy:
+Thêm nghệ sĩ: thêm vài ID video MV chính thức vào `scripts/vn-sources.mjs`, rồi chạy:
 
 ```bash
 node scripts/fetch-vn.mjs        # tạo lại src/data/catalog-vn.json
 ```
+
+Script tự tìm kênh chính thức từ các video đó, lấy thêm MV mới của kênh, và khớp từng video với bài hát trên Apple Music.
 
 ### Nhạc quốc tế tự do
 

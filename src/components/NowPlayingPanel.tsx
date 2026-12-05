@@ -3,11 +3,12 @@ import { Link } from 'react-router'
 import { artistById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { useLibrary } from '../store/library'
-import { usePlayer, useUpNext } from '../store/player'
+import { usePlayer, useProgress, useUpNext } from '../store/player'
 import { useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
+import { VideoSlot } from './Video'
 
 export function NowPlayingPanel() {
   const currentId = usePlayer((s) => s.currentId)
@@ -17,6 +18,7 @@ export function NowPlayingPanel() {
   const artist = track?.artistId ? artistById[track.artistId] : undefined
   const following = useLibrary((s) => (artist ? s.followedArtists.includes(artist.id) : false))
   const color = useCoverColor(track?.cover)
+  const source = useProgress((s) => s.source)
 
   if (!track) return null
 
@@ -37,7 +39,11 @@ export function NowPlayingPanel() {
       </div>
 
       <div className="px-4 pb-4">
-        <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]" />
+        {track.youtubeId && source === 'youtube' ? (
+          <VideoSlot className="aspect-[4/3] w-full rounded-xl" />
+        ) : (
+          <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]" />
+        )}
         <div className="mt-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
             {track.albumId ? (
@@ -69,6 +75,37 @@ export function NowPlayingPanel() {
                   {following ? 'Đang theo dõi' : 'Theo dõi'}
                 </OutlineButton>
               </div>
+            </div>
+          </div>
+        )}
+
+        {track.youtubeId && (
+          <div className="mt-4 rounded-xl bg-white/[0.06] p-4 text-sm">
+            <div className="mb-2 font-bold">Nguồn</div>
+            <div className="text-subdued">
+              {source === 'preview'
+                ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
+                : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+              <a
+                href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
+              >
+                <ExternalLink size={14} /> Xem trên YouTube
+              </a>
+              {track.appleUrl && (
+                <a
+                  href={track.appleUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
+                >
+                  <ExternalLink size={14} /> Apple Music
+                </a>
+              )}
             </div>
           </div>
         )}

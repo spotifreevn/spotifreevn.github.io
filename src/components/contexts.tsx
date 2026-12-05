@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { albumById, albumsByGenre, artistById, catalogTrackById, genreById, tracksByArtist, tracksByGenre } from '../data/catalog'
-import { isExternal } from '../lib/external'
+import { albumById, albumsByGenre, artistById, genreById, tracksByArtist, tracksByGenre } from '../data/catalog'
 import { useLibrary } from '../store/library'
 import { useTrackStore } from '../store/tracks'
 import type { PlayContext } from '../types'
@@ -14,8 +13,6 @@ export interface ResolvedContext {
   round?: boolean
   cover: (className: string) => ReactNode
   ids: string[]
-  /** All Vietnamese songs: the play button opens Spotify. */
-  external?: boolean
 }
 
 /** Turns a PlayContext (album, playlist, …) into everything needed to display and play it. */
@@ -25,11 +22,6 @@ export function useResolveContext() {
   const local = useTrackStore((s) => s.local)
 
   return (ctx: PlayContext): ResolvedContext | null => {
-    const r = resolveOne(ctx)
-    return r && { ...r, external: r.ids.length > 0 && r.ids.every((id) => isExternal(catalogTrackById[id])) }
-  }
-
-  function resolveOne(ctx: PlayContext): ResolvedContext | null {
     switch (ctx.type) {
       case 'album': {
         const a = albumById[ctx.id]

@@ -1,4 +1,3 @@
-import { isExternal } from '../lib/external'
 import { ExternalLink, Heart } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
@@ -8,7 +7,7 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albumById, albumsByArtist, albumsByGenre, artistById, genreById, catalogTrackById } from '../data/catalog'
+import { albumById, albumsByArtist, albumsByGenre, artistById, genreById } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { formatTotal } from '../lib/format'
 import { useLibrary } from '../store/library'
@@ -68,7 +67,6 @@ export default function AlbumPage() {
       <ActionBar color={color}>
         <PlayButton
           size="lg"
-          external={isExternal(catalogTrackById[album.trackIds[0]])}
           playing={playing}
           onClick={() => usePlayer.getState().playContextOrToggle(album.trackIds, context)}
         />
@@ -97,7 +95,7 @@ export default function AlbumPage() {
       <div className="px-4 pt-8 text-xs leading-relaxed text-subdued md:px-6">
         {licenses.length === 0 && (
           <div>
-            {album.year && `${album.year} `}© {artist.name}. Nghe trọn bài trên Spotify.
+            {album.year && `${album.year} `}© {artist.name}. Phát trực tiếp từ MV chính thức trên YouTube.
           </div>
         )}
         <div className={licenses.length ? '' : 'hidden'}>

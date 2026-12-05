@@ -1,17 +1,24 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { isExternal, openExternal, spotifyContextUrl, spotifyTrackUrl } from '../lib/external'
 import type { ContextType, PlayContext } from '../types'
+import { yt, YTState } from '../lib/youtube'
+import type { Track } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
 import { toast } from './ui'
 
-/** The single audio element that plays everything: free (Creative Commons) and local tracks. */
+/** Plays local files, Creative Commons tracks and 30-second previews. */
 export const audio = new Audio()
 audio.preload = 'auto'
 
+/**
+ * Which player is in charge: the audio element, or the embedded YouTube player
+ * for songs that play from their official music video.
+ */
+let engine: 'audio' | 'yt' = 'audio'
+
 /** Position and length of whatever is playing, in seconds. */
-export const currentTime = () => audio.currentTime
+export const currentTime = () => (engine === 'yt' ? yt.time() : audio.currentTime)
 export const currentDuration = () => useProgress.getState().duration
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -53,10 +60,13 @@ export const useProgress = create<{
   currentTime: number
   duration: number
   isPlaying: boolean
+  /** youtube: the music video; preview: Apple Music's 30-second preview, used when the video can't play here. */
+  source: 'audio' | 'youtube' | 'preview'
 }>()(() => ({
   currentTime: 0,
   duration: 0,
   isPlaying: false,
+  source: 'audio',
 }))
 
 const RECENT_TYPES: ContextType[] = ['album', 'artist', 'playlist', 'liked', 'local', 'genre']
@@ -72,11 +82,72 @@ function shuffled<T>(arr: T[]) {
 
 function load(id: string, autoplay: boolean) {
   const t = getTrack(id)
-  if (!t || isExternal(t)) return
+  if (!t) return
   useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
-  audio.src = t.src
-  if (autoplay) audio.play().catch(() => {})
+  if (t.youtubeId) {
+    if (audio.getAttribute('src')) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    engine = 'yt'
+    useProgress.setState({ source: 'youtube', isPlaying: false })
+    yt.load(t.youtubeId, autoplay).catch(() => playPreview(t, autoplay))
+  } else {
+    if (engine === 'yt') yt.stop()
+    engine = 'audio'
+    useProgress.setState({ source: 'audio' })
+    audio.src = t.src
+    if (autoplay) audio.play().catch(() => {})
+  }
   updateMediaSession(id)
+}
+
+/** The video can't play here (embedding turned off, blocked network…): play the 30-second preview instead. */
+function playPreview(t: Track, autoplay: boolean) {
+  yt.stop()
+  stopPolling()
+  engine = 'audio'
+  if (t.preview) {
+    useProgress.setState({ source: 'preview', currentTime: 0, duration: 30, isPlaying: false })
+    audio.src = t.preview
+    if (autoplay) audio.play().catch(() => {})
+    toast('Video không phát được ở đây — đang phát đoạn nghe thử 30 giây')
+  } else {
+    useProgress.setState({ source: 'audio', isPlaying: false })
+    toast('Không phát được bài hát này')
+  }
+}
+
+let poll: ReturnType<typeof setInterval> | undefined
+function startPolling() {
+  stopPolling()
+  poll = setInterval(() => useProgress.setState({ currentTime: yt.time() }), 250)
+}
+function stopPolling() {
+  clearInterval(poll)
+  poll = undefined
+}
+
+function onYouTubeState(state: number) {
+  if (engine !== 'yt') return
+  if (state === YTState.PLAYING) {
+    useProgress.setState({ isPlaying: true, currentTime: yt.time() })
+    startPolling()
+    const d = yt.duration()
+    const id = usePlayer.getState().currentId
+    if (d > 0) {
+      useProgress.setState({ duration: d })
+      if (id) useTrackStore.getState().setDuration(id, d)
+    }
+  } else if (state === YTState.ENDED) {
+    stopPolling()
+    useProgress.setState({ isPlaying: false })
+    usePlayer.getState().next(true)
+  } else if (state === YTState.PAUSED || state === YTState.CUED) {
+    stopPolling()
+    useProgress.setState({ isPlaying: false, currentTime: yt.time() })
+  }
 }
 
 export const usePlayer = create<PlayerState>()(
@@ -93,30 +164,15 @@ export const usePlayer = create<PlayerState>()(
       volume: 0.7,
       muted: false,
 
-      playContext: (allIds, startIndex, context) => {
-        if (!allIds.length) return
-        const remember = () => RECENT_TYPES.includes(context.type) && useLibrary.getState().pushRecent(context)
-
-        // Vietnamese songs open in Spotify (full song with lyrics, free with ads).
-        const clicked = startIndex !== undefined ? getTrack(allIds[startIndex]) : undefined
-        if (clicked && isExternal(clicked)) {
-          openExternal(spotifyTrackUrl(clicked))
-          return void remember()
-        }
-        const ids = allIds.filter((id) => !isExternal(getTrack(id)))
-        if (!ids.length) {
-          openExternal(spotifyContextUrl(context, getTrack(allIds[0])))
-          return void remember()
-        }
-        if (startIndex !== undefined) startIndex = Math.max(0, ids.indexOf(allIds[startIndex]))
-
+      playContext: (ids, startIndex, context) => {
+        if (!ids.length) return
         const { shuffle } = get()
         const start = startIndex ?? (shuffle ? Math.floor(Math.random() * ids.length) : 0)
         const queue = shuffle ? [ids[start], ...shuffled(ids.filter((_, i) => i !== start))] : [...ids]
         const index = shuffle ? 0 : start
         set({ baseQueue: [...ids], queue, index, currentId: queue[index], context })
         load(queue[index], true)
-        remember()
+        if (RECENT_TYPES.includes(context.type)) useLibrary.getState().pushRecent(context)
       },
 
       playContextOrToggle: (ids, context) => {
@@ -128,6 +184,13 @@ export const usePlayer = create<PlayerState>()(
       toggle: () => {
         const { currentId } = get()
         if (!currentId) return
+        if (engine === 'yt') {
+          if (!yt.has(getTrack(currentId)?.youtubeId)) return load(currentId, true)
+          const st = yt.state()
+          if (st === YTState.PLAYING || st === YTState.BUFFERING) yt.pause()
+          else yt.play()
+          return
+        }
         if (!audio.src) load(currentId, true)
         else if (audio.paused) audio.play().catch(() => {})
         else audio.pause()
@@ -136,8 +199,13 @@ export const usePlayer = create<PlayerState>()(
       next: (auto = false) => {
         const s = get()
         if (auto && s.repeat === 'one') {
-          audio.currentTime = 0
-          audio.play().catch(() => {})
+          if (engine === 'yt') {
+            yt.seek(0)
+            yt.play()
+          } else {
+            audio.currentTime = 0
+            audio.play().catch(() => {})
+          }
           return
         }
         if (s.userQueue.length) {
@@ -180,19 +248,22 @@ export const usePlayer = create<PlayerState>()(
       },
 
       seek: (seconds) => {
-        audio.currentTime = seconds
+        if (engine === 'yt') yt.seek(seconds)
+        else audio.currentTime = seconds
         useProgress.setState({ currentTime: seconds })
       },
 
       setVolume: (v) => {
         audio.volume = v
         audio.muted = false
+        yt.setVolume(v, false)
         set({ volume: v, muted: false })
       },
 
       toggleMute: () => {
         const muted = !get().muted
         audio.muted = muted
+        yt.setVolume(get().volume, muted)
         set({ muted })
       },
 
@@ -212,10 +283,7 @@ export const usePlayer = create<PlayerState>()(
 
       cycleRepeat: () => set((s) => ({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' })),
 
-      addToQueue: (id) => {
-        if (isExternal(getTrack(id))) return toast('Bài hát Việt mở trong Spotify, không thêm vào hàng đợi được')
-        set((s) => ({ userQueue: [...s.userQueue, id] }))
-      },
+      addToQueue: (id) => set((s) => ({ userQueue: [...s.userQueue, id] })),
       removeFromUserQueue: (i) => set((s) => ({ userQueue: s.userQueue.filter((_, j) => j !== i) })),
       clearUserQueue: () => set({ userQueue: [] }),
 
@@ -280,10 +348,19 @@ export function initAudio() {
   const s = usePlayer.getState()
   audio.volume = s.volume
   audio.muted = s.muted
+  yt.setVolume(s.volume, s.muted)
+  yt.setHandlers({
+    onState: onYouTubeState,
+    onError: () => {
+      const t = getTrack(usePlayer.getState().currentId ?? '')
+      if (engine === 'yt' && t) playPreview(t, true)
+    },
+  })
+  yt.preload()
 
   // Restore the last track (paused), like Spotify does on launch.
   const last = s.currentId ? getTrack(s.currentId) : undefined
-  if (last && !isExternal(last)) {
+  if (last) {
     load(last.id, false)
   } else if (s.currentId) {
     usePlayer.setState({ currentId: null })
@@ -294,7 +371,7 @@ export function initAudio() {
     if (!isFinite(audio.duration)) return
     useProgress.setState({ duration: audio.duration })
     const id = usePlayer.getState().currentId
-    if (id) useTrackStore.getState().setDuration(id, audio.duration)
+    if (id && useProgress.getState().source === 'audio') useTrackStore.getState().setDuration(id, audio.duration)
   })
   audio.addEventListener('play', () => useProgress.setState({ isPlaying: true }))
   audio.addEventListener('pause', () => useProgress.setState({ isPlaying: false }))

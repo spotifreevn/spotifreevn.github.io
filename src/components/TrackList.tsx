@@ -8,8 +8,6 @@ import { ensureDurations, useDuration } from '../store/tracks'
 import type { PlayContext, Track } from '../types'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
-import { SpotifyIcon } from './ListenLinks'
-import { isExternal } from '../lib/external'
 import { TrackMenu, type MenuState } from './TrackMenu'
 
 export interface TrackRow {
@@ -159,7 +157,6 @@ function MobileRow({
         <div className={`flex items-center gap-2 truncate ${active ? 'text-accent' : 'text-white'}`}>
           {playing && <Equalizer />}
           <span className="truncate">{track.title}</span>
-          {isExternal(track) && <SpotifyIcon size={14} className="shrink-0" />}
         </div>
         <div className="truncate text-sm text-subdued">{track.artistName}</div>
       </div>
@@ -221,31 +218,17 @@ const Row = memo(function Row({
         </span>
         <button
           className="hidden text-white group-hover:block"
-          aria-label={isExternal(t) ? `Nghe ${t.title} trên Spotify` : playing ? 'Tạm dừng' : `Phát ${t.title}`}
-          title={isExternal(t) ? 'Nghe trọn bài trên Spotify' : undefined}
+          aria-label={playing ? 'Tạm dừng' : `Phát ${t.title}`}
           onClick={() => onPlay(i)}
         >
-          {isExternal(t) ? (
-            <SpotifyIcon size={16} />
-          ) : playing ? (
-            <Pause size={16} fill="currentColor" />
-          ) : (
-            <Play size={16} fill="currentColor" />
-          )}
+          {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </button>
       </div>
 
       <div className="flex min-w-0 items-center gap-3">
         {showCover && <Cover spec={t.cover} className="h-10 w-10" />}
         <div className="min-w-0">
-          <div className={`flex items-center gap-2 ${active ? 'text-accent' : 'text-white'}`}>
-            <span className="truncate">{t.title}</span>
-            {isExternal(t) && (
-              <span title="Nghe trọn bài trên Spotify" className="shrink-0">
-                <SpotifyIcon size={14} />
-              </span>
-            )}
-          </div>
+          <div className={`truncate ${active ? 'text-accent' : 'text-white'}`}>{t.title}</div>
           {showArtist && (
             <div className="truncate text-sm text-subdued">
               {t.artistId ? (

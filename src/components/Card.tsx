@@ -5,7 +5,6 @@ import { useCoverColor } from '../lib/color'
 import { useContextState, usePlayer } from '../store/player'
 import type { CoverSpec } from '../types'
 import { PlayButton } from './Buttons'
-import { SpotifyIcon } from './ListenLinks'
 import type { ResolvedContext } from './contexts'
 
 /** Titled horizontal row of cards with scroll arrows (desktop) and swipe (touch). */
@@ -133,7 +132,6 @@ export function ContextCard({ item, subtitle }: { item: ResolvedContext; subtitl
           {item.ids.length > 0 && (
             <PlayButton
               playing={playing}
-              external={item.external}
               onClick={() => playContextOrToggle(item.ids, item.ctx)}
               className="shadow-xl shadow-black/50"
             />
@@ -165,7 +163,6 @@ export function QuickTile({ item }: { item: ResolvedContext }) {
         <span className="hidden md:block">
           <PlayButton
             size="sm"
-            external={item.external}
             playing={playing}
             onClick={() => playContextOrToggle(item.ids, item.ctx)}
             className={`shadow-lg transition-all duration-300 ${playing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
@@ -220,22 +217,12 @@ export function HeroBanner({
           </Link>
           <p className="mt-2 line-clamp-2 text-sm text-white/75 md:text-base">{description}</p>
           <div className="mt-5 flex items-center gap-3">
-            {item.external ? (
-              <button
-                onClick={() => playContextOrToggle(item.ids, item.ctx)}
-                className="flex items-center gap-2 rounded-full bg-[#1ed760] py-3 pr-6 pl-4 text-sm font-bold text-black transition hover:scale-105 active:scale-95"
-              >
-                <SpotifyIcon size={20} className="[&>circle]:fill-black [&>path]:stroke-[#1ed760]" />
-                Nghe trên Spotify
-              </button>
-            ) : (
-              <button
-                onClick={() => playContextOrToggle(item.ids, item.ctx)}
-                className="rounded-full bg-accent px-7 py-3 text-sm font-bold text-black transition hover:scale-105 hover:bg-accent-hover active:scale-95"
-              >
-                {playing ? 'Tạm dừng' : 'Phát ngay'}
-              </button>
-            )}
+            <button
+              onClick={() => playContextOrToggle(item.ids, item.ctx)}
+              className="rounded-full bg-accent px-7 py-3 text-sm font-bold text-black transition hover:scale-105 hover:bg-accent-hover active:scale-95"
+            >
+              {playing ? 'Tạm dừng' : 'Phát ngay'}
+            </button>
             <Link
               to={item.to}
               className="rounded-full border border-white/30 px-6 py-3 text-sm font-bold transition hover:scale-105 hover:border-white"
