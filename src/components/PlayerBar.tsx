@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
 import { canSetVolume } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
@@ -26,15 +27,24 @@ import { RangeSlider } from './RangeSlider'
 export function PlayerBar() {
   const currentId = usePlayer((s) => s.currentId)
   const track = useTrack(currentId)
+  const color = useCoverColor(track?.cover)
 
   return (
-    <footer className="grid h-[72px] shrink-0 grid-cols-[minmax(180px,1fr)_minmax(320px,2fr)_minmax(180px,1fr)] items-center gap-4 px-2">
+    <footer
+      className="grid h-[76px] shrink-0 grid-cols-[minmax(180px,1fr)_minmax(320px,2fr)_minmax(180px,1fr)] items-center gap-4 rounded-xl px-3 transition-colors duration-700"
+      style={{
+        background: track
+          ? `linear-gradient(90deg, color-mix(in srgb, ${color} 38%, #0c0c0c), #0c0c0c 55%)`
+          : '#0c0c0c',
+      }}
+    >
       <div className="flex min-w-0 items-center gap-3">
+        {!track && <span className="text-sm text-subdued">Chọn một bài hát để bắt đầu nghe</span>}
         {track && (
           <>
-            <Cover spec={track.cover} className="h-14 w-14" />
+            <Cover spec={track.cover} eager className="h-14 w-14 rounded-lg shadow-lg" />
             <div className="min-w-0">
-              <div className="truncate text-sm text-white">
+              <div className="truncate text-sm font-semibold text-white">
                 {track.albumId ? (
                   <Link to={`/album/${track.albumId}`} className="hover:underline">
                     {track.title}

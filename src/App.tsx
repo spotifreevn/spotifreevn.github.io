@@ -48,7 +48,7 @@ export default function App() {
             const scrolled = e.currentTarget.scrollTop > 40
             if (scrolled !== useUi.getState().scrolled) useUi.setState({ scrolled })
           }}
-          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface md:rounded-lg"
+          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface md:rounded-xl"
         >
           <TopBar />
           <div className="-mt-16">

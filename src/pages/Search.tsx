@@ -3,7 +3,8 @@ import { PlayButton } from '../components/Buttons'
 import { ContextCard, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { TrackList } from '../components/TrackList'
-import { albums, artists, genres, tracks as catalogTracks } from '../data/catalog'
+import { Cover } from '../components/Cover'
+import { albums, albumsByGenre, artists, genres, tracks as catalogTracks } from '../data/catalog'
 import { normalize } from '../lib/format'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
@@ -21,20 +22,26 @@ function Browse() {
     <div className="px-3">
       <h2 className="mb-4 text-2xl font-bold">Duyệt tìm tất cả</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-6">
-        {genres.map((g, i) => (
-          <Link
-            key={g.id}
-            to={`/genre/${g.id}`}
-            className="relative aspect-[1.6] overflow-hidden rounded-lg p-3 text-lg font-bold transition hover:brightness-110 md:p-4 md:text-2xl"
-            style={{ background: g.color }}
-          >
-            {g.name}
-            <div
-              className="absolute -right-4 -bottom-2 h-24 w-24 rotate-[25deg] rounded shadow-xl"
-              style={{ background: `linear-gradient(135deg, hsl(${(i * 67) % 360} 70% 55%), #000)` }}
-            />
-          </Link>
-        ))}
+        {genres.map((g) => {
+          const art = albumsByGenre(g.id)[0]
+          return (
+            <Link
+              key={g.id}
+              to={`/genre/${g.id}`}
+              className="group relative aspect-[1.6] overflow-hidden rounded-xl p-3 text-lg font-bold transition hover:brightness-110 md:p-4 md:text-2xl"
+              style={{ background: g.color }}
+            >
+              <span className="relative z-10">{g.name}</span>
+              {art && (
+                <Cover
+                  spec={art.cover}
+                  eager
+                  className="absolute -right-3 -bottom-1 h-[58%] w-auto aspect-square rotate-[25deg] shadow-[0_4px_16px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:rotate-[18deg] group-hover:scale-105"
+                />
+              )}
+            </Link>
+          )
+        })}
         <Link
           to="/local"
           className="relative aspect-[1.6] overflow-hidden rounded-lg bg-[#b3486f] p-3 text-lg font-bold transition hover:brightness-110 md:p-4 md:text-2xl"

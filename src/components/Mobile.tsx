@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
 import { usePlayer, useProgress } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
@@ -57,16 +58,17 @@ export function MiniPlayer() {
   const liveDuration = useProgress((s) => s.duration)
   const cached = useDuration(currentId ?? '')
   const duration = liveDuration || cached || 0
+  const color = useCoverColor(track?.cover)
   if (!track) return null
 
   return (
     <div className="shrink-0 px-2 pb-1">
       <div
         onClick={() => useUi.setState({ fullPlayerOpen: true })}
-        className="relative flex items-center gap-3 overflow-hidden rounded-md p-2"
-        style={{ background: `hsl(${track.cover.hue} 35% 22%)` }}
+        className="relative flex items-center gap-3 overflow-hidden rounded-lg p-2 shadow-lg transition-colors duration-700"
+        style={{ background: color }}
       >
-        <Cover spec={track.cover} className="h-10 w-10" />
+        <Cover spec={track.cover} eager className="h-10 w-10" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{track.title}</div>
           <div className="truncate text-xs text-white/70">{track.artistName}</div>
@@ -102,6 +104,8 @@ export function FullPlayer() {
   const { pathname } = useLocation()
   const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
 
+  const color = useCoverColor(track?.cover)
+
   // Close when navigating away (e.g. tapping the artist name).
   useEffect(() => useUi.setState({ fullPlayerOpen: false }), [pathname])
 
@@ -111,7 +115,7 @@ export function FullPlayer() {
   return (
     <div
       className="fixed inset-0 z-40 flex flex-col px-6 pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+20px)]"
-      style={{ background: `linear-gradient(to bottom, hsl(${track.cover.hue} 40% 30%), #121212 85%)` }}
+      style={{ background: `linear-gradient(to bottom, ${color}, #121212 85%)` }}
     >
       <div className="flex items-center justify-between">
         <button aria-label="Thu nhỏ" onClick={close} className="-ml-2 p-2">
@@ -125,7 +129,11 @@ export function FullPlayer() {
       </div>
 
       <div className="flex flex-1 items-center justify-center py-6">
-        <Cover spec={track.cover} className="aspect-square w-full max-w-[420px] rounded-lg shadow-2xl shadow-black/60" />
+        <Cover
+          spec={track.cover}
+          eager
+          className="aspect-square w-full max-w-[420px] rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
+        />
       </div>
 
       <div className="flex items-center justify-between gap-4">

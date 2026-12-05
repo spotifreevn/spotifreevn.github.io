@@ -44,7 +44,8 @@ export function useTracks(ids: string[]) {
 }
 
 export function useDuration(id: string) {
-  return useTrackStore((s) => s.durations[id])
+  const measured = useTrackStore((s) => s.durations[id])
+  return measured ?? catalogTrackById[id]?.duration
 }
 
 // ---- Duration probing: read metadata of a few files at a time ----
@@ -55,7 +56,7 @@ let active = 0
 export function ensureDurations(list: Track[]) {
   const { durations } = useTrackStore.getState()
   for (const t of list) {
-    if (durations[t.id] || pending.has(t.id)) continue
+    if (t.duration || durations[t.id] || pending.has(t.id)) continue
     pending.add(t.id)
     waiting.push(t)
   }

@@ -11,7 +11,7 @@ export function TopBar() {
 
   return (
     <div
-      className="sticky top-0 z-20 flex h-16 items-center gap-2 px-4 transition-colors duration-300 md:rounded-t-lg md:px-6"
+      className="sticky top-0 z-20 flex h-16 items-center gap-2 px-4 transition-colors duration-300 md:rounded-t-xl md:px-6"
       style={{ background: scrolled ? `color-mix(in srgb, ${headerColor ?? '#121212'} 70%, #121212)` : 'transparent' }}
     >
       <NavButton label="Quay lại" onClick={() => navigate(-1)}>

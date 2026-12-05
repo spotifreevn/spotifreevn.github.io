@@ -1,7 +1,7 @@
 import { Clock3, Ellipsis, Pause, Play } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { formatDate, formatNumber, formatTime } from '../lib/format'
+import { formatDate, formatTime } from '../lib/format'
 import { useIsMobile } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
 import { ensureDurations, useDuration } from '../store/tracks'
@@ -23,7 +23,6 @@ interface Props {
   showAlbum?: boolean
   showCover?: boolean
   showAddedAt?: boolean
-  showPlays?: boolean
   showHeader?: boolean
   showArtist?: boolean
   playlistId?: string
@@ -45,7 +44,6 @@ export function TrackList({
   showAlbum = true,
   showCover = true,
   showAddedAt = false,
-  showPlays = false,
   showHeader = true,
   showArtist = true,
   playlistId,
@@ -72,7 +70,6 @@ export function TrackList({
   const cols = [
     '24px',
     'minmax(0,4fr)',
-    showPlays && 'minmax(0,2fr)',
     showAlbum && 'minmax(0,3fr)',
     showAddedAt && 'minmax(0,2fr)',
     '128px',
@@ -110,7 +107,6 @@ export function TrackList({
         >
           <div className="text-right">#</div>
           <div>Tiêu đề</div>
-          {showPlays && <div>Lượt phát</div>}
           {showAlbum && <div>Album</div>}
           {showAddedAt && <div>Ngày thêm</div>}
           <div className="flex justify-end pr-8">
@@ -129,7 +125,6 @@ export function TrackList({
           showAlbum={showAlbum}
           showCover={showCover}
           showAddedAt={showAddedAt}
-          showPlays={showPlays}
           showArtist={showArtist}
           onPlay={playAt}
           onMenu={(x, y) => setMenu({ x, y, track: row.track, playlistIndex: row.playlistIndex ?? i })}
@@ -188,7 +183,6 @@ const Row = memo(function Row({
   showAlbum,
   showCover,
   showAddedAt,
-  showPlays,
   showArtist,
   onPlay,
   onMenu,
@@ -201,7 +195,6 @@ const Row = memo(function Row({
   showAlbum: boolean
   showCover: boolean
   showAddedAt: boolean
-  showPlays: boolean
   showArtist: boolean
   onPlay: (i: number) => void
   onMenu: (x: number, y: number) => void
@@ -250,7 +243,6 @@ const Row = memo(function Row({
         </div>
       </div>
 
-      {showPlays && <div className="truncate text-sm text-subdued tabular-nums">{formatNumber(t.plays ?? 0)}</div>}
 
       {showAlbum && (
         <div className="truncate text-sm text-subdued">

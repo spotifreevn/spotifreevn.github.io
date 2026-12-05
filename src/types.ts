@@ -1,7 +1,10 @@
 export interface CoverSpec {
+  /** Fallback gradient colors, also used while the image loads. */
   hue: number
   hue2: number
   shape: number
+  /** Real artwork URL, when there is one. */
+  image?: string
 }
 
 export interface Track {
@@ -13,7 +16,13 @@ export interface Track {
   albumTitle?: string
   src: string
   cover: CoverSpec
-  plays?: number
+  /** Seconds, when known from the catalog. */
+  duration?: number
+  /** e.g. "CC BY-SA 3.0" */
+  license?: string
+  licenseUrl?: string
+  /** Page of the track on its source site (Jamendo). */
+  sourceUrl?: string
   local?: boolean
   addedAt?: number
 }
@@ -24,20 +33,19 @@ export interface Album {
   id: string
   title: string
   artistId: string
-  year: number
   type: AlbumType
   genre: string
   cover: CoverSpec
   trackIds: string[]
+  sourceUrl?: string
 }
 
 export interface Artist {
   id: string
   name: string
-  monthlyListeners: number
   genre: string
-  bio: string
   cover: CoverSpec
+  sourceUrl?: string
 }
 
 export interface PlaylistEntry {

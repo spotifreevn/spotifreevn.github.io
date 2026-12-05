@@ -91,10 +91,12 @@ Không có Mac thì có thể:
 
 ```
 src/
-  data/catalog.ts      Danh mục nhạc mẫu
+  data/catalog.json    Danh mục nhạc thật (Jamendo, Creative Commons)
+  data/catalog.ts      Đọc danh mục, tra cứu album/nghệ sĩ/thể loại
   store/               Trình phát, thư viện, bài hát, trạng thái UI
   lib/platform.ts      Nhận biết Web / Windows / iOS, bố cục điện thoại
   lib/localFiles.ts    Tệp nhạc cục bộ (IndexedDB)
+  lib/color.ts         Lấy màu chủ đạo từ ảnh bìa để tô nền
   components/          Sidebar, PlayerBar, Mobile (tab, mini player, trình phát toàn màn hình), ...
   pages/               Các trang
 electron/              App Windows
@@ -104,7 +106,18 @@ public/                Icon, manifest PWA, service worker
 
 ## Nội dung nhạc
 
-Nghệ sĩ và album trong `src/data/catalog.ts` là **hư cấu**. Âm thanh là các bản demo miễn phí của
-[SoundHelix](https://www.soundhelix.com). Chỉ phát nhạc mà bạn có quyền dùng.
+Toàn bộ nhạc là **nhạc thật** của các nghệ sĩ độc lập trên [Jamendo](https://www.jamendo.com), phát hành theo
+giấy phép **Creative Commons**, tìm qua [Openverse API](https://api.openverse.org) (không cần API key).
+Mỗi bài lưu kèm giấy phép và link nguồn; app hiển thị phần ghi công trong khung "Đang phát" và cuối trang album.
+
+Danh mục nằm trong `src/data/catalog.json`, được tạo bởi:
+
+```bash
+node scripts/fetch-catalog.mjs   # lấy lại danh mục (thể loại, số nghệ sĩ… chỉnh ở đầu file)
+```
+
+Script ưu tiên giấy phép cho phép dùng rộng rãi (CC BY, CC BY-SA, CC0) và loại bỏ các bản cover/remix
+bài hát có bản quyền của người khác. Nhạc thương mại (Sơn Tùng, Taylor Swift…) không thể phát hợp pháp
+nếu không có bản quyền, nên không được đưa vào.
 
 Đổi màu chủ đạo: sửa `--color-accent` trong `src/index.css`.

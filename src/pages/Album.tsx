@@ -1,4 +1,4 @@
-import { Heart } from 'lucide-react'
+import { ExternalLink, Heart } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { PlayButton } from '../components/Buttons'
@@ -7,11 +7,12 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albumById, albumsByArtist, artistById } from '../data/catalog'
-import { formatTotal, headerColorFor } from '../lib/format'
+import { albumById, albumsByArtist, albumsByGenre, artistById, genreById } from '../data/catalog'
+import { useCoverColor } from '../lib/color'
+import { formatTotal } from '../lib/format'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
-import { useTrackStore, useTracks } from '../store/tracks'
+import { useTracks } from '../store/tracks'
 import { toast } from '../store/ui'
 import NotFound from './NotFound'
 
@@ -19,29 +20,33 @@ export default function AlbumPage() {
   const { id = '' } = useParams()
   const album = albumById[id]
   const tracks = useTracks(album?.trackIds ?? [])
-  const durations = useTrackStore((s) => s.durations)
   const saved = useLibrary((s) => s.savedAlbums.includes(id))
   const { playing } = useContextState('album', id)
   const resolve = useResolveContext()
   const rows = useMemo(() => tracks.map((track) => ({ track })), [tracks])
+  const color = useCoverColor(album?.cover)
 
   if (!album) return <NotFound />
   const artist = artistById[album.artistId]
-  const color = headerColorFor(album.cover)
-  const total = tracks.reduce((sum, t) => sum + (durations[t.id] ?? 0), 0)
+  const total = tracks.reduce((sum, t) => sum + (t.duration ?? 0), 0)
   const context = { type: 'album' as const, id, name: album.title }
-  const more = albumsByArtist(artist.id)
-    .filter((a) => a.id !== id)
-    .map((a) => resolve({ type: 'album', id: a.id, name: a.title }))
-    .filter((x): x is ResolvedContext => !!x)
+  const licenses = [...new Set(tracks.map((t) => t.license).filter(Boolean))]
+
+  const toItems = (list: typeof album[]) =>
+    list
+      .map((a) => resolve({ type: 'album', id: a.id, name: a.title }))
+      .filter((x): x is ResolvedContext => !!x)
+  const moreByArtist = toItems(albumsByArtist(artist.id).filter((a) => a.id !== id))
+  const similar = toItems(albumsByGenre(album.genre).filter((a) => a.id !== id && a.artistId !== artist.id).slice(0, 12))
 
   return (
     <div className="pb-10">
       <PageHeader
         color={color}
+        backdrop={album.cover.image}
         kind={album.type}
         title={album.title}
-        cover={<Cover spec={album.cover} label={album.title} className="h-full w-full" />}
+        cover={<Cover spec={album.cover} eager className="h-full w-full rounded-lg" />}
         meta={
           <>
             <Cover spec={artist.cover} round className="h-6 w-6" />
@@ -49,7 +54,9 @@ export default function AlbumPage() {
               {artist.name}
             </Link>
             <Dot />
-            <span>{album.year}</span>
+            <Link to={`/genre/${album.genre}`} className="hover:underline">
+              {genreById[album.genre]?.name}
+            </Link>
             <Dot />
             <span>
               {tracks.length} bài hát{total > 0 && `, ${formatTotal(total)}`}
@@ -71,26 +78,59 @@ export default function AlbumPage() {
         >
           <Heart size={32} fill={saved ? 'currentColor' : 'none'} />
         </button>
+        {album.sourceUrl && (
+          <a
+            href={album.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            title="Mở album trên Jamendo"
+            className="flex items-center gap-1.5 text-sm font-semibold text-subdued transition hover:text-white"
+          >
+            <ExternalLink size={16} /> Jamendo
+          </a>
+        )}
       </ActionBar>
 
       <TrackList rows={rows} context={context} showAlbum={false} showCover={false} />
 
-      <div className="px-6 pt-8 text-sm text-subdued">
-        <div>{album.year}</div>
-        <div className="mt-1 text-xs">
-          © {album.year} {artist.name} • ℗ {album.year} Spotifree Demo
+      <div className="px-4 pt-8 text-xs leading-relaxed text-subdued md:px-6">
+        <div>
+          © {artist.name}. Phát hành theo giấy phép{' '}
+          {licenses.map((l, i) => {
+            const url = tracks.find((t) => t.license === l)?.licenseUrl
+            return (
+              <span key={l}>
+                {i > 0 && ', '}
+                {url ? (
+                  <a href={url} target="_blank" rel="noreferrer" className="underline hover:text-white">
+                    {l}
+                  </a>
+                ) : (
+                  l
+                )}
+              </span>
+            )
+          })}
+          .
         </div>
       </div>
 
-      {more.length > 0 && (
-        <div className="mt-10 px-3">
-          <Shelf title={`Thêm nội dung khác của ${artist.name}`} to={`/artist/${artist.id}`}>
-            {more.map((i) => (
+      <div className="mt-10">
+        {moreByArtist.length > 0 && (
+          <Shelf title={`Thêm từ ${artist.name}`} to={`/artist/${artist.id}`}>
+            {moreByArtist.map((i) => (
               <ContextCard key={i.ctx.id} item={i} />
             ))}
           </Shelf>
-        </div>
-      )}
+        )}
+        {similar.length > 0 && (
+          <Shelf title="Có thể bạn cũng thích" to={`/genre/${album.genre}`}>
+            {similar.map((i) => (
+              <ContextCard key={i.ctx.id} item={i} />
+            ))}
+          </Shelf>
+        )}
+      </div>
     </div>
   )
 }

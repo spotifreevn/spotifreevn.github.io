@@ -6,7 +6,8 @@ import { Cover, PlaylistCover } from '../components/Cover'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
 import { tracks as catalogTracks } from '../data/catalog'
-import { formatTotal, headerColorFor, normalize } from '../lib/format'
+import { useCoverColor } from '../lib/color'
+import { formatTotal, normalize } from '../lib/format'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { getTrack, useTrackStore } from '../store/tracks'
@@ -34,10 +35,12 @@ export default function PlaylistPage() {
     [playlist?.tracks, local],
   )
 
+  const firstCover = rows[0]?.track.cover
+  const color = useCoverColor(firstCover ?? playlist?.cover)
+
   if (!playlist) return <NotFound />
 
-  const color = headerColorFor(playlist.cover)
-  const total = rows.reduce((s, r) => s + (durations[r.track.id] ?? 0), 0)
+  const total = rows.reduce((s, r) => s + (durations[r.track.id] ?? r.track.duration ?? 0), 0)
   const context = { type: 'playlist' as const, id, name: playlist.name }
   const edit = () => useUi.setState({ editingPlaylistId: id })
 
@@ -52,6 +55,7 @@ export default function PlaylistPage() {
     <div className="pb-10">
       <PageHeader
         color={color}
+        backdrop={firstCover?.image}
         kind="Danh sách phát"
         title={playlist.name}
         onTitleClick={edit}

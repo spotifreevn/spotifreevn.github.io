@@ -17,7 +17,7 @@ export function Sidebar() {
 
   return (
     <aside className="hidden w-[72px] shrink-0 flex-col gap-2 md:flex lg:w-[300px]">
-      <nav className="rounded-lg bg-surface px-3 py-4">
+      <nav className="rounded-xl bg-surface px-3 py-4">
         <div className="mb-5 px-3">
           <span className="hidden lg:block">
             <Logo />
@@ -30,7 +30,7 @@ export function Sidebar() {
         <TopLink to="/search" icon={<Search size={24} />} label="Tìm kiếm" />
       </nav>
 
-      <div className="flex min-h-0 flex-1 flex-col rounded-lg bg-surface">
+      <div className="flex min-h-0 flex-1 flex-col rounded-xl bg-surface">
         <div className="flex items-center justify-between px-5 pt-4 pb-2 text-subdued">
           <span className="flex items-center gap-3 font-bold">
             <Library size={24} />

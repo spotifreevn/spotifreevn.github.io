@@ -64,7 +64,7 @@ function shuffled<T>(arr: T[]) {
 function load(id: string, autoplay: boolean) {
   const t = getTrack(id)
   if (!t) return
-  useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? 0 })
+  useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
   audio.src = t.src
   if (autoplay) audio.play().catch(() => {})
   updateMediaSession(id)
@@ -258,7 +258,7 @@ export function initAudio() {
   const last = s.currentId ? getTrack(s.currentId) : undefined
   if (last) {
     audio.src = last.src
-    useProgress.setState({ duration: useTrackStore.getState().durations[last.id] ?? 0 })
+    useProgress.setState({ duration: useTrackStore.getState().durations[last.id] ?? last.duration ?? 0 })
     updateMediaSession(last.id)
   } else if (s.currentId) {
     usePlayer.setState({ currentId: null })

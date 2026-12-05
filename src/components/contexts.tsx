@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { albumById, artistById, genreById, popularTracksByArtist, tracksByGenre } from '../data/catalog'
+import { albumById, albumsByGenre, artistById, genreById, tracksByArtist, tracksByGenre } from '../data/catalog'
 import { useLibrary } from '../store/library'
 import { useTrackStore } from '../store/tracks'
 import type { PlayContext } from '../types'
@@ -30,7 +30,7 @@ export function useResolveContext() {
           ctx,
           to: `/album/${a.id}`,
           title: a.title,
-          subtitle: `${a.year} • ${artistById[a.artistId].name}`,
+          subtitle: `${a.type} • ${artistById[a.artistId].name}`,
           cover: (c) => <Cover spec={a.cover} className={c} />,
           ids: a.trackIds,
         }
@@ -45,7 +45,7 @@ export function useResolveContext() {
           subtitle: 'Nghệ sĩ',
           round: true,
           cover: (c) => <Cover spec={a.cover} round className={c} />,
-          ids: popularTracksByArtist(a.id).map((t) => t.id),
+          ids: tracksByArtist(a.id).map((t) => t.id),
         }
       }
       case 'playlist': {
@@ -81,14 +81,13 @@ export function useResolveContext() {
       case 'genre': {
         const g = genreById[ctx.id]
         if (!g) return null
-        const ids = tracksByGenre(g.id).map((t) => t.id)
         return {
           ctx,
           to: `/genre/${g.id}`,
           title: `Mix ${g.name}`,
-          subtitle: `Tuyển tập ${g.name}`,
-          cover: (c) => <GenreCover color={g.color} name={g.name} className={c} />,
-          ids,
+          subtitle: `Tuyển chọn ${g.name} từ ${albumsByGenre(g.id).length} album`,
+          cover: (c) => <GenreCover genreId={g.id} className={c} />,
+          ids: tracksByGenre(g.id).map((t) => t.id),
         }
       }
       default:
@@ -97,13 +96,24 @@ export function useResolveContext() {
   }
 }
 
-export function GenreCover({ color, name, className = '' }: { color: string; name: string; className?: string }) {
+/** Mix cover: the genre color with the genre's top album art tilted in the corner. */
+export function GenreCover({ genreId, className = '' }: { genreId: string; className?: string }) {
+  const g = genreById[genreId]
+  const art = albumsByGenre(genreId)[0]
   return (
     <div
-      className={`@container relative shrink-0 overflow-hidden rounded ${className}`}
-      style={{ background: `linear-gradient(135deg, ${color}, #111)` }}
+      className={`@container relative shrink-0 overflow-hidden rounded-md ${className}`}
+      style={{ background: `linear-gradient(160deg, ${g.color}, color-mix(in srgb, ${g.color} 35%, #000))` }}
     >
-      <span className="absolute bottom-[8%] left-[8%] text-[16cqw] leading-none font-black">{name}</span>
+      {art && (
+        <Cover
+          spec={art.cover}
+          className="absolute -right-[12%] -bottom-[6%] h-[62%] w-[62%] rotate-[22deg] shadow-[0_4px_20px_rgba(0,0,0,0.5)]"
+        />
+      )}
+      <span className="absolute top-[9%] left-[9%] right-[9%] text-[13cqw] leading-[1.05] font-extrabold tracking-tight">
+        {g.name}
+      </span>
     </div>
   )
 }

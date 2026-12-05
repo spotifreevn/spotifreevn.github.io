@@ -37,14 +37,10 @@ export function coverFromString(s: string): CoverSpec {
   return { hue: h % 360, hue2: (h >>> 9) % 360, shape: (h >>> 18) % 4 }
 }
 
-export function headerColorFor(spec: CoverSpec) {
-  return `hsl(${spec.hue} 45% 32%)`
-}
-
 export function normalize(s: string) {
   return s
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .toLowerCase()

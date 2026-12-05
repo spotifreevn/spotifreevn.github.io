@@ -1,5 +1,5 @@
 import { Folder, Heart, Music } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTracks } from '../store/tracks'
 import type { CoverSpec, Playlist } from '../types'
 
@@ -26,27 +26,57 @@ const shapes: ReactNode[] = [
   </g>,
 ]
 
+/**
+ * Artwork with a generated gradient underneath: the gradient shows while the
+ * image loads, and stays if there is no image or it fails to load.
+ */
 export function Cover({
   spec,
   className = '',
   round = false,
   label,
+  eager = false,
 }: {
   spec: CoverSpec
   className?: string
   round?: boolean
   label?: string
+  /** Load immediately (headers, the player) instead of lazily. */
+  eager?: boolean
 }) {
+  // Remember which URL finished loading (or failed), so switching to another image resets
+  // naturally, and a cached image that loads instantly is never hidden again.
+  const [loadedSrc, setLoadedSrc] = useState<string>()
+  const [failedSrc, setFailedSrc] = useState<string>()
+  const state = !spec.image ? 'failed' : failedSrc === spec.image ? 'failed' : loadedSrc === spec.image ? 'loaded' : 'loading'
   const background = `linear-gradient(135deg, hsl(${spec.hue} 70% 52%), hsl(${spec.hue2} 75% 22%))`
+  const showImage = !!spec.image && state !== 'failed'
+
   return (
     <div
-      className={`@container relative shrink-0 overflow-hidden ${round ? 'rounded-full' : 'rounded'} ${className}`}
+      className={`@container relative shrink-0 overflow-hidden ${round ? 'rounded-full' : 'rounded-md'} ${className}`}
       style={{ background }}
     >
-      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
-        {shapes[spec.shape % shapes.length]}
-      </svg>
-      {label && (
+      {!(showImage && state === 'loaded') && (
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+          {shapes[spec.shape % shapes.length]}
+        </svg>
+      )}
+      {showImage && (
+        <img
+          src={spec.image}
+          alt=""
+          draggable={false}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          onLoad={(e) => setLoadedSrc(e.currentTarget.getAttribute('src') ?? undefined)}
+          onError={(e) => setFailedSrc(e.currentTarget.getAttribute('src') ?? undefined)}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+            state === 'loaded' ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
+      {label && !showImage && (
         <span className="absolute right-[8%] bottom-[7%] left-[8%] text-[11cqw] leading-none font-black tracking-tight text-white/90">
           {label}
         </span>
