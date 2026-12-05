@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { Disc3, ImagePlus, Loader2, LogOut, Mic2, Music2, Trash2, Upload } from 'lucide-react'
+import { Check, Disc3, ImagePlus, Loader2, LogOut, Mic2, Music2, Pencil, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '../components/Logo'
@@ -490,7 +490,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
         <SubmitBar status={status} label="Thêm bài hát" />
       </form>
 
-      <RecentSongs songs={lists.songs} albums={lists.albums} onDeleted={onSaved} />
+      <RecentSongs lists={lists} onDeleted={onSaved} />
     </div>
   )
 }
@@ -565,7 +565,7 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
         <SubmitBar status={status} label="Thêm album" />
       </form>
 
-      <RecentAlbums albums={lists.albums} artists={lists.artists} onDeleted={onSaved} />
+      <RecentAlbums lists={lists} onDeleted={onSaved} />
     </div>
   )
 }
@@ -644,6 +644,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
 }
 
 function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promise<void> }) {
+  const [editing, setEditing] = useState<DbArtist | null>(null)
   const songCount = new Map<string, number>()
   for (const l of lists.links) songCount.set(l.artist_id, (songCount.get(l.artist_id) ?? 0) + 1)
   const albumCount = new Map<string, number>()
@@ -686,6 +687,7 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
                   {songs} bài hát • {albums} album{!a.image_url && (pic ? ' • dùng hình album' : ' • chưa có hình')}
                 </span>
               </span>
+              <EditButton label={`Sửa ${a.name}`} onClick={() => setEditing(a)} />
               <DeleteButton
                 label={used ? `Xóa bài hát và album của ${a.name} trước` : `Xóa ${a.name}`}
                 disabled={used}
@@ -695,14 +697,403 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
           )
         })}
       </ul>
+      {editing && <EditArtist artist={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
     </Section>
+  )
+}
+
+// ---------- edit ----------
+
+type Bucket = 'audio' | 'images'
+
+async function removeFiles(files: { bucket: Bucket; path: string | null | undefined }[]) {
+  for (const bucket of ['audio', 'images'] as const) {
+    const paths = files.filter((f) => f.bucket === bucket && f.path).map((f) => f.path!)
+    if (paths.length) await supabase!.storage.from(bucket).remove(paths)
+  }
+}
+
+/** Uploads that can be taken back if saving fails. */
+function uploads() {
+  const done: { bucket: Bucket; path: string }[] = []
+  return {
+    async put(bucket: Bucket, f: File) {
+      const res = await uploadFile(bucket, f)
+      done.push({ bucket, path: res.path })
+      return res
+    },
+    undo: () => removeFiles(done),
+  }
+}
+
+/** Another artist already has this name (capital letters don't matter)? */
+const nameTaken = (lists: Lists, name: string, exceptId?: string) =>
+  lists.artists.some((a) => a.id !== exceptId && a.name.toLowerCase() === name.toLowerCase())
+
+type Status = { busy: boolean; msg: string; ok?: boolean }
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="scroll-area max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-[0_30px_80px_-10px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:rounded-3xl sm:p-7"
+      >
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <h2 className="truncate text-xl font-black tracking-tight">{title}</h2>
+          <button
+            type="button"
+            aria-label="Đóng"
+            onClick={onClose}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-subdued hover:bg-white/10 hover:text-white"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function ModalActions({ status, onClose }: { status: Status; onClose: () => void }) {
+  return (
+    <div className="mt-6 space-y-3">
+      {status.msg && (
+        <p role="status" className={`text-sm ${status.busy ? 'text-subdued' : status.ok ? 'text-accent' : 'text-red-300'}`}>
+          {status.msg}
+        </p>
+      )}
+      <div className="flex justify-end gap-3">
+        <button type="button" onClick={onClose} className="rounded-full px-5 py-3 font-bold text-subdued hover:text-white">
+          Hủy
+        </button>
+        <button disabled={status.busy} className={primaryBtn}>
+          {status.busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Lưu thay đổi
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: Lists; onClose: () => void; onSaved: () => Promise<void> }) {
+  const nameOf = new Map(lists.artists.map((a) => [a.id, a.name]))
+  const [title, setTitle] = useState(song.title)
+  const [names, setNames] = useState(() =>
+    lists.links
+      .filter((l) => l.song_id === song.id)
+      .sort((x, y) => x.position - y.position)
+      .map((l) => nameOf.get(l.artist_id))
+      .filter(Boolean)
+      .join(', '),
+  )
+  const [albumId, setAlbumId] = useState(song.album_id ?? '')
+  const [trackNo, setTrackNo] = useState(song.track_number?.toString() ?? '')
+  const [year, setYear] = useState(song.year?.toString() ?? '')
+  const [genre, setGenre] = useState(song.genre ?? '')
+  const [audio, setAudio] = useState<File | null>(null)
+  const [cover, setCover] = useState<File | null>(null)
+  const [dropCover, setDropCover] = useState(false)
+  const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    const performers = splitNames(names)
+    if (!title.trim()) return setStatus({ busy: false, msg: 'Nhập tên bài hát.', ok: false })
+    if (!performers.length) return setStatus({ busy: false, msg: 'Nhập ít nhất một nghệ sĩ.', ok: false })
+    if (audio && audio.size > 50 * 1024 * 1024) return setStatus({ busy: false, msg: 'File nhạc lớn hơn 50 MB.', ok: false })
+    const db = supabase!
+    const up = uploads()
+    try {
+      setStatus({ busy: true, msg: 'Đang kiểm tra nghệ sĩ…' })
+      const ids: string[] = []
+      for (const name of performers) ids.push(await ensureArtist(name))
+
+      let audioPatch = {}
+      if (audio) {
+        setStatus({ busy: true, msg: 'Đang tải file nhạc mới…' })
+        const f = await up.put('audio', audio)
+        audioPatch = { audio_url: f.url, audio_path: f.path, duration: (await audioDuration(audio)) ?? song.duration }
+      }
+      let coverPatch = {}
+      if (cover) {
+        setStatus({ busy: true, msg: 'Đang tải hình mới…' })
+        const f = await up.put('images', cover)
+        coverPatch = { cover_url: f.url, cover_path: f.path }
+      } else if (dropCover) coverPatch = { cover_url: null, cover_path: null }
+
+      setStatus({ busy: true, msg: 'Đang lưu…' })
+      const { error } = await db
+        .from('songs')
+        .update({
+          title: title.trim(),
+          album_id: albumId || null,
+          track_number: Number(trackNo) || null,
+          year: Number(year) || null,
+          genre: genre || null,
+          ...audioPatch,
+          ...coverPatch,
+        })
+        .eq('id', song.id)
+      if (error) throw new Error(error.message)
+
+      const old = lists.links.filter((l) => l.song_id === song.id)
+      const same = old.length === ids.length && old.every((l) => ids[l.position] === l.artist_id)
+      if (!same) {
+        const del = await db.from('song_artists').delete().eq('song_id', song.id)
+        if (del.error) throw new Error(del.error.message)
+        const ins = await db.from('song_artists').insert(ids.map((artist_id, position) => ({ song_id: song.id, artist_id, position })))
+        if (ins.error) {
+          await db.from('song_artists').insert(old.map(({ song_id, artist_id, position }) => ({ song_id, artist_id, position })))
+          throw new Error(ins.error.message)
+        }
+      }
+
+      // Saved: the replaced files aren't needed any more.
+      await removeFiles([
+        { bucket: 'audio', path: audio ? song.audio_path : null },
+        { bucket: 'images', path: cover || dropCover ? song.cover_path : null },
+      ])
+      await onSaved()
+      onClose()
+    } catch (err) {
+      await up.undo()
+      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+    }
+  }
+
+  return (
+    <Modal title={`Sửa bài hát`} onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Tên bài hát" required>
+          <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
+        </Field>
+        <ArtistInput
+          label="Nghệ sĩ thể hiện"
+          hint="Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy."
+          value={names}
+          onChange={setNames}
+          artists={lists.artists}
+          required
+        />
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
+          <Field label="Album">
+            <select value={albumId} onChange={(e) => setAlbumId(e.target.value)} className={inputCls}>
+              <option value="">Không có (đĩa đơn)</option>
+              {lists.albums.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title} — {nameOf.get(a.artist_id) ?? ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Thứ tự">
+            <input type="number" min={1} max={999} value={trackNo} onChange={(e) => setTrackNo(e.target.value)} className={inputCls} placeholder="1" />
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Năm phát hành">
+            <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} placeholder="2024" />
+          </Field>
+          <Field label="Thể loại">
+            <GenreSelect value={genre} onChange={setGenre} />
+          </Field>
+        </div>
+        <FilePick
+          label="Hình bài hát"
+          accept="image/*"
+          image
+          icon={<ImagePlus size={20} />}
+          file={cover}
+          current={dropCover ? null : song.cover_url}
+          hint={cover ? 'Hình mới' : !dropCover && song.cover_url ? 'Bấm để đổi hình' : 'Không có hình: dùng hình album'}
+          onPick={(f) => {
+            setCover(f)
+            if (f) setDropCover(false)
+          }}
+          onClear={
+            cover || (!dropCover && song.cover_url)
+              ? () => {
+                  setCover(null)
+                  setDropCover(true)
+                }
+              : undefined
+          }
+        />
+        <FilePick
+          label="File nhạc"
+          accept="audio/*,.mp3"
+          icon={<Upload size={20} />}
+          file={audio}
+          hint={audio ? `${fmtSize(audio.size)} • thay file hiện tại` : `Giữ file hiện tại${song.duration ? ` (${fmtTime(song.duration)})` : ''}. Bấm để thay.`}
+          onPick={setAudio}
+        />
+        <ModalActions status={status} onClose={onClose} />
+      </form>
+    </Modal>
+  )
+}
+
+function EditAlbum({ album, lists, onClose, onSaved }: { album: DbAlbum; lists: Lists; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [title, setTitle] = useState(album.title)
+  const [owner, setOwner] = useState(lists.artists.find((a) => a.id === album.artist_id)?.name ?? '')
+  const [year, setYear] = useState(album.year?.toString() ?? '')
+  const [genre, setGenre] = useState(album.genre ?? '')
+  const [cover, setCover] = useState<File | null>(null)
+  const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!title.trim() || !owner.trim()) return setStatus({ busy: false, msg: 'Nhập tên album và nghệ sĩ.', ok: false })
+    const up = uploads()
+    try {
+      setStatus({ busy: true, msg: 'Đang lưu…' })
+      const artistId = await ensureArtist(owner.trim())
+      const img = cover ? await up.put('images', cover) : null
+      const { error } = await supabase!
+        .from('albums')
+        .update({
+          title: title.trim(),
+          artist_id: artistId,
+          year: Number(year) || null,
+          genre: genre || null,
+          ...(img ? { cover_url: img.url, cover_path: img.path } : {}),
+        })
+        .eq('id', album.id)
+      if (error) throw new Error(error.message)
+      if (img) await removeFiles([{ bucket: 'images', path: album.cover_path }])
+      await onSaved()
+      onClose()
+    } catch (err) {
+      await up.undo()
+      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+    }
+  }
+
+  return (
+    <Modal title="Sửa album" onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Tên album" required>
+          <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
+        </Field>
+        <ArtistInput label="Album của nghệ sĩ" value={owner} onChange={setOwner} artists={lists.artists} required />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Năm phát hành">
+            <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} placeholder="2024" />
+          </Field>
+          <Field label="Thể loại">
+            <GenreSelect value={genre} onChange={setGenre} />
+          </Field>
+        </div>
+        <FilePick
+          label="Hình album"
+          accept="image/*"
+          image
+          icon={<ImagePlus size={20} />}
+          file={cover}
+          current={album.cover_url}
+          hint={cover ? 'Hình mới' : 'Bấm để đổi hình'}
+          onPick={setCover}
+        />
+        <ModalActions status={status} onClose={onClose} />
+      </form>
+    </Modal>
+  )
+}
+
+function EditArtist({ artist, lists, onClose, onSaved }: { artist: DbArtist; lists: Lists; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [name, setName] = useState(artist.name)
+  const [image, setImage] = useState<File | null>(null)
+  const [dropImage, setDropImage] = useState(false)
+  const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
+  const albumCover = lists.albums.find((a) => a.artist_id === artist.id && a.cover_url)?.cover_url
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    const n = name.trim()
+    if (!n) return setStatus({ busy: false, msg: 'Nhập tên nghệ sĩ.', ok: false })
+    if (nameTaken(lists, n, artist.id)) return setStatus({ busy: false, msg: `Đã có nghệ sĩ tên "${n}".`, ok: false })
+    const up = uploads()
+    try {
+      setStatus({ busy: true, msg: 'Đang lưu…' })
+      const img = image ? await up.put('images', image) : null
+      const { error } = await supabase!
+        .from('artists')
+        .update({
+          name: n,
+          ...(img ? { image_url: img.url, image_path: img.path } : dropImage ? { image_url: null, image_path: null } : {}),
+        })
+        .eq('id', artist.id)
+      if (error) throw new Error(/duplicate|unique/i.test(error.message) ? `Đã có nghệ sĩ tên "${n}".` : error.message)
+      if (img || dropImage) await removeFiles([{ bucket: 'images', path: artist.image_path }])
+      await onSaved()
+      onClose()
+    } catch (err) {
+      await up.undo()
+      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+    }
+  }
+
+  const current = dropImage ? null : artist.image_url
+  return (
+    <Modal title="Sửa nghệ sĩ" onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Tên nghệ sĩ" required>
+          <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+        </Field>
+        <FilePick
+          label="Hình nghệ sĩ"
+          accept="image/*"
+          image
+          round
+          icon={<ImagePlus size={20} />}
+          file={image}
+          current={current ?? albumCover}
+          hint={
+            image
+              ? 'Hình mới'
+              : current
+                ? 'Bấm để đổi hình'
+                : albumCover
+                  ? 'Đang dùng hình album. Bấm để chọn hình riêng.'
+                  : 'Chưa có hình. Bấm để chọn.'
+          }
+          onPick={(f) => {
+            setImage(f)
+            if (f) setDropImage(false)
+          }}
+          onClear={
+            image || current
+              ? () => {
+                  setImage(null)
+                  setDropImage(true)
+                }
+              : undefined
+          }
+        />
+        <ModalActions status={status} onClose={onClose} />
+      </form>
+    </Modal>
   )
 }
 
 // ---------- lists ----------
 
-function RecentSongs({ songs, albums, onDeleted }: { songs: Lists['songs']; albums: DbAlbum[]; onDeleted: () => Promise<void> }) {
+function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promise<void> }) {
+  const { songs, albums } = lists
+  const [editing, setEditing] = useState<DbSong | null>(null)
   const albumTitle = new Map(albums.map((a) => [a.id, a.title]))
+  const albumCover = new Map(albums.map((a) => [a.id, a.cover_url]))
   const remove = async (s: DbSong) => {
     if (!confirm(`Xóa bài "${s.title}"? File nhạc cũng bị xóa.`)) return
     const db = supabase!
@@ -717,8 +1108,8 @@ function RecentSongs({ songs, albums, onDeleted }: { songs: Lists['songs']; albu
       <ul className="space-y-1">
         {songs.map((s) => (
           <li key={s.id} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5">
-            {s.cover_url ? (
-              <img src={s.cover_url} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+            {s.cover_url || (s.album_id && albumCover.get(s.album_id)) ? (
+              <img src={s.cover_url || albumCover.get(s.album_id!)!} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
             ) : (
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-elevated text-subdued">
                 <Music2 size={18} />
@@ -732,15 +1123,19 @@ function RecentSongs({ songs, albums, onDeleted }: { songs: Lists['songs']; albu
                 {s.year && ` • ${s.year}`}
               </span>
             </span>
+            <EditButton label={`Sửa ${s.title}`} onClick={() => setEditing(s)} />
             <DeleteButton label={`Xóa ${s.title}`} onClick={() => remove(s)} />
           </li>
         ))}
       </ul>
+      {editing && <EditSong song={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
     </Section>
   )
 }
 
-function RecentAlbums({ albums, artists, onDeleted }: { albums: DbAlbum[]; artists: DbArtist[]; onDeleted: () => Promise<void> }) {
+function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promise<void> }) {
+  const { albums, artists } = lists
+  const [editing, setEditing] = useState<DbAlbum | null>(null)
   const owner = new Map(artists.map((a) => [a.id, a]))
   const remove = async (a: DbAlbum) => {
     if (!confirm(`Xóa album "${a.title}"? Các bài hát trong album vẫn còn, thành đĩa đơn.`)) return
@@ -770,11 +1165,13 @@ function RecentAlbums({ albums, artists, onDeleted }: { albums: DbAlbum[]; artis
                   {a.year && ` • ${a.year}`}
                 </span>
               </span>
+              <EditButton label={`Sửa album ${a.title}`} onClick={() => setEditing(a)} />
               <DeleteButton label={`Xóa album ${a.title}`} onClick={() => remove(a)} />
             </li>
           )
         })}
       </ul>
+      {editing && <EditAlbum album={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
     </Section>
   )
 }
@@ -864,6 +1261,8 @@ function FilePick({
   image,
   round,
   required,
+  current,
+  onClear,
 }: {
   label: string
   hint: string
@@ -875,9 +1274,14 @@ function FilePick({
   /** Preview as a circle (artist pictures). */
   round?: boolean
   required?: boolean
+  /** The file already saved (an image URL), shown until a new one is picked. */
+  current?: string | null
+  /** Shows a button to take the picture off. */
+  onClear?: () => void
 }) {
-  const preview = useMemo(() => (file && image ? URL.createObjectURL(file) : null), [file, image])
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
+  const picked = useMemo(() => (file && image ? URL.createObjectURL(file) : null), [file, image])
+  useEffect(() => () => void (picked && URL.revokeObjectURL(picked)), [picked])
+  const preview = picked ?? (image ? current : null)
   return (
     <div>
       <span className="mb-1.5 block text-sm font-semibold">
@@ -891,10 +1295,30 @@ function FilePick({
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-accent">{icon}</span>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{file ? file.name : 'Bấm để chọn file'}</span>
+          <span className="block truncate text-sm font-semibold">{file ? file.name : current ? 'Đang dùng' : 'Bấm để chọn file'}</span>
           <span className="block text-xs text-subdued">{hint}</span>
         </span>
-        <input type="file" accept={accept} className="sr-only" onChange={(e) => onPick(e.target.files?.[0] ?? null)} />
+        {onClear && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault()
+              onClear()
+            }}
+            className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-red-500/20 hover:text-red-200"
+          >
+            Bỏ hình
+          </button>
+        )}
+        <input
+          type="file"
+          accept={accept}
+          className="sr-only"
+          onChange={(e) => {
+            onPick(e.target.files?.[0] ?? null)
+            e.target.value = ''
+          }}
+        />
       </label>
     </div>
   )
@@ -930,6 +1354,19 @@ function TabButton({ active, onClick, icon, children }: { active: boolean; onCli
     >
       {icon}
       {children}
+    </button>
+  )
+}
+
+function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-subdued transition hover:bg-white/10 hover:text-white"
+    >
+      <Pencil size={16} />
     </button>
   )
 }
