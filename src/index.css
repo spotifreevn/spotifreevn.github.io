@@ -16,7 +16,7 @@
   --color-subdued: var(--text-2, #b6b6c2);
   --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
   --shadow-card: 0 10px 30px -8px rgb(0 0 0 / 0.65);
-  --shadow-glow: 0 10px 34px -6px rgb(46 230 168 / 0.45);
+  --shadow-glow: 0 6px 16px -6px rgb(46 230 168 / 0.35);
   --radius-panel: 22px;
 }
 

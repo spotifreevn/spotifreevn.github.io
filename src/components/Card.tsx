@@ -254,7 +254,7 @@ export function Chip({ to, active, children }: { to: string; active?: boolean; c
     <Link
       to={to}
       className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap transition ${
-        active ? 'bg-brand text-[#04130d] shadow-glow' : 'glass-soft text-white/90 hover:bg-white/[0.1]'
+        active ? 'bg-brand text-[#04130d]' : 'glass-soft text-white/90 hover:bg-white/[0.1]'
       }`}
     >
       {children}
