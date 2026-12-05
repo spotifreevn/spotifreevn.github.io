@@ -1,0 +1,108 @@
+# Spotifree
+
+Ứng dụng nghe nhạc theo phong cách Spotify, **một bộ code chạy trên Web, Windows và iOS**.
+Viết bằng Vite + React + TypeScript + Tailwind CSS + Zustand.
+
+| Nền tảng | Công nghệ | Lệnh | Kết quả |
+| --- | --- | --- | --- |
+| Web | PWA | `npm run build` | thư mục `dist/` |
+| Windows | Electron | `npm run desktop:dist` | `release/Spotifree Setup x.y.z.exe` |
+| iOS | Capacitor | `npm run ios:sync` rồi build bằng Xcode trên Mac | project Xcode trong `ios/` |
+
+Giao diện tự chuyển sang bố cục điện thoại (tab dưới, mini player, trình phát toàn màn hình) khi màn hình hẹp hơn 768px.
+
+## Phát triển
+
+```bash
+npm install
+npm run dev            # web: http://localhost:5173
+npm run desktop:dev    # cửa sổ Windows, tự tải lại khi sửa code
+```
+
+## Web
+
+```bash
+npm run build          # ra dist/
+npm run preview        # xem thử bản build
+```
+
+Deploy `dist/` lên bất kỳ host tĩnh nào. Đã có sẵn cấu hình:
+
+- **Vercel**: `vercel.json`. Import repo vào Vercel là xong.
+- **Netlify / Cloudflare Pages**: `public/_redirects`. Build command `npm run build`, thư mục `dist`.
+
+Web là một PWA: trên Chrome/Edge có nút "Cài đặt ứng dụng"; trên iPhone mở bằng Safari →
+Chia sẻ → **Thêm vào MH chính** để dùng như app, không cần App Store.
+PWA chỉ cài được khi web chạy trên HTTPS.
+
+## Windows
+
+```bash
+npm run desktop:start  # build rồi mở app
+npm run desktop:dist   # tạo bộ cài release/Spotifree Setup 0.1.0.exe
+```
+
+- `electron/main.cjs`: cửa sổ, thanh tiêu đề tối, chặn mở link lạ trong app
+- `electron/preload.cjs`: báo cho web biết đang chạy trong app Windows
+- Phím media trên bàn phím và bảng điều khiển media của Windows hoạt động sẵn
+- Bộ cài chưa ký số (code signing), nên Windows SmartScreen sẽ cảnh báo "Unknown publisher".
+  Muốn hết cảnh báo cần mua chứng chỉ ký mã.
+
+## iOS
+
+Build app iOS **bắt buộc dùng macOS + Xcode** (giới hạn của Apple).
+
+```bash
+npm run ios:sync       # build web và chép vào ios/App/App/public
+npm run ios:open       # mở Xcode (chỉ trên Mac)
+```
+
+Trong Xcode: chọn Team (tài khoản Apple), cắm iPhone rồi bấm ▶ Run.
+Đã cấu hình sẵn: phát nhạc nền khi khóa màn hình (`UIBackgroundModes: audio`), thanh trạng thái chữ trắng,
+icon và màn hình khởi động.
+
+Không có Mac thì có thể:
+
+- Dùng bản **PWA** (xem phần Web), hoặc
+- Build trên cloud có máy Mac: Codemagic, GitHub Actions (`macos` runner), Ionic Appflow.
+
+Đưa lên App Store cần tài khoản Apple Developer (99 USD/năm).
+
+## Tính năng
+
+- Trình phát: phát/tạm dừng, bài trước/sau, tua, âm lượng, trộn bài, lặp lại (tất cả / một bài)
+- Danh sách chờ, Bài hát đã thích, danh sách phát (tạo/sửa/xóa), lưu album, theo dõi nghệ sĩ
+- Trang chủ, Tìm kiếm (không phân biệt dấu), Album, Nghệ sĩ, Thể loại
+- Tệp cục bộ: thêm nhạc từ máy, lưu trong IndexedDB
+- Nhớ bài đang nghe, hàng đợi, âm lượng; điều khiển bằng phím media (Media Session API)
+
+### Phím tắt (máy tính)
+
+| Phím | Chức năng |
+| --- | --- |
+| `Space` | Phát / tạm dừng |
+| `Ctrl + →` / `Ctrl + ←` | Bài tiếp / bài trước |
+| `Ctrl + ↑` / `Ctrl + ↓` | Tăng / giảm âm lượng |
+| `Shift + →` / `Shift + ←` | Tua tới / lùi 5 giây |
+
+## Cấu trúc
+
+```
+src/
+  data/catalog.ts      Danh mục nhạc mẫu
+  store/               Trình phát, thư viện, bài hát, trạng thái UI
+  lib/platform.ts      Nhận biết Web / Windows / iOS, bố cục điện thoại
+  lib/localFiles.ts    Tệp nhạc cục bộ (IndexedDB)
+  components/          Sidebar, PlayerBar, Mobile (tab, mini player, trình phát toàn màn hình), ...
+  pages/               Các trang
+electron/              App Windows
+ios/                   Project Xcode (Capacitor)
+public/                Icon, manifest PWA, service worker
+```
+
+## Nội dung nhạc
+
+Nghệ sĩ và album trong `src/data/catalog.ts` là **hư cấu**. Âm thanh là các bản demo miễn phí của
+[SoundHelix](https://www.soundhelix.com). Chỉ phát nhạc mà bạn có quyền dùng.
+
+Đổi màu chủ đạo: sửa `--color-accent` trong `src/index.css`.

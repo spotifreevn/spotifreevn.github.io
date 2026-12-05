@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-desktop
+release
+*.local
+.DS_Store
+
+# iOS build output (the ios/ project itself is committed)
+ios/App/build
+ios/App/Pods
+ios/DerivedData

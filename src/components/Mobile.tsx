@@ -1,0 +1,178 @@
+import {
+  ChevronDown,
+  House,
+  Library,
+  ListMusic,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Search,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { formatTime } from '../lib/format'
+import { usePlayer, useProgress } from '../store/player'
+import { useDuration, useTrack } from '../store/tracks'
+import { useUi } from '../store/ui'
+import { LikeButton } from './Buttons'
+import { Cover } from './Cover'
+import { RangeSlider } from './RangeSlider'
+
+/** Bottom tab bar on phones. */
+export function MobileNav() {
+  return (
+    <nav className="grid shrink-0 grid-cols-3 bg-black/95 pb-[env(safe-area-inset-bottom)]">
+      <Tab to="/" icon={<House size={24} />} label="Trang chủ" />
+      <Tab to="/search" icon={<Search size={24} />} label="Tìm kiếm" />
+      <Tab to="/library" icon={<Library size={24} />} label="Thư viện" />
+    </nav>
+  )
+}
+
+function Tab({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+  return (
+    <NavLink
+      to={to}
+      end
+      className={({ isActive }) =>
+        `flex flex-col items-center gap-1 pt-2 pb-1.5 text-[11px] ${isActive ? 'text-white' : 'text-subdued'}`
+      }
+    >
+      {icon}
+      {label}
+    </NavLink>
+  )
+}
+
+/** Compact player above the tab bar; tap to open the full-screen player. */
+export function MiniPlayer() {
+  const currentId = usePlayer((s) => s.currentId)
+  const track = useTrack(currentId)
+  const isPlaying = useProgress((s) => s.isPlaying)
+  const currentTime = useProgress((s) => s.currentTime)
+  const liveDuration = useProgress((s) => s.duration)
+  const cached = useDuration(currentId ?? '')
+  const duration = liveDuration || cached || 0
+  if (!track) return null
+
+  return (
+    <div className="shrink-0 px-2 pb-1">
+      <div
+        onClick={() => useUi.setState({ fullPlayerOpen: true })}
+        className="relative flex items-center gap-3 overflow-hidden rounded-md p-2"
+        style={{ background: `hsl(${track.cover.hue} 35% 22%)` }}
+      >
+        <Cover spec={track.cover} className="h-10 w-10" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold">{track.title}</div>
+          <div className="truncate text-xs text-white/70">{track.artistName}</div>
+        </div>
+        <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-4 pr-1">
+          <LikeButton trackId={track.id} size={22} />
+          <button aria-label={isPlaying ? 'Tạm dừng' : 'Phát'} onClick={() => usePlayer.getState().toggle()}>
+            {isPlaying ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
+          </button>
+        </div>
+        <div className="absolute right-2 bottom-0 left-2 h-0.5 rounded bg-white/20">
+          <div className="h-full rounded bg-white" style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Full-screen "now playing" view on phones. */
+export function FullPlayer() {
+  const open = useUi((s) => s.fullPlayerOpen)
+  const currentId = usePlayer((s) => s.currentId)
+  const context = usePlayer((s) => s.context)
+  const shuffle = usePlayer((s) => s.shuffle)
+  const repeat = usePlayer((s) => s.repeat)
+  const track = useTrack(currentId)
+  const isPlaying = useProgress((s) => s.isPlaying)
+  const currentTime = useProgress((s) => s.currentTime)
+  const liveDuration = useProgress((s) => s.duration)
+  const cached = useDuration(currentId ?? '')
+  const duration = liveDuration || cached || 0
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
+
+  // Close when navigating away (e.g. tapping the artist name).
+  useEffect(() => useUi.setState({ fullPlayerOpen: false }), [pathname])
+
+  if (!open || !track) return null
+  const close = () => useUi.setState({ fullPlayerOpen: false })
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex flex-col px-6 pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+20px)]"
+      style={{ background: `linear-gradient(to bottom, hsl(${track.cover.hue} 40% 30%), #121212 85%)` }}
+    >
+      <div className="flex items-center justify-between">
+        <button aria-label="Thu nhỏ" onClick={close} className="-ml-2 p-2">
+          <ChevronDown size={28} />
+        </button>
+        <div className="min-w-0 text-center">
+          <div className="text-[11px] tracking-widest text-white/70 uppercase">Đang phát từ</div>
+          <div className="truncate text-sm font-bold">{context?.name ?? 'Spotifree'}</div>
+        </div>
+        <div className="w-10" />
+      </div>
+
+      <div className="flex flex-1 items-center justify-center py-6">
+        <Cover spec={track.cover} className="aspect-square w-full max-w-[420px] rounded-lg shadow-2xl shadow-black/60" />
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="truncate text-2xl font-bold">{track.title}</div>
+          <div className="truncate text-white/70">
+            {track.artistId ? <Link to={`/artist/${track.artistId}`}>{track.artistName}</Link> : track.artistName}
+          </div>
+        </div>
+        <LikeButton trackId={track.id} size={26} />
+      </div>
+
+      <div className="mt-5">
+        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} />
+        <div className="mt-1 flex justify-between text-xs text-white/70 tabular-nums">
+          <span>{formatTime(currentTime)}</span>
+          <span>{formatTime(duration || undefined)}</span>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between">
+        <button aria-label="Trộn bài" onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white'}>
+          <Shuffle size={24} />
+        </button>
+        <button aria-label="Trước" onClick={prev}>
+          <SkipBack size={34} fill="currentColor" />
+        </button>
+        <button
+          aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+          onClick={toggle}
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black active:scale-95"
+        >
+          {isPlaying ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" className="ml-1" />}
+        </button>
+        <button aria-label="Tiếp" onClick={() => next()}>
+          <SkipForward size={34} fill="currentColor" />
+        </button>
+        <button aria-label="Lặp lại" onClick={cycleRepeat} className={repeat !== 'off' ? 'text-accent' : 'text-white'}>
+          {repeat === 'one' ? <Repeat1 size={24} /> : <Repeat size={24} />}
+        </button>
+      </div>
+
+      <div className="mt-6 flex justify-end">
+        <button aria-label="Danh sách chờ" onClick={() => navigate('/queue')} className="text-white/80">
+          <ListMusic size={22} />
+        </button>
+      </div>
+    </div>
+  )
+}

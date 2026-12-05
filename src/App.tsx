@@ -1,0 +1,117 @@
+import { useEffect, useRef } from 'react'
+import { Route, Routes, useLocation } from 'react-router'
+import { FullPlayer, MiniPlayer, MobileNav } from './components/Mobile'
+import { NowPlayingPanel } from './components/NowPlayingPanel'
+import { TitleBar } from './components/TitleBar'
+import { isElectron, useIsMobile } from './lib/platform'
+import LibraryPage from './pages/LibraryPage'
+import { EditPlaylistModal, Toast } from './components/Overlays'
+import { PlayerBar } from './components/PlayerBar'
+import { Sidebar } from './components/Sidebar'
+import { TopBar } from './components/TopBar'
+import AlbumPage from './pages/Album'
+import ArtistPage from './pages/Artist'
+import GenrePage from './pages/Genre'
+import Home from './pages/Home'
+import Liked from './pages/Liked'
+import LocalFiles from './pages/LocalFiles'
+import NotFound from './pages/NotFound'
+import PlaylistPage from './pages/Playlist'
+import Queue from './pages/Queue'
+import Search from './pages/Search'
+import { audio, usePlayer } from './store/player'
+import { useUi } from './store/ui'
+
+export default function App() {
+  const mainRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  const showNowPlaying = useUi((s) => s.showNowPlaying)
+  const hasTrack = usePlayer((s) => !!s.currentId)
+  const mobile = useIsMobile()
+
+  // Scroll back to the top on navigation, like a real page change.
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0)
+    useUi.setState({ scrolled: false })
+  }, [pathname])
+
+  useKeyboardShortcuts()
+
+  return (
+    <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] md:gap-2 md:p-2 md:pt-2">
+      {isElectron && <TitleBar />}
+      <div className="flex min-h-0 flex-1 md:gap-2">
+        <Sidebar />
+        <main
+          ref={mainRef}
+          onScroll={(e) => {
+            const scrolled = e.currentTarget.scrollTop > 40
+            if (scrolled !== useUi.getState().scrolled) useUi.setState({ scrolled })
+          }}
+          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface md:rounded-lg"
+        >
+          <TopBar />
+          <div className="-mt-16">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/album/:id" element={<AlbumPage />} />
+              <Route path="/artist/:id" element={<ArtistPage />} />
+              <Route path="/playlist/:id" element={<PlaylistPage />} />
+              <Route path="/genre/:id" element={<GenrePage />} />
+              <Route path="/collection/tracks" element={<Liked />} />
+              <Route path="/local" element={<LocalFiles />} />
+              <Route path="/queue" element={<Queue />} />
+              <Route path="/library" element={<LibraryPage />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </div>
+        </main>
+        {!mobile && showNowPlaying && hasTrack && <NowPlayingPanel />}
+      </div>
+      {mobile ? (
+        <>
+          <MiniPlayer />
+          <MobileNav />
+          <FullPlayer />
+        </>
+      ) : (
+        <PlayerBar />
+      )}
+      <Toast />
+      <EditPlaylistModal />
+    </div>
+  )
+}
+
+function useKeyboardShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el.closest('input, textarea, [contenteditable]')) return
+      const p = usePlayer.getState()
+      if (e.code === 'Space') {
+        e.preventDefault()
+        p.toggle()
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowRight') {
+        e.preventDefault()
+        p.next()
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowLeft') {
+        e.preventDefault()
+        p.prev()
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowUp') {
+        e.preventDefault()
+        p.setVolume(Math.min(1, audio.volume + 0.1))
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowDown') {
+        e.preventDefault()
+        p.setVolume(Math.max(0, audio.volume - 0.1))
+      } else if (e.shiftKey && e.key === 'ArrowRight') {
+        p.seek(Math.min(audio.duration || 0, audio.currentTime + 5))
+      } else if (e.shiftKey && e.key === 'ArrowLeft') {
+        p.seek(Math.max(0, audio.currentTime - 5))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+}
