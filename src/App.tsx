@@ -6,7 +6,6 @@ import { TitleBar } from './components/TitleBar'
 import { isElectron, useIsMobile } from './lib/platform'
 import LibraryPage from './pages/LibraryPage'
 import { EditPlaylistModal, Toast } from './components/Overlays'
-import { SpotifyDialog } from './components/Spotify'
 import { PlayerBar } from './components/PlayerBar'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
@@ -79,7 +78,6 @@ export default function App() {
       ) : (
         <PlayerBar />
       )}
-      <SpotifyDialog />
       <Toast />
       <EditPlaylistModal />
     </div>

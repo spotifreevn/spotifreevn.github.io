@@ -1,8 +1,8 @@
 // Builds src/data/catalog-vn.json: Vietnamese songs from the Apple Music
 // catalog (iTunes Search API): titles, albums, artwork, lengths and the
 // official 30-second previews. Artist photos come from Deezer.
-// No audio is downloaded or stored; full songs play through Spotify when the
-// listener connects their Spotify Premium account (see src/lib/spotify.ts).
+// No audio is downloaded or stored; the app links each song to Spotify and
+// Apple Music for the full version.
 //
 //   node scripts/fetch-vn.mjs
 //

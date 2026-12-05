@@ -23,7 +23,7 @@ export interface Track {
   licenseUrl?: string
   /** Page of the track on its source site (Jamendo). */
   sourceUrl?: string
-  /** Apple Music's 30-second preview (Vietnamese songs); the full song plays through Spotify. */
+  /** Apple Music's 30-second preview (Vietnamese songs). */
   preview?: string
   /** The song on Apple Music. */
   appleUrl?: string
@@ -81,6 +81,6 @@ export interface Genre {
   id: string
   name: string
   color: string
-  /** vn: Vietnamese music (Apple Music previews / Spotify); cc: free Creative Commons music (Jamendo). */
+  /** vn: Vietnamese music (Apple Music previews); cc: free Creative Commons music (Jamendo). */
   group: 'vn' | 'cc'
 }

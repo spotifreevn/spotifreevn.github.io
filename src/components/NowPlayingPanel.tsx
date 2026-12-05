@@ -3,12 +3,12 @@ import { Link } from 'react-router'
 import { artistById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { useLibrary } from '../store/library'
-import { usePlayer, useProgress, useUpNext } from '../store/player'
+import { usePlayer, useUpNext } from '../store/player'
 import { useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
-import { ListenFull } from './Spotify'
+import { ListenFull } from './ListenLinks'
 
 export function NowPlayingPanel() {
   const currentId = usePlayer((s) => s.currentId)
@@ -18,7 +18,6 @@ export function NowPlayingPanel() {
   const artist = track?.artistId ? artistById[track.artistId] : undefined
   const following = useLibrary((s) => (artist ? s.followedArtists.includes(artist.id) : false))
   const color = useCoverColor(track?.cover)
-  const source = useProgress((s) => s.source)
 
   if (!track) return null
 
@@ -77,11 +76,10 @@ export function NowPlayingPanel() {
 
         {track.preview && (
           <div className="mt-4 rounded-xl bg-white/[0.06] p-4 text-sm">
-            <div className="mb-2 font-bold">{source === 'spotify' ? 'Đang phát qua Spotify' : 'Đoạn nghe thử 30 giây'}</div>
+            <div className="mb-2 font-bold">Đoạn nghe thử 30 giây</div>
             <div className="text-subdued">
-              {source === 'spotify'
-                ? 'Bài hát đầy đủ, phát từ tài khoản Spotify Premium của bạn.'
-                : 'Đoạn nghe thử chính thức từ Apple Music. Nghe trọn bài qua Spotify hoặc Apple Music.'}
+              Đoạn nghe thử chính thức từ Apple Music. Nghe trọn bài trên Spotify (miễn phí, có quảng cáo) hoặc Apple
+              Music.
             </div>
             <ListenFull track={track} className="mt-3" />
           </div>

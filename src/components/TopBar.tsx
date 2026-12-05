@@ -2,7 +2,6 @@ import { ChevronLeft, ChevronRight, Search, User, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useUi } from '../store/ui'
-import { SpotifyConnectButton } from './Spotify'
 
 export function TopBar() {
   const navigate = useNavigate()
@@ -25,7 +24,6 @@ export function TopBar() {
       </span>
       {pathname === '/search' && <SearchInput />}
       <div className="flex-1" />
-      <SpotifyConnectButton />
       <button
         aria-label="Hồ sơ"
         className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/60 p-1 transition hover:scale-105 md:flex"

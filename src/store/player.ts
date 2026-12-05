@@ -1,23 +1,16 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { findOnSpotify, onSpotifyState, spotify, spotifyReady, type SpotifyPlaybackState } from '../lib/spotify'
-import type { ContextType, PlayContext, Track } from '../types'
+import type { ContextType, PlayContext } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
 import { toast } from './ui'
 
-/** Plays local files, Creative Commons tracks and the 30-second previews. */
+/** The single audio element that plays everything: free and local tracks, and the 30-second previews. */
 export const audio = new Audio()
 audio.preload = 'auto'
 
-/**
- * Which player is in charge: the audio element, or the listener's Spotify
- * account (full songs, through the Web Playback SDK) once they've connected it.
- */
-let engine: 'audio' | 'spotify' = 'audio'
-
 /** Position and length of whatever is playing, in seconds. */
-export const currentTime = () => (engine === 'spotify' ? useProgress.getState().currentTime : audio.currentTime)
+export const currentTime = () => audio.currentTime
 export const currentDuration = () => useProgress.getState().duration
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -59,12 +52,8 @@ export const useProgress = create<{
   currentTime: number
   duration: number
   isPlaying: boolean
-  /**
-   * audio: a full free (Creative Commons) or local track;
-   * preview: Apple Music's 30-second preview of a Vietnamese song;
-   * spotify: the full song, through the listener's Spotify Premium account.
-   */
-  source: 'audio' | 'preview' | 'spotify'
+  /** audio: a full free (Creative Commons) or local track; preview: Apple Music's 30-second preview of a Vietnamese song. */
+  source: 'audio' | 'preview'
 }>()(() => ({
   currentTime: 0,
   duration: 0,
@@ -83,107 +72,17 @@ function shuffled<T>(arr: T[]) {
   return a
 }
 
-/** Bumped on every load, so a slow Spotify search never starts a song that is no longer wanted. */
-let loadToken = 0
-/** The Spotify song loaded for the current track, and whether it has started yet. */
-let spotifyUri: string | null = null
-let spotifyStarted = false
-let spotifyEnded = false
-let lastPosition = 0
-
-function stopAudio() {
-  if (!audio.getAttribute('src')) return
-  audio.pause()
-  audio.removeAttribute('src')
-  audio.load()
-}
-
 function load(id: string, autoplay: boolean) {
   const t = getTrack(id)
   if (!t) return
-  const my = ++loadToken
-  useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
-  updateMediaSession(id)
-
-  if (t.preview && spotifyReady()) {
-    // Vietnamese song + Spotify connected: play the full song on Spotify.
-    stopAudio()
-    engine = 'spotify'
-    spotifyUri = null
-    spotifyStarted = false
-    spotifyEnded = false
-    lastPosition = 0
-    useProgress.setState({ source: 'spotify', isPlaying: false, duration: t.duration ?? 0 })
-    findOnSpotify(t)
-      .then(async (uri) => {
-        if (my !== loadToken) return
-        if (!uri) return playPreview(t, autoplay, 'Spotify không có bài này — đang phát đoạn nghe thử 30 giây')
-        spotifyUri = uri
-        if (autoplay) await startSpotify()
-      })
-      .catch(() => my === loadToken && playPreview(t, autoplay, 'Không phát được qua Spotify — đang phát đoạn nghe thử 30 giây'))
-    return
-  }
-
-  if (engine === 'spotify') void spotify.pause()
-  engine = 'audio'
-  useProgress.setState({ source: t.preview && t.src === t.preview ? 'preview' : 'audio' })
+  useProgress.setState({
+    currentTime: 0,
+    duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0,
+    source: t.preview ? 'preview' : 'audio',
+  })
   audio.src = t.src
   if (autoplay) audio.play().catch(() => {})
-}
-
-async function startSpotify() {
-  if (!spotifyUri) return
-  spotifyStarted = true
-  try {
-    await spotify.play(spotifyUri)
-  } catch {
-    const t = getTrack(usePlayer.getState().currentId ?? '')
-    if (t) playPreview(t, true, 'Không phát được qua Spotify — đang phát đoạn nghe thử 30 giây')
-  }
-}
-
-function playPreview(t: Track, autoplay: boolean, message?: string) {
-  if (engine === 'spotify') void spotify.pause()
-  engine = 'audio'
-  if (!t.preview) {
-    useProgress.setState({ isPlaying: false })
-    return toast('Không phát được bài hát này')
-  }
-  useProgress.setState({ source: 'preview', currentTime: 0, duration: 30, isPlaying: false })
-  audio.src = t.preview
-  if (autoplay) audio.play().catch(() => {})
-  if (message) toast(message)
-}
-
-// Spotify reports its state on changes only, so poll for the position while it plays.
-let poll: ReturnType<typeof setInterval> | undefined
-function setPolling(on: boolean) {
-  clearInterval(poll)
-  poll = on ? setInterval(() => spotify.state().then(onSpotifyPlayback), 500) : undefined
-}
-
-function onSpotifyPlayback(s: SpotifyPlaybackState | null) {
-  if (engine !== 'spotify' || !s || !spotifyUri) return
-  const current = s.track_window.current_track?.uri
-  // The song finished: Spotify stops at position 0 and moves it to "previous".
-  const finished =
-    s.paused &&
-    s.position === 0 &&
-    spotifyStarted &&
-    (s.track_window.previous_tracks.some((p) => p.uri === spotifyUri) || lastPosition > s.duration - 3000)
-  if (finished) {
-    if (spotifyEnded) return
-    spotifyEnded = true
-    setPolling(false)
-    useProgress.setState({ isPlaying: false })
-    usePlayer.getState().next(true)
-    return
-  }
-  if (current !== spotifyUri) return
-  lastPosition = s.position
-  useProgress.setState({ isPlaying: !s.paused, currentTime: s.position / 1000, duration: s.duration / 1000 })
-  setPolling(!s.paused)
+  updateMediaSession(id)
 }
 
 export const usePlayer = create<PlayerState>()(
@@ -220,12 +119,6 @@ export const usePlayer = create<PlayerState>()(
       toggle: () => {
         const { currentId } = get()
         if (!currentId) return
-        if (engine === 'spotify') {
-          if (!spotifyStarted) void startSpotify()
-          else if (useProgress.getState().isPlaying) void spotify.pause()
-          else void spotify.resume()
-          return
-        }
         if (!audio.src) load(currentId, true)
         else if (audio.paused) audio.play().catch(() => {})
         else audio.pause()
@@ -234,13 +127,8 @@ export const usePlayer = create<PlayerState>()(
       next: (auto = false) => {
         const s = get()
         if (auto && s.repeat === 'one') {
-          if (engine === 'spotify') {
-            spotifyEnded = false
-            void startSpotify()
-          } else {
-            audio.currentTime = 0
-            audio.play().catch(() => {})
-          }
+          audio.currentTime = 0
+          audio.play().catch(() => {})
           return
         }
         if (s.userQueue.length) {
@@ -283,22 +171,19 @@ export const usePlayer = create<PlayerState>()(
       },
 
       seek: (seconds) => {
-        if (engine === 'spotify') void spotify.seek(seconds)
-        else audio.currentTime = seconds
+        audio.currentTime = seconds
         useProgress.setState({ currentTime: seconds })
       },
 
       setVolume: (v) => {
         audio.volume = v
         audio.muted = false
-        void spotify.setVolume(v)
         set({ volume: v, muted: false })
       },
 
       toggleMute: () => {
         const muted = !get().muted
         audio.muted = muted
-        void spotify.setVolume(muted ? 0 : get().volume)
         set({ muted })
       },
 
@@ -383,7 +268,6 @@ export function initAudio() {
   const s = usePlayer.getState()
   audio.volume = s.volume
   audio.muted = s.muted
-  onSpotifyState(onSpotifyPlayback)
 
   // Restore the last track (paused), like Spotify does on launch.
   const last = s.currentId ? getTrack(s.currentId) : undefined

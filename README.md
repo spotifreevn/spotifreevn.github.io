@@ -96,8 +96,7 @@ src/
   data/catalog-vn.json Nhạc Việt (Apple Music: thông tin bài hát + đoạn nghe thử 30 giây)
   data/catalog.json    Nhạc quốc tế tự do (Jamendo, Creative Commons)
   data/catalog.ts      Đọc danh mục, tra cứu album/nghệ sĩ/thể loại
-  lib/spotify.ts       Kết nối Spotify Premium: đăng nhập, tìm bài, phát trọn bài (Web Playback SDK)
-  components/Spotify.tsx  Nút / hộp "Kết nối Spotify", nút "Nghe trọn bài"
+  components/ListenLinks.tsx  Link "Mở trong Spotify" / Apple Music cho từng bài
   store/               Trình phát, thư viện, bài hát, trạng thái UI
   lib/platform.ts      Nhận biết Web / Windows / iOS, bố cục điện thoại
   lib/localFiles.ts    Tệp nhạc cục bộ (IndexedDB)
@@ -117,17 +116,8 @@ V-Pop, Rap Việt, Gen Z Việt, Indie, Ballad, R&B, Chill & Lo-fi, Dân gian đ
 EDM, Rock và Nhạc Tết (64 nghệ sĩ, gần 1.000 bài). Tên bài, album, ảnh bìa, thời lượng và **đoạn nghe thử 30 giây chính
 thức** lấy từ Apple Music (iTunes Search API); ảnh nghệ sĩ từ Deezer. Spotifree không lưu hay sao chép file nhạc.
 
-**Nghe trọn bài:** bấm **Kết nối Spotify** (cần Spotify Premium). Spotifree trở thành một thiết bị Spotify Connect và phát
-bài hát đầy đủ, chỉ âm thanh, qua Spotify Web Playback SDK (`src/lib/spotify.ts`). Lần đầu cần tạo một app miễn phí trên
-[developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) (hộp "Kết nối Spotify" hướng dẫn từng bước):
-
-- Redirect URI: `https://spotifreevn.github.io/` (chạy trên máy: `http://127.0.0.1:5173/`)
-- Chọn **Web API** và **Web Playback SDK**
-- Chế độ phát triển của Spotify cho tối đa **5 người dùng**, thêm email ở *Settings → User Management*
-- Muốn mọi người khỏi phải dán Client ID: build với `VITE_SPOTIFY_CLIENT_ID=<client id>`
-
-Spotify chỉ cho phát trọn bài trong trình duyệt máy tính (Chrome, Edge, Firefox, Safari). Trên điện thoại và app Windows,
-Spotifree phát đoạn 30 giây, kèm nút **Mở trong Spotify** cho từng bài.
+Mỗi bài có link **Mở trong Spotify** và **Apple Music** để nghe trọn bài (Spotify Free nghe được trọn bài, có quảng cáo).
+Spotifree không thể tự phát trọn bài nhạc Việt có bản quyền: việc đó cần hợp đồng bản quyền với hãng đĩa.
 
 Thêm nghệ sĩ: thêm một dòng vào `scripts/vn-sources.mjs`, rồi chạy:
 
