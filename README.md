@@ -30,10 +30,8 @@ npm run preview        # xem thử bản build
 Mỗi lần `git push` lên nhánh `main`, workflow `.github/workflows/pages.yml` tự build và cập nhật web
 (xem tiến trình ở tab **Actions** của repo). Web được build với `BASE_PATH=/spotifree/` để chạy trong thư mục con.
 
-Deploy `dist/` lên host tĩnh khác cũng được. Đã có sẵn cấu hình:
-
-- **Vercel**: `vercel.json`. Import repo vào Vercel là xong.
-- **Netlify / Cloudflare Pages**: `public/_redirects`. Build command `npm run build`, thư mục `dist`.
+GitHub Pages không hỗ trợ chuyển hướng, nên workflow chép `index.html` thành `404.html` để mọi đường dẫn
+con (ví dụ `/spotifree/album/...`) vẫn mở được app.
 
 Web là một PWA: trên Chrome/Edge có nút "Cài đặt ứng dụng"; trên iPhone mở bằng Safari →
 Chia sẻ → **Thêm vào MH chính** để dùng như app, không cần App Store.

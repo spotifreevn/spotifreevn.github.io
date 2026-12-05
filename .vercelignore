@@ -1,9 +1,0 @@
-node_modules
-dist
-dist-desktop
-release
-ios
-electron
-build
-scripts
-*.local
