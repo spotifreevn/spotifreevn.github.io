@@ -1,6 +1,6 @@
 import { Download, House, Library, Plus, Search, Volume2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router'
+import { NavLink, useNavigate, Link } from 'react-router'
 import { albumById, artistById } from '../data/catalog'
 import { isElectron } from '../lib/platform'
 import { useLibrary } from '../store/library'
@@ -19,14 +19,14 @@ export function Sidebar() {
   return (
     <aside className="hidden w-[72px] shrink-0 flex-col gap-2 md:flex lg:w-[300px]">
       <nav className="rounded-xl bg-surface px-3 py-4">
-        <div className="mb-5 px-3">
+        <Link to="/" aria-label="Spotifree — Trang chủ" className="mb-5 block w-fit px-3">
           <span className="hidden lg:block">
             <Logo />
           </span>
           <span className="lg:hidden">
             <Logo withText={false} />
           </span>
-        </div>
+        </Link>
         <TopLink to="/" icon={<House size={24} />} label="Trang chủ" />
         <TopLink to="/search" icon={<Search size={24} />} label="Tìm kiếm" />
       </nav>

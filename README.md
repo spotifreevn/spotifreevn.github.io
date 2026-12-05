@@ -43,7 +43,7 @@ Tải bộ cài: **https://github.com/spotifreevn/spotifreevn.github.io/releases
 
 ```bash
 npm run desktop:start  # build rồi mở app
-npm run desktop:dist   # tạo bộ cài release/Spotifree Setup 0.7.0.exe
+npm run desktop:dist   # tạo bộ cài release/Spotifree Setup 0.8.0.exe
 ```
 
 - `electron/main.cjs`: cửa sổ, thanh tiêu đề tối, chặn mở link lạ trong app

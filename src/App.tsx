@@ -21,6 +21,7 @@ import Queue from './pages/Queue'
 import Search from './pages/Search'
 import { currentDuration, currentTime, usePlayer } from './store/player'
 import { VideoDock } from './components/Video'
+import { FullscreenView } from './components/PlayerViews'
 import { useUi } from './store/ui'
 
 export default function App() {
@@ -80,6 +81,7 @@ export default function App() {
         <PlayerBar />
       )}
       <VideoDock />
+      <FullscreenView />
       <Toast />
       <EditPlaylistModal />
     </div>

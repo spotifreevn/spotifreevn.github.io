@@ -21,6 +21,10 @@ interface YTPlayer {
   setVolume(v: number): void
   mute(): void
   unMute(): void
+  loadModule(name: string): void
+  unloadModule(name: string): void
+  setOption(module: string, option: string, value: unknown): void
+  getOption(module: string, option: string): unknown
 }
 declare global {
   interface Window {
@@ -147,6 +151,20 @@ export const yt = {
   time: () => player?.getCurrentTime() ?? 0,
   duration: () => player?.getDuration() ?? 0,
   state: () => player?.getPlayerState() ?? YTState.UNSTARTED,
+  /** Turn the video's captions (often the lyrics) on or off. */
+  setCaptions(on: boolean) {
+    if (!player) return
+    if (on) {
+      player.loadModule('captions')
+      const tracks = (player.getOption('captions', 'tracklist') as { languageCode: string }[] | undefined) ?? []
+      const vi = tracks.find((t) => t.languageCode.startsWith('vi')) ?? tracks[0]
+      if (vi) player.setOption('captions', 'track', { languageCode: vi.languageCode })
+    } else {
+      player.unloadModule('captions')
+    }
+  },
+  /** Caption tracks the current video has (known once captions are loaded). */
+  captionTracks: () => ((player?.getOption('captions', 'tracklist') as unknown[] | undefined) ?? []).length,
   setVolume(level: number, muted: boolean) {
     volume = { level, muted }
     applyVolume()

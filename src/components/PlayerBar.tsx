@@ -1,7 +1,10 @@
 import {
   ListMusic,
+  Maximize2,
+  MicVocal,
   PanelRight,
   Pause,
+  PictureInPicture2,
   Play,
   Repeat,
   Repeat1,
@@ -23,6 +26,9 @@ import { useUi } from '../store/ui'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { RangeSlider } from './RangeSlider'
+import { enterFullscreen, miniPlayerSupported, openMiniPlayer } from './PlayerViews'
+import { yt } from '../lib/youtube'
+import { toast } from '../store/ui'
 
 export function PlayerBar() {
   const currentId = usePlayer((s) => s.currentId)
@@ -133,6 +139,9 @@ function RightControls() {
   const muted = usePlayer((s) => s.muted)
   const { setVolume, toggleMute } = usePlayer.getState()
   const showNowPlaying = useUi((s) => s.showNowPlaying)
+  const lyrics = useUi((s) => s.lyrics)
+  const source = useProgress((s) => s.source)
+  const hasTrack = usePlayer((s) => !!s.currentId)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const v = muted ? 0 : volume
@@ -149,6 +158,14 @@ function RightControls() {
         <PanelRight size={16} />
       </IconButton>
       <IconButton
+        label={source === 'youtube' ? (lyrics ? 'Tắt lời bài hát' : 'Lời bài hát') : 'Lời bài hát (chỉ có với nhạc Việt từ YouTube)'}
+        active={source === 'youtube' && lyrics}
+        disabled={source !== 'youtube'}
+        onClick={() => toggleLyrics(!lyrics)}
+      >
+        <MicVocal size={16} />
+      </IconButton>
+      <IconButton
         label="Danh sách chờ"
         active={pathname === '/queue'}
         onClick={() => (pathname === '/queue' ? navigate(-1) : navigate('/queue'))}
@@ -163,20 +180,41 @@ function RightControls() {
           <RangeSlider label="Âm lượng" value={v} max={1} step={0.01} onInput={setVolume} className="w-24" />
         </>
       )}
+      {miniPlayerSupported && (
+        <IconButton label="Mở Trình phát thu nhỏ" disabled={!hasTrack} onClick={() => openMiniPlayer().catch((e: Error) => toast(`Không mở được trình phát thu nhỏ: ${e.message}`))}>
+          <PictureInPicture2 size={16} />
+        </IconButton>
+      )}
+      <IconButton label="Mở chế độ Toàn màn hình" disabled={!hasTrack} onClick={enterFullscreen}>
+        <Maximize2 size={16} />
+      </IconButton>
     </div>
   )
+}
+
+/** Lyrics are the music video's captions: turn them on or off, and show the video when turning them on. */
+function toggleLyrics(on: boolean) {
+  useUi.setState({ lyrics: on })
+  yt.setCaptions(on)
+  if (!on) return
+  useUi.setState({ showNowPlaying: true })
+  setTimeout(() => {
+    if (useUi.getState().lyrics && yt.captionTracks() === 0) toast('MV này không có phụ đề lời bài hát')
+  }, 1500)
 }
 
 function IconButton({
   label,
   onClick,
   active,
+  disabled,
   children,
   className = '',
 }: {
   label: string
   onClick: () => void
   active?: boolean
+  disabled?: boolean
   children: ReactNode
   className?: string
 }) {
@@ -185,7 +223,8 @@ function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`relative transition hover:scale-105 ${active ? 'text-accent' : 'text-subdued hover:text-white'} ${className}`}
+      disabled={disabled}
+      className={`relative transition enabled:hover:scale-105 disabled:opacity-30 ${active ? 'text-accent' : 'text-subdued enabled:hover:text-white'} ${className}`}
     >
       {children}
       {active && (

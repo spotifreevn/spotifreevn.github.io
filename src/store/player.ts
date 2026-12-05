@@ -5,7 +5,7 @@ import { yt, YTState } from '../lib/youtube'
 import type { Track } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
-import { toast } from './ui'
+import { toast, useUi } from './ui'
 
 /** Plays local files, Creative Commons tracks and 30-second previews. */
 export const audio = new Audio()
@@ -155,6 +155,8 @@ function onYouTubeState(state: number) {
   // Only the song itself starting (or ending) clears the notice; YouTube reports other states during ads.
   if (state === YTState.PLAYING || state === YTState.ENDED) stopWaiting()
   if (state === YTState.PLAYING) {
+    // Captions show by default; keep them off if the listener turned lyrics off.
+    if (!useUi.getState().lyrics) yt.setCaptions(false)
     useProgress.setState({ isPlaying: true, currentTime: yt.time() })
     startPolling()
     const d = yt.duration()
