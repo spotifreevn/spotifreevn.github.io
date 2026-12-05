@@ -28,6 +28,7 @@ import { useUi } from './store/ui'
 
 // Loaded only when /admin is opened, so listeners never download it.
 const AdminPage = lazy(() => import('./pages/Admin'))
+const AuthPage = lazy(() => import('./pages/Auth'))
 
 export default function App() {
   const mainRef = useRef<HTMLElement>(null)
@@ -43,6 +44,14 @@ export default function App() {
   }, [pathname])
 
   useKeyboardShortcuts()
+
+  if (pathname === '/login' || pathname === '/signup') {
+    return (
+      <Suspense fallback={null}>
+        <AuthPage />
+      </Suspense>
+    )
+  }
 
   if (pathname.startsWith('/admin')) {
     return (

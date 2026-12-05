@@ -18,7 +18,7 @@ const SHORTCUTS: [string, string][] = [
   ['?', 'Mở bảng này'],
 ]
 
-/** Profile button in the top bar: opens display settings (text size, contrast, motion) and the shortcut list. */
+/** Settings button in the top bar: opens display settings (text size, contrast, motion) and the shortcut list. */
 export function DisplaySettingsButton() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)

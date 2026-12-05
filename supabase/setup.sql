@@ -2,7 +2,9 @@
 -- Run once in Supabase: Dashboard → SQL Editor → New query → paste this file → Run.
 --
 -- Everyone can read (listen); only accounts listed in public.admins can add,
--- change or delete songs, albums and files.
+-- change or delete songs, albums and files. Members (anyone who signs up) can
+-- only read and write their own library (liked songs, playlists...).
+-- Safe to run again after changes: every step checks what already exists.
 
 -- ---------- Admins ----------
 create table if not exists public.admins (
@@ -86,6 +88,19 @@ grant insert, update, delete on public.artists, public.albums, public.songs, pub
 grant select on public.admins to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 
+-- ---------- Members' libraries ----------
+-- One row per member: liked songs, playlists, saved albums, followed artists.
+create table if not exists public.user_libraries (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  data jsonb not null default '{}'::jsonb check (octet_length(data::text) < 2000000),
+  updated_at timestamptz not null default now()
+);
+alter table public.user_libraries enable row level security;
+drop policy if exists "user_libraries: own row" on public.user_libraries;
+create policy "user_libraries: own row" on public.user_libraries for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.user_libraries to authenticated;
+
 -- ---------- File storage ----------
 -- Public buckets: anyone can play / view the files; only admins can upload or delete.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -118,5 +133,9 @@ create policy "spotifree: admin delete" on storage.objects for delete to authent
 --
 --    insert into public.admins (user_id) select id from auth.users where email = 'EMAIL_CUA_BAN';
 --
--- 3. Authentication → Sign In / Providers → turn OFF "Allow new users to sign up",
---    so nobody else can create an account.
+-- 3. Authentication → Sign In / Providers:
+--    - "Allow new users to sign up": ON, so listeners can create member accounts.
+--      Members can never change the music: that needs a row in public.admins.
+--    - "Confirm email": OFF, unless you set up your own SMTP server (Authentication →
+--      Emails → SMTP Settings). Supabase's built-in mailer only delivers to your own
+--      team's addresses, so members would never get the confirmation email.

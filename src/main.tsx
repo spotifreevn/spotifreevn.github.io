@@ -12,12 +12,15 @@ import './store/settings'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
+import { initAuth } from './store/auth'
 import { initAudio } from './store/player'
 
 // The admin's uploaded music (Supabase) and local files must be loaded before
 // restoring the last played track and drawing the app.
 const catalogReady = loadRemoteCatalog().catch(() => {})
 Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
+// Member sign-in and syncing their library.
+initAuth()
 
 // The Windows app loads from file://, where only hash URLs work.
 const isFile = location.protocol === 'file:'

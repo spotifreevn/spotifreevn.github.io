@@ -95,6 +95,8 @@ Không có Mac thì có thể:
 supabase/setup.sql     Bảng dữ liệu, kho file và quyền (chạy một lần trên Supabase)
 src/
   pages/Admin.tsx      Trang quản trị: đăng nhập, thêm bài hát, thêm album
+  pages/Auth.tsx       Đăng nhập / đăng ký thành viên
+  store/auth.ts        Tài khoản thành viên, đồng bộ thư viện lên Supabase
   lib/remoteCatalog.ts Nạp nhạc đã tải lên từ Supabase vào danh mục
   data/catalog.json    Nhạc quốc tế tự do (Jamendo, Creative Commons)
   data/catalog.ts      Đọc danh mục, tra cứu album/nghệ sĩ/thể loại
@@ -129,9 +131,18 @@ Cài đặt một lần:
 
 1. Tạo dự án trên supabase.com, mở **SQL Editor**, dán và chạy `supabase/setup.sql`.
 2. **Authentication → Users → Add user**: tạo tài khoản quản trị, rồi chạy dòng `insert into public.admins …`
-   ở cuối `setup.sql` với email đó. Tắt **Allow new users to sign up**.
+   ở cuối `setup.sql` với email đó.
+   **Authentication → Sign In / Providers**: bật **Allow new users to sign up** (cho thành viên đăng ký), tắt
+   **Confirm email** (trừ khi bạn tự cài SMTP gửi mail).
 3. Ghi URL dự án và anon key vào `.env`: `VITE_SUPABASE_URL=…` và `VITE_SUPABASE_ANON_KEY=…` (hai giá trị này
    công khai được; quyền ghi do `setup.sql` kiểm soát).
+
+### Thành viên
+
+Người nghe đăng ký / đăng nhập ở nút góc trên bên phải (`/signup`, `/login`). Bài hát đã thích, danh sách phát,
+album đã lưu và nghệ sĩ đang theo dõi được lưu vào tài khoản (bảng `user_libraries`), mở trên máy nào cũng thấy.
+Khách chưa đăng nhập vẫn nghe và lưu thư viện trên máy như trước; khi đăng nhập, thư viện đó được gộp vào tài khoản.
+Thành viên không sửa được nhạc: chỉ tài khoản trong `public.admins` mới thêm / xóa bài hát và album.
 
 Chỉ tải lên nhạc bạn có quyền phát hành (nhạc của bạn, nhạc được cấp phép, nhạc Creative Commons…): đăng nhạc
 có bản quyền của người khác lên web công khai là vi phạm bản quyền.

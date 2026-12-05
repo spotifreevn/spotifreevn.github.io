@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useUi } from '../store/ui'
+import { AccountButton } from './Account'
 import { DisplaySettingsButton } from './DisplaySettings'
 
 /** Sticky bar at the top of the main panel: history buttons, search, profile. */
@@ -33,6 +34,7 @@ export function TopBar() {
       </div>
       <div className="flex-1 md:hidden" />
       <DisplaySettingsButton />
+      <AccountButton />
     </div>
   )
 }
