@@ -77,6 +77,15 @@ begin
   end loop;
 end $$;
 
+-- Let the website (Data API) reach the tables. Row level security above still
+-- limits writes to admins; this is needed when "Grant API access to new tables
+-- automatically" was left off while creating the project.
+grant usage on schema public to anon, authenticated;
+grant select on public.artists, public.albums, public.songs, public.song_artists to anon, authenticated;
+grant insert, update, delete on public.artists, public.albums, public.songs, public.song_artists to authenticated;
+grant select on public.admins to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
 -- ---------- File storage ----------
 -- Public buckets: anyone can play / view the files; only admins can upload or delete.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
