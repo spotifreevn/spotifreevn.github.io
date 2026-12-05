@@ -43,17 +43,23 @@ export default function App() {
 
   return (
     <div className="relative isolate flex h-full flex-col pt-[env(safe-area-inset-top)] md:gap-3 md:p-3">
+      <a href="#main" className="skip-link">
+        Bỏ qua tới nội dung chính
+      </a>
       <Aurora />
       {isElectron && <TitleBar />}
       <div className="flex min-h-0 flex-1 md:gap-3">
         <Sidebar />
         <main
+          id="main"
+          tabIndex={-1}
+          aria-label="Nội dung chính"
           ref={mainRef}
           onScroll={(e) => {
             const scrolled = e.currentTarget.scrollTop > 40
             if (scrolled !== useUi.getState().scrolled) useUi.setState({ scrolled })
           }}
-          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface/70 md:glass md:rounded-[var(--radius-panel)]"
+          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface outline-none md:glass md:rounded-[var(--radius-panel)]"
         >
           <TopBar />
           <div className="-mt-16">

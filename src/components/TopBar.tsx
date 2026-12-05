@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, Search, User, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useUi } from '../store/ui'
+import { DisplaySettingsButton } from './DisplaySettings'
 
 /** Sticky bar at the top of the main panel: history buttons, search, profile. */
 export function TopBar() {
@@ -31,15 +32,7 @@ export function TopBar() {
         <SearchInput />
       </div>
       <div className="flex-1 md:hidden" />
-      <button
-        aria-label="Hồ sơ"
-        title="Hồ sơ"
-        className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/40 p-[3px] transition hover:scale-105 md:flex"
-      >
-        <span className="bg-brand flex h-full w-full items-center justify-center rounded-full text-[#04130d]">
-          <User size={16} />
-        </span>
-      </button>
+      <DisplaySettingsButton />
     </div>
   )
 }
@@ -50,7 +43,7 @@ function NavButton({ label, onClick, children }: { label: string; onClick: () =>
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/35 text-white/90 backdrop-blur transition hover:bg-black/60 hover:text-white"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70"
     >
       {children}
     </button>
@@ -108,7 +101,8 @@ function SearchInput() {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Tìm bài hát, nghệ sĩ, album…"
-        className="h-11 w-full rounded-full bg-white/[0.07] pr-16 pl-11 text-sm text-white ring-1 ring-white/[0.06] outline-none transition placeholder:text-subdued hover:bg-white/[0.1] focus:bg-white/[0.1] focus:ring-2 focus:ring-accent/60"
+        aria-label="Tìm kiếm"
+        className="h-11 w-full rounded-full bg-elevated pr-16 pl-11 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
       />
       {value ? (
         <button

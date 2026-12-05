@@ -57,10 +57,14 @@ export function VideoDock() {
       let placed = false
       for (let i = slots.length - 1; i >= 0 && !placed; i--) {
         const { el, z } = slots[i]
-        const r = el.getBoundingClientRect()
+        // The text-size setting zooms <body>; measured rects are zoomed, but positions we set get zoomed again.
+        const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1
+        const raw = el.getBoundingClientRect()
+        const r = new DOMRect(raw.x / zoom, raw.y / zoom, raw.width / zoom, raw.height / zoom)
         if (r.width < 2 || r.height < 2) continue // hidden (e.g. panel not shown at this width)
         // Clip to the scrolling panel it sits in, like a normal element would be.
-        const clip = el.closest('.scroll-area')?.getBoundingClientRect()
+        const clipRaw = el.closest('.scroll-area')?.getBoundingClientRect()
+        const clip = clipRaw && new DOMRect(clipRaw.x / zoom, clipRaw.y / zoom, clipRaw.width / zoom, clipRaw.height / zoom)
         const top = clip ? Math.max(0, clip.top - r.top) : 0
         const bottom = clip ? Math.max(0, r.bottom - clip.bottom) : 0
         Object.assign(box.style, {

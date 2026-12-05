@@ -1,16 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  /* Aurora: Spotifree's own look. Change --color-accent to re-brand the whole app. */
+  /* Spotifree's look: clean, solid dark surfaces with a mint accent.
+     Change --color-accent to re-brand the whole app.
+     Text colors meet WCAG AA contrast on every surface. */
   --color-accent: #2ee6a8;
   --color-accent-hover: #6af5c8;
   --color-accent-2: #22c3ee;
   --color-violet: #8b7bff;
-  --color-canvas: #07070b;
-  --color-surface: #0e0e14;
-  --color-elevated: #17171f;
-  --color-highlight: #24242e;
-  --color-subdued: #9d9daf;
+  --color-canvas: #060608;
+  --color-surface: #111114;
+  --color-elevated: #1b1b20;
+  --color-highlight: #26262d;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-subdued: var(--text-2, #b6b6c2);
   --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
   --shadow-card: 0 10px 30px -8px rgb(0 0 0 / 0.65);
   --shadow-glow: 0 10px 34px -6px rgb(46 230 168 / 0.45);
@@ -28,18 +31,17 @@
   color: transparent;
 }
 
-/* Frosted glass panels over the aurora background. */
+/* Main panels: solid surface with a hairline border (crisp and readable). */
 @utility glass {
-  background: rgb(20 20 28 / 0.62);
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  backdrop-filter: blur(28px) saturate(140%);
+  background-color: var(--color-surface);
   box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.06),
-    0 20px 50px -20px rgb(0 0 0 / 0.7);
+    inset 0 0 0 1px var(--panel-line, rgb(255 255 255 / 0.07)),
+    0 18px 40px -24px rgb(0 0 0 / 0.8);
 }
+/* Raised controls and cards inside a panel. */
 @utility glass-soft {
-  background: rgb(255 255 255 / 0.045);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  background-color: var(--color-elevated);
+  box-shadow: inset 0 0 0 1px var(--panel-line, rgb(255 255 255 / 0.07));
 }
 
 /* Horizontal shelves: scroll without a visible scrollbar. */
@@ -217,9 +219,8 @@ textarea {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(40% 45% at 18% 22%, color-mix(in srgb, var(--tint, var(--color-accent)) 26%, transparent), transparent 70%),
-    radial-gradient(42% 48% at 85% 75%, color-mix(in srgb, var(--color-violet) 18%, transparent), transparent 70%),
-    radial-gradient(30% 35% at 70% 10%, color-mix(in srgb, var(--color-accent-2) 10%, transparent), transparent 70%);
+    radial-gradient(45% 40% at 15% 0%, color-mix(in srgb, var(--tint, var(--color-accent)) 14%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 90% 100%, color-mix(in srgb, var(--color-violet) 8%, transparent), transparent 70%);
   filter: blur(20px);
   transition: background 1.2s ease;
 }
@@ -244,4 +245,75 @@ textarea {
 }
 .fade-up {
   animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* ---------- Accessibility ---------- */
+
+/* A clear ring for keyboard focus (mouse clicks don't show it). */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+input:focus-visible {
+  outline: none;
+}
+
+/* Text size setting (Cài đặt hiển thị): the whole interface scales. */
+html[data-text-size="small"] body {
+  zoom: 0.92;
+}
+html[data-text-size="large"] body {
+  zoom: 1.12;
+}
+html[data-text-size="xlarge"] body {
+  zoom: 1.25;
+}
+
+/* High contrast setting: brighter secondary text and stronger outlines. */
+html[data-contrast="high"] {
+  --text-2: #e6e6ee;
+  --panel-line: rgb(255 255 255 / 0.22);
+}
+html[data-contrast="high"] .text-white/60,
+html[data-contrast="high"] .text-white/70,
+html[data-contrast="high"] .text-white/75,
+html[data-contrast="high"] .text-white/80 {
+  color: #f2f2f7;
+}
+
+/* Less motion: from the system setting or Spotifree's own setting. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Skip link: first thing keyboard users reach. */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  transform: translateY(-160%);
+  border-radius: 9999px;
+  background: var(--color-accent);
+  padding: 10px 18px;
+  font-weight: 700;
+  color: #04130d;
+}
+.skip-link:focus {
+  transform: none;
 }

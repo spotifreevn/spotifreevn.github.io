@@ -18,7 +18,7 @@ export function Sidebar() {
   const createPlaylist = useLibrary((s) => s.createPlaylist)
 
   return (
-    <aside className="glass hidden w-[76px] shrink-0 flex-col rounded-[var(--radius-panel)] md:flex lg:w-[288px]">
+    <aside aria-label="Điều hướng và thư viện" className="glass hidden w-[76px] shrink-0 flex-col rounded-[var(--radius-panel)] md:flex lg:w-[288px]">
       <Link to="/" aria-label="Spotifree — Trang chủ" className="mx-4 mt-5 mb-6 block w-fit lg:mx-5">
         <span className="hidden lg:block">
           <Logo />

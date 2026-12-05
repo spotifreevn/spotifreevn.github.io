@@ -38,7 +38,8 @@ export function PlayerBar() {
 
   return (
     <footer
-      className="glass grid h-[84px] shrink-0 grid-cols-[minmax(200px,1fr)_minmax(320px,2fr)_minmax(200px,1fr)] items-center gap-4 rounded-[var(--radius-panel)] px-4 transition-colors duration-700"
+      aria-label="Trình phát nhạc"
+      className="glass grid h-[88px] shrink-0 grid-cols-[minmax(200px,1fr)_minmax(320px,2fr)_minmax(200px,1fr)] items-center gap-4 rounded-[var(--radius-panel)] px-4 transition-colors duration-700"
       style={{
         backgroundImage: track
           ? `linear-gradient(90deg, color-mix(in srgb, ${color} 34%, transparent), transparent 45%)`
@@ -100,12 +101,12 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
 
   return (
     <div className={`flex flex-col items-center gap-1 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-3">
         <IconButton label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'} active={shuffle} onClick={toggleShuffle}>
-          <Shuffle size={16} />
+          <Shuffle size={18} />
         </IconButton>
         <IconButton label="Trước" onClick={prev}>
-          <SkipBack size={18} fill="currentColor" />
+          <SkipBack size={20} fill="currentColor" />
         </IconButton>
         <button
           aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
@@ -115,14 +116,14 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
           {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
         </button>
         <IconButton label="Tiếp" onClick={() => next()}>
-          <SkipForward size={18} fill="currentColor" />
+          <SkipForward size={20} fill="currentColor" />
         </IconButton>
         <IconButton
           label={repeat === 'off' ? 'Bật lặp lại' : repeat === 'all' ? 'Lặp lại một bài' : 'Tắt lặp lại'}
           active={repeat !== 'off'}
           onClick={cycleRepeat}
         >
-          {repeat === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
+          {repeat === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
         </IconButton>
       </div>
       <div className="flex w-full max-w-[720px] items-center gap-2 text-xs text-subdued tabular-nums">
@@ -148,14 +149,14 @@ function RightControls() {
   const VolumeIcon = v === 0 ? VolumeX : v < 0.5 ? Volume1 : Volume2
 
   return (
-    <div className="flex items-center justify-end gap-3 pr-2">
+    <div className="flex items-center justify-end gap-1 pr-1">
       <IconButton
         label="Chế độ xem Đang phát"
         active={showNowPlaying}
         onClick={() => useUi.setState({ showNowPlaying: !showNowPlaying })}
         className="hidden xl:block"
       >
-        <PanelRight size={16} />
+        <PanelRight size={18} />
       </IconButton>
       <IconButton
         label={source === 'youtube' ? (lyrics ? 'Tắt lời bài hát' : 'Lời bài hát') : 'Lời bài hát (chỉ có với nhạc Việt từ YouTube)'}
@@ -163,30 +164,30 @@ function RightControls() {
         disabled={source !== 'youtube'}
         onClick={() => toggleLyrics(!lyrics)}
       >
-        <MicVocal size={16} />
+        <MicVocal size={18} />
       </IconButton>
       <IconButton
         label="Danh sách chờ"
         active={pathname === '/queue'}
         onClick={() => (pathname === '/queue' ? navigate(-1) : navigate('/queue'))}
       >
-        <ListMusic size={16} />
+        <ListMusic size={18} />
       </IconButton>
       {canSetVolume && (
         <>
           <IconButton label={muted ? 'Bật tiếng' : 'Tắt tiếng'} onClick={toggleMute}>
-            <VolumeIcon size={16} />
+            <VolumeIcon size={18} />
           </IconButton>
-          <RangeSlider label="Âm lượng" value={v} max={1} step={0.01} onInput={setVolume} className="w-24" />
+          <RangeSlider label="Âm lượng" value={v} max={1} step={0.01} onInput={setVolume} className="mr-1 w-24" />
         </>
       )}
       {miniPlayerSupported && (
         <IconButton label="Mở Trình phát thu nhỏ" disabled={!hasTrack} onClick={() => openMiniPlayer().catch((e: Error) => toast(`Không mở được trình phát thu nhỏ: ${e.message}`))}>
-          <PictureInPicture2 size={16} />
+          <PictureInPicture2 size={18} />
         </IconButton>
       )}
       <IconButton label="Mở chế độ Toàn màn hình" disabled={!hasTrack} onClick={enterFullscreen}>
-        <Maximize2 size={16} />
+        <Maximize2 size={18} />
       </IconButton>
     </div>
   )
@@ -224,11 +225,11 @@ function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className={`relative transition enabled:hover:scale-105 disabled:opacity-30 ${active ? 'text-accent' : 'text-subdued enabled:hover:text-white'} ${className}`}
+      className={`relative flex h-9 w-9 items-center justify-center rounded-full transition enabled:hover:bg-white/[0.08] disabled:opacity-30 ${active ? 'text-accent' : 'text-white/75 enabled:hover:text-white'} ${className}`}
     >
       {children}
       {active && (
-        <span className="absolute -bottom-2 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden />
+        <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden />
       )}
     </button>
   )
