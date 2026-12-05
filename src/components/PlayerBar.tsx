@@ -65,7 +65,6 @@ export function PlayerBar() {
             </div>
             <div className="ml-2 flex items-center gap-2">
               <LikeButton trackId={track.id} />
-              <SourceBadge />
             </div>
           </>
         )}
@@ -191,16 +190,3 @@ function IconButton({
   )
 }
 
-/** Marks a 30-second preview (Vietnamese songs). */
-function SourceBadge() {
-  const source = useProgress((s) => s.source)
-  if (source !== 'preview') return null
-  return (
-    <span
-      title="Đoạn nghe thử 30 giây chính thức từ Apple Music"
-      className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-subdued"
-    >
-      Nghe thử 30s
-    </span>
-  )
-}

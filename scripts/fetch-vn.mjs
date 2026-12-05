@@ -1,8 +1,7 @@
 // Builds src/data/catalog-vn.json: Vietnamese songs from the Apple Music
-// catalog (iTunes Search API): titles, albums, artwork, lengths and the
-// official 30-second previews. Artist photos come from Deezer.
-// No audio is downloaded or stored; the app links each song to Spotify and
-// Apple Music for the full version.
+// catalog (iTunes Search API): titles, albums, artwork and lengths. Artist
+// photos come from Deezer. No audio is stored: in the app, each song opens in
+// Spotify (full song with lyrics, free with ads).
 //
 //   node scripts/fetch-vn.mjs
 //
@@ -155,10 +154,10 @@ for (const [n, artist] of artists.entries()) {
       artistName: s.artistName,
       albumId,
       albumTitle: outAlbums.get(albumId).title,
-      preview: s.previewUrl,
       image,
       duration: Math.round(s.trackTimeMillis / 1000),
-      appleUrl: s.trackViewUrl?.replace(/\?.*$/, ''),
+      // Keep "?i=<track id>", which points the link at the song rather than its album.
+      appleUrl: s.trackViewUrl?.replace(/&.*$/, ''),
       trackNumber: s.trackNumber,
     })
   }
@@ -200,7 +199,7 @@ const genreTracks = {
 const out = {
   source: {
     name: 'Apple Music',
-    note: 'Thông tin bài hát, ảnh bìa và đoạn nghe thử 30 giây từ iTunes Search API; ảnh nghệ sĩ từ Deezer.',
+    note: 'Thông tin bài hát và ảnh bìa từ iTunes Search API; ảnh nghệ sĩ từ Deezer. Nghe trọn bài trên Spotify.',
     fetchedAt: new Date().toISOString().slice(0, 10),
   },
   genres,

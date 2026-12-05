@@ -43,7 +43,7 @@ Tải bộ cài: **https://github.com/spotifreevn/spotifreevn.github.io/releases
 
 ```bash
 npm run desktop:start  # build rồi mở app
-npm run desktop:dist   # tạo bộ cài release/Spotifree Setup 0.3.0.exe
+npm run desktop:dist   # tạo bộ cài release/Spotifree Setup 0.4.0.exe
 ```
 
 - `electron/main.cjs`: cửa sổ, thanh tiêu đề tối, chặn mở link lạ trong app
@@ -93,7 +93,8 @@ Không có Mac thì có thể:
 
 ```
 src/
-  data/catalog-vn.json Nhạc Việt (Apple Music: thông tin bài hát + đoạn nghe thử 30 giây)
+  data/catalog-vn.json Nhạc Việt (thông tin bài hát từ Apple Music; nghe trên Spotify)
+  lib/external.ts      Mở bài / album / nghệ sĩ / thể loại Việt trong Spotify
   data/catalog.json    Nhạc quốc tế tự do (Jamendo, Creative Commons)
   data/catalog.ts      Đọc danh mục, tra cứu album/nghệ sĩ/thể loại
   components/ListenLinks.tsx  Link "Mở trong Spotify" / Apple Music cho từng bài
@@ -113,11 +114,12 @@ public/                Icon, manifest PWA, service worker
 ### Nhạc Việt
 
 V-Pop, Rap Việt, Gen Z Việt, Indie, Ballad, R&B, Chill & Lo-fi, Dân gian đương đại, Bolero & Trữ tình, Nhạc Trịnh,
-EDM, Rock và Nhạc Tết (64 nghệ sĩ, gần 1.000 bài). Tên bài, album, ảnh bìa, thời lượng và **đoạn nghe thử 30 giây chính
-thức** lấy từ Apple Music (iTunes Search API); ảnh nghệ sĩ từ Deezer. Spotifree không lưu hay sao chép file nhạc.
+EDM, Rock và Nhạc Tết (64 nghệ sĩ, gần 1.000 bài). Tên bài, album, ảnh bìa và thời lượng lấy từ Apple Music (iTunes
+Search API); ảnh nghệ sĩ từ Deezer.
 
-Mỗi bài có link **Mở trong Spotify** và **Apple Music** để nghe trọn bài (Spotify Free nghe được trọn bài, có quảng cáo).
-Spotifree không thể tự phát trọn bài nhạc Việt có bản quyền: việc đó cần hợp đồng bản quyền với hãng đĩa.
+Bấm một bài, album, nghệ sĩ hay thể loại nhạc Việt sẽ **mở trong Spotify**, nơi Spotify Free cho nghe trọn bài, có lời,
+miễn phí (có quảng cáo) trên web, app máy tính và điện thoại. Spotifree không lưu hay phát file nhạc Việt: tự phát nhạc
+có bản quyền cần hợp đồng với hãng đĩa.
 
 Thêm nghệ sĩ: thêm một dòng vào `scripts/vn-sources.mjs`, rồi chạy:
 

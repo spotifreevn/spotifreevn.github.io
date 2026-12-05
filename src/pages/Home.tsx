@@ -178,8 +178,8 @@ export function Credits() {
   return (
     <footer className="mx-4 mt-4 space-y-2 border-t border-white/10 pt-6 text-xs leading-relaxed text-subdued md:mx-6">
       <p>
-        Nhạc Việt: thông tin bài hát, ảnh bìa và đoạn nghe thử 30 giây chính thức lấy từ Apple Music; ảnh nghệ sĩ từ
-        Deezer. Spotifree không lưu trữ hay sao chép nhạc; mỗi bài có link để nghe trọn bài trên Spotify hoặc Apple Music.
+        Nhạc Việt mở trong Spotify để nghe trọn bài, có lời (Spotify miễn phí, có quảng cáo). Thông tin bài hát và ảnh
+        bìa lấy từ Apple Music, ảnh nghệ sĩ từ Deezer. Spotifree không lưu trữ hay sao chép nhạc.
       </p>
       <p>
         Nhạc quốc tế tự do là nhạc của các nghệ sĩ độc lập trên{' '}

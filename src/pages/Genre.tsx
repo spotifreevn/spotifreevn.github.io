@@ -1,3 +1,4 @@
+import { isExternal } from '../lib/external'
 import { useMemo } from 'react'
 import { useParams } from 'react-router'
 import { PlayButton } from '../components/Buttons'
@@ -6,7 +7,7 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { ActionBar } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albumsByGenre, artistsByGenre, genreById, genres, tracksByGenre } from '../data/catalog'
+import { albumsByGenre, artistsByGenre, genreById, genres, tracksByGenre, catalogTrackById } from '../data/catalog'
 import { useContextState, usePlayer } from '../store/player'
 import { useHeaderColor } from '../store/ui'
 import NotFound from './NotFound'
@@ -57,6 +58,7 @@ export default function GenrePage() {
       <ActionBar color={genre.color}>
         <PlayButton
           size="lg"
+          external={isExternal(catalogTrackById[tracks[0]?.id ?? ''])}
           playing={playing}
           onClick={() => usePlayer.getState().playContextOrToggle(tracks.map((t) => t.id), context)}
         />

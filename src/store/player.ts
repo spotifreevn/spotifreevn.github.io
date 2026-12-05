@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { isExternal, openExternal, spotifyContextUrl, spotifyTrackUrl } from '../lib/external'
 import type { ContextType, PlayContext } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
 import { toast } from './ui'
 
-/** The single audio element that plays everything: free and local tracks, and the 30-second previews. */
+/** The single audio element that plays everything: free (Creative Commons) and local tracks. */
 export const audio = new Audio()
 audio.preload = 'auto'
 
@@ -52,13 +53,10 @@ export const useProgress = create<{
   currentTime: number
   duration: number
   isPlaying: boolean
-  /** audio: a full free (Creative Commons) or local track; preview: Apple Music's 30-second preview of a Vietnamese song. */
-  source: 'audio' | 'preview'
 }>()(() => ({
   currentTime: 0,
   duration: 0,
   isPlaying: false,
-  source: 'audio',
 }))
 
 const RECENT_TYPES: ContextType[] = ['album', 'artist', 'playlist', 'liked', 'local', 'genre']
@@ -74,12 +72,8 @@ function shuffled<T>(arr: T[]) {
 
 function load(id: string, autoplay: boolean) {
   const t = getTrack(id)
-  if (!t) return
-  useProgress.setState({
-    currentTime: 0,
-    duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0,
-    source: t.preview ? 'preview' : 'audio',
-  })
+  if (!t || isExternal(t)) return
+  useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
   audio.src = t.src
   if (autoplay) audio.play().catch(() => {})
   updateMediaSession(id)
@@ -99,15 +93,30 @@ export const usePlayer = create<PlayerState>()(
       volume: 0.7,
       muted: false,
 
-      playContext: (ids, startIndex, context) => {
-        if (!ids.length) return
+      playContext: (allIds, startIndex, context) => {
+        if (!allIds.length) return
+        const remember = () => RECENT_TYPES.includes(context.type) && useLibrary.getState().pushRecent(context)
+
+        // Vietnamese songs open in Spotify (full song with lyrics, free with ads).
+        const clicked = startIndex !== undefined ? getTrack(allIds[startIndex]) : undefined
+        if (clicked && isExternal(clicked)) {
+          openExternal(spotifyTrackUrl(clicked))
+          return void remember()
+        }
+        const ids = allIds.filter((id) => !isExternal(getTrack(id)))
+        if (!ids.length) {
+          openExternal(spotifyContextUrl(context, getTrack(allIds[0])))
+          return void remember()
+        }
+        if (startIndex !== undefined) startIndex = Math.max(0, ids.indexOf(allIds[startIndex]))
+
         const { shuffle } = get()
         const start = startIndex ?? (shuffle ? Math.floor(Math.random() * ids.length) : 0)
         const queue = shuffle ? [ids[start], ...shuffled(ids.filter((_, i) => i !== start))] : [...ids]
         const index = shuffle ? 0 : start
         set({ baseQueue: [...ids], queue, index, currentId: queue[index], context })
         load(queue[index], true)
-        if (RECENT_TYPES.includes(context.type)) useLibrary.getState().pushRecent(context)
+        remember()
       },
 
       playContextOrToggle: (ids, context) => {
@@ -203,7 +212,10 @@ export const usePlayer = create<PlayerState>()(
 
       cycleRepeat: () => set((s) => ({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' })),
 
-      addToQueue: (id) => set((s) => ({ userQueue: [...s.userQueue, id] })),
+      addToQueue: (id) => {
+        if (isExternal(getTrack(id))) return toast('Bài hát Việt mở trong Spotify, không thêm vào hàng đợi được')
+        set((s) => ({ userQueue: [...s.userQueue, id] }))
+      },
       removeFromUserQueue: (i) => set((s) => ({ userQueue: s.userQueue.filter((_, j) => j !== i) })),
       clearUserQueue: () => set({ userQueue: [] }),
 
@@ -271,7 +283,7 @@ export function initAudio() {
 
   // Restore the last track (paused), like Spotify does on launch.
   const last = s.currentId ? getTrack(s.currentId) : undefined
-  if (last) {
+  if (last && !isExternal(last)) {
     load(last.id, false)
   } else if (s.currentId) {
     usePlayer.setState({ currentId: null })
@@ -282,8 +294,7 @@ export function initAudio() {
     if (!isFinite(audio.duration)) return
     useProgress.setState({ duration: audio.duration })
     const id = usePlayer.getState().currentId
-    if (id && useProgress.getState().source === 'audio') useTrackStore.getState().setDuration(id, audio.duration)
-    else if (useProgress.getState().source === 'preview') useProgress.setState({ duration: audio.duration })
+    if (id) useTrackStore.getState().setDuration(id, audio.duration)
   })
   audio.addEventListener('play', () => useProgress.setState({ isPlaying: true }))
   audio.addEventListener('pause', () => useProgress.setState({ isPlaying: false }))

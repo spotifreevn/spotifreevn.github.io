@@ -23,9 +23,7 @@ export interface Track {
   licenseUrl?: string
   /** Page of the track on its source site (Jamendo). */
   sourceUrl?: string
-  /** Apple Music's 30-second preview (Vietnamese songs). */
-  preview?: string
-  /** The song on Apple Music. */
+  /** The song on Apple Music. Vietnamese songs have this and no audio: they open in Spotify. */
   appleUrl?: string
   local?: boolean
   addedAt?: number
@@ -81,6 +79,6 @@ export interface Genre {
   id: string
   name: string
   color: string
-  /** vn: Vietnamese music (Apple Music previews); cc: free Creative Commons music (Jamendo). */
+  /** vn: Vietnamese music (opens in Spotify); cc: free Creative Commons music (Jamendo), played here. */
   group: 'vn' | 'cc'
 }
