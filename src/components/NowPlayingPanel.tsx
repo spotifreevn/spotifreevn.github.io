@@ -8,7 +8,7 @@ import { useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
-import { VideoSlot } from './Video'
+import { ListenFull } from './Spotify'
 
 export function NowPlayingPanel() {
   const currentId = usePlayer((s) => s.currentId)
@@ -39,11 +39,7 @@ export function NowPlayingPanel() {
       </div>
 
       <div className="px-4 pb-4">
-        {track.youtubeId && source === 'youtube' ? (
-          <VideoSlot className="aspect-[4/3] w-full rounded-xl" />
-        ) : (
-          <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]" />
-        )}
+        <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]" />
         <div className="mt-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
             {track.albumId ? (
@@ -79,34 +75,15 @@ export function NowPlayingPanel() {
           </div>
         )}
 
-        {track.youtubeId && (
+        {track.preview && (
           <div className="mt-4 rounded-xl bg-white/[0.06] p-4 text-sm">
-            <div className="mb-2 font-bold">Nguồn</div>
+            <div className="mb-2 font-bold">{source === 'spotify' ? 'Đang phát qua Spotify' : 'Đoạn nghe thử 30 giây'}</div>
             <div className="text-subdued">
-              {source === 'preview'
-                ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
-                : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
+              {source === 'spotify'
+                ? 'Bài hát đầy đủ, phát từ tài khoản Spotify Premium của bạn.'
+                : 'Đoạn nghe thử chính thức từ Apple Music. Nghe trọn bài qua Spotify hoặc Apple Music.'}
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-              <a
-                href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-              >
-                <ExternalLink size={14} /> Xem trên YouTube
-              </a>
-              {track.appleUrl && (
-                <a
-                  href={track.appleUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-                >
-                  <ExternalLink size={14} /> Apple Music
-                </a>
-              )}
-            </div>
+            <ListenFull track={track} className="mt-3" />
           </div>
         )}
 

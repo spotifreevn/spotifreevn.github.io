@@ -91,7 +91,7 @@ export default function ArtistPage() {
             rel="noreferrer"
             className="flex items-center gap-1.5 text-sm font-semibold text-subdued transition hover:text-white"
           >
-            <ExternalLink size={16} /> {artist.sourceUrl.includes('youtube.com') ? 'YouTube' : 'Jamendo'}
+            <ExternalLink size={16} /> {artist.sourceUrl.includes('apple.com') ? 'Apple Music' : 'Jamendo'}
           </a>
         )}
       </ActionBar>

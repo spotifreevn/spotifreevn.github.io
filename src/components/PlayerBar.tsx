@@ -23,6 +23,8 @@ import { useUi } from '../store/ui'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { RangeSlider } from './RangeSlider'
+import { SpotifyIcon } from './Spotify'
+import { spotifySupported, useSpotify } from '../lib/spotify'
 
 export function PlayerBar() {
   const currentId = usePlayer((s) => s.currentId)
@@ -63,8 +65,9 @@ export function PlayerBar() {
                 )}
               </div>
             </div>
-            <div className="ml-2">
+            <div className="ml-2 flex items-center gap-2">
               <LikeButton trackId={track.id} />
+              <SourceBadge />
             </div>
           </>
         )}
@@ -186,6 +189,28 @@ function IconButton({
       {active && (
         <span className="absolute -bottom-2 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden />
       )}
+    </button>
+  )
+}
+
+/** Shows whether the song is a 30-second preview or the full song from Spotify. */
+function SourceBadge() {
+  const source = useProgress((s) => s.source)
+  if (source === 'spotify') {
+    return (
+      <span title="Đang phát trọn bài qua Spotify">
+        <SpotifyIcon size={16} />
+      </span>
+    )
+  }
+  if (source !== 'preview') return null
+  return (
+    <button
+      onClick={() => spotifySupported && useSpotify.setState({ dialogOpen: true })}
+      title={spotifySupported ? 'Đoạn nghe thử 30 giây — bấm để nghe trọn bài với Spotify' : 'Đoạn nghe thử 30 giây'}
+      className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-subdued transition hover:bg-white/20 hover:text-white"
+    >
+      Nghe thử 30s
     </button>
   )
 }

@@ -1,5 +1,5 @@
 // Spotifree for Windows: an Electron shell around the web app.
-const { app, BrowserWindow, Menu, session, shell } = require('electron')
+const { app, BrowserWindow, Menu, shell } = require('electron')
 const path = require('node:path')
 
 const DEV_URL = process.env.SPOTIFREE_DEV_URL // set by scripts/dev-desktop.mjs
@@ -61,18 +61,7 @@ app.on('second-instance', () => {
   win.focus()
 })
 
-app.whenReady().then(() => {
-  // The app is loaded from disk, which sends no Referer; YouTube's embedded
-  // player needs one to identify the site it is embedded in.
-  session.defaultSession.webRequest.onBeforeSendHeaders(
-    { urls: ['https://www.youtube.com/*', 'https://www.youtube-nocookie.com/*'] },
-    (details, callback) => {
-      details.requestHeaders.Referer ??= 'https://spotifreevn.github.io/'
-      callback({ requestHeaders: details.requestHeaders })
-    },
-  )
-  createWindow()
-})
+app.whenReady().then(createWindow)
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

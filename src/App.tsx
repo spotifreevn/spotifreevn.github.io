@@ -6,6 +6,7 @@ import { TitleBar } from './components/TitleBar'
 import { isElectron, useIsMobile } from './lib/platform'
 import LibraryPage from './pages/LibraryPage'
 import { EditPlaylistModal, Toast } from './components/Overlays'
+import { SpotifyDialog } from './components/Spotify'
 import { PlayerBar } from './components/PlayerBar'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
@@ -20,7 +21,6 @@ import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
 import Search from './pages/Search'
 import { currentDuration, currentTime, usePlayer } from './store/player'
-import { VideoDock } from './components/Video'
 import { useUi } from './store/ui'
 
 export default function App() {
@@ -79,7 +79,7 @@ export default function App() {
       ) : (
         <PlayerBar />
       )}
-      <VideoDock />
+      <SpotifyDialog />
       <Toast />
       <EditPlaylistModal />
     </div>

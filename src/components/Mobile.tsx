@@ -22,7 +22,6 @@ import { useUi } from '../store/ui'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { RangeSlider } from './RangeSlider'
-import { VideoSlot } from './Video'
 
 /** Bottom tab bar on phones. */
 export function MobileNav() {
@@ -106,7 +105,6 @@ export function FullPlayer() {
   const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
 
   const color = useCoverColor(track?.cover)
-  const source = useProgress((s) => s.source)
 
   // Close when navigating away (e.g. tapping the artist name).
   useEffect(() => useUi.setState({ fullPlayerOpen: false }), [pathname])
@@ -131,15 +129,11 @@ export function FullPlayer() {
       </div>
 
       <div className="flex flex-1 items-center justify-center py-6">
-        {track.youtubeId && source === 'youtube' ? (
-          <VideoSlot z={45} className="aspect-[4/3] w-full max-w-[520px] rounded-xl" />
-        ) : (
-          <Cover
-            spec={track.cover}
-            eager
-            className="aspect-square w-full max-w-[420px] rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
-          />
-        )}
+        <Cover
+          spec={track.cover}
+          eager
+          className="aspect-square w-full max-w-[420px] rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
+        />
       </div>
 
       <div className="flex items-center justify-between gap-4">
