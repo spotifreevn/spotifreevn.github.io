@@ -83,10 +83,9 @@ export default function AlbumPage() {
             href={album.sourceUrl}
             target="_blank"
             rel="noreferrer"
-            title="Mở album trên Jamendo"
             className="flex items-center gap-1.5 text-sm font-semibold text-subdued transition hover:text-white"
           >
-            <ExternalLink size={16} /> Jamendo
+            <ExternalLink size={16} /> {album.sourceUrl.includes('apple.com') ? 'Apple Music' : 'Jamendo'}
           </a>
         )}
       </ActionBar>
@@ -94,7 +93,12 @@ export default function AlbumPage() {
       <TrackList rows={rows} context={context} showAlbum={false} showCover={false} />
 
       <div className="px-4 pt-8 text-xs leading-relaxed text-subdued md:px-6">
-        <div>
+        {licenses.length === 0 && (
+          <div>
+            {album.year && `${album.year} `}© {artist.name}. Phát trực tiếp từ MV chính thức trên YouTube.
+          </div>
+        )}
+        <div className={licenses.length ? '' : 'hidden'}>
           © {artist.name}. Phát hành theo giấy phép{' '}
           {licenses.map((l, i) => {
             const url = tracks.find((t) => t.license === l)?.licenseUrl

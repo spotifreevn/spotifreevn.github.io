@@ -42,7 +42,7 @@ export function useResolveContext() {
           ctx,
           to: `/artist/${a.id}`,
           title: a.name,
-          subtitle: 'Nghệ sĩ',
+          subtitle: `Nghệ sĩ • ${genreById[a.genre]?.name ?? ''}`,
           round: true,
           cover: (c) => <Cover spec={a.cover} round className={c} />,
           ids: tracksByArtist(a.id).map((t) => t.id),
@@ -85,7 +85,7 @@ export function useResolveContext() {
           ctx,
           to: `/genre/${g.id}`,
           title: `Mix ${g.name}`,
-          subtitle: `Tuyển chọn ${g.name} từ ${albumsByGenre(g.id).length} album`,
+          subtitle: `${g.name} • ${tracksByGenre(g.id).length} bài hát`,
           cover: (c) => <GenreCover genreId={g.id} className={c} />,
           ids: tracksByGenre(g.id).map((t) => t.id),
         }

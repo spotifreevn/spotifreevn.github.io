@@ -1,7 +1,8 @@
-import { House, Library, Plus, Search, Volume2 } from 'lucide-react'
+import { Download, House, Library, Plus, Search, Volume2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { albumById, artistById } from '../data/catalog'
+import { isElectron } from '../lib/platform'
 import { useLibrary } from '../store/library'
 import { useContextState } from '../store/player'
 import { useTrackStore } from '../store/tracks'
@@ -166,6 +167,16 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         >
           + Thêm nhạc từ máy của bạn
         </NavLink>
+        {!isElectron && (
+          <a
+            href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest"
+            target="_blank"
+            rel="noreferrer"
+            className={`mt-1 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-subdued hover:text-white ${textCls}`}
+          >
+            <Download size={16} /> Tải app cho Windows
+          </a>
+        )}
       </div>
     </>
   )

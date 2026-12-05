@@ -56,7 +56,7 @@ let active = 0
 export function ensureDurations(list: Track[]) {
   const { durations } = useTrackStore.getState()
   for (const t of list) {
-    if (t.duration || durations[t.id] || pending.has(t.id)) continue
+    if (t.duration || t.youtubeId || !t.src || durations[t.id] || pending.has(t.id)) continue
     pending.add(t.id)
     waiting.push(t)
   }

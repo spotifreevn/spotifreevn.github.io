@@ -62,7 +62,7 @@ export default function GenrePage() {
         />
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {genres
-            .filter((g) => g.id !== id)
+            .filter((g) => g.id !== id && g.group === genre.group)
             .map((g) => (
               <Chip key={g.id} to={`/genre/${g.id}`}>
                 {g.name}

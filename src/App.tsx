@@ -19,7 +19,8 @@ import NotFound from './pages/NotFound'
 import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
 import Search from './pages/Search'
-import { audio, usePlayer } from './store/player'
+import { currentDuration, currentTime, usePlayer } from './store/player'
+import { VideoDock } from './components/Video'
 import { useUi } from './store/ui'
 
 export default function App() {
@@ -78,6 +79,7 @@ export default function App() {
       ) : (
         <PlayerBar />
       )}
+      <VideoDock />
       <Toast />
       <EditPlaylistModal />
     </div>
@@ -101,14 +103,14 @@ function useKeyboardShortcuts() {
         p.prev()
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowUp') {
         e.preventDefault()
-        p.setVolume(Math.min(1, audio.volume + 0.1))
+        p.setVolume(Math.min(1, p.volume + 0.1))
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowDown') {
         e.preventDefault()
-        p.setVolume(Math.max(0, audio.volume - 0.1))
+        p.setVolume(Math.max(0, p.volume - 0.1))
       } else if (e.shiftKey && e.key === 'ArrowRight') {
-        p.seek(Math.min(audio.duration || 0, audio.currentTime + 5))
+        p.seek(Math.min(currentDuration() || 0, currentTime() + 5))
       } else if (e.shiftKey && e.key === 'ArrowLeft') {
-        p.seek(Math.max(0, audio.currentTime - 5))
+        p.seek(Math.max(0, currentTime() - 5))
       }
     }
     window.addEventListener('keydown', onKey)

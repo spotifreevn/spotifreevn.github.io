@@ -179,11 +179,13 @@ export function HeroBanner({
   cover,
   eyebrow,
   description,
+  moreLabel = 'Xem album',
 }: {
   item: ResolvedContext
   cover: CoverSpec
   eyebrow: string
   description: string
+  moreLabel?: string
 }) {
   const color = useCoverColor(cover)
   const { playing } = useContextState(item.ctx.type, item.ctx.id)
@@ -225,7 +227,7 @@ export function HeroBanner({
               to={item.to}
               className="rounded-full border border-white/30 px-6 py-3 text-sm font-bold transition hover:scale-105 hover:border-white"
             >
-              Xem album
+              {moreLabel}
             </Link>
           </div>
         </div>

@@ -4,7 +4,8 @@ import { ContextCard, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { TrackList } from '../components/TrackList'
 import { Cover } from '../components/Cover'
-import { albums, albumsByGenre, artists, genres, tracks as catalogTracks } from '../data/catalog'
+import { albums, albumsByGenre, artists, ccGenres, tracks as catalogTracks, vnGenres } from '../data/catalog'
+import type { Genre } from '../types'
 import { normalize } from '../lib/format'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
@@ -20,9 +21,19 @@ export default function Search() {
 function Browse() {
   return (
     <div className="px-3">
-      <h2 className="mb-4 text-2xl font-bold">Duyệt tìm tất cả</h2>
+      <h2 className="mb-4 text-2xl font-bold">Nhạc Việt</h2>
+      <GenreGrid list={vnGenres} />
+      <h2 className="mt-10 mb-4 text-2xl font-bold">Nhạc quốc tế tự do</h2>
+      <GenreGrid list={ccGenres} local />
+    </div>
+  )
+}
+
+function GenreGrid({ list, local = false }: { list: Genre[]; local?: boolean }) {
+  return (
+    <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-6">
-        {genres.map((g) => {
+        {list.map((g) => {
           const art = albumsByGenre(g.id)[0]
           return (
             <Link
@@ -42,14 +53,16 @@ function Browse() {
             </Link>
           )
         })}
+        {local && (
         <Link
           to="/local"
           className="relative aspect-[1.6] overflow-hidden rounded-lg bg-[#b3486f] p-3 text-lg font-bold transition hover:brightness-110 md:p-4 md:text-2xl"
         >
           Tệp cục bộ
         </Link>
+        )}
       </div>
-    </div>
+    </>
   )
 }
 

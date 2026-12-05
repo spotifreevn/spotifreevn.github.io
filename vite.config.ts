@@ -2,7 +2,10 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-/** Content-Security-Policy for the Windows app: only its own code, audio/images from anywhere over HTTPS. */
+/**
+ * Content-Security-Policy for the Windows app: its own code plus YouTube's
+ * player API, the YouTube player frame, and audio/images from anywhere over HTTPS.
+ */
 const desktopCsp: Plugin = {
   name: 'spotifree-desktop-csp',
   transformIndexHtml: () => [
@@ -11,7 +14,7 @@ const desktopCsp: Plugin = {
       attrs: {
         'http-equiv': 'Content-Security-Policy',
         content:
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:",
+          "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:",
       },
       injectTo: 'head-prepend',
     },
