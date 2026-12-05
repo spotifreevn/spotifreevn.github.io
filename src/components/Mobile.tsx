@@ -130,15 +130,20 @@ export function FullPlayer() {
         <div className="w-10" />
       </div>
 
-      <div className="flex flex-1 items-center justify-center py-6">
-        {track.youtubeId && source === 'youtube' ? (
-          <VideoSlot z={45} className="aspect-[4/3] w-full max-w-[520px] rounded-xl" />
-        ) : (
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 py-4">
+        <div
+          className="w-full"
+          // Leave room for the small video under the cover when one is playing.
+          style={{ maxWidth: track.youtubeId && source === 'youtube' ? 'max(140px, min(420px, calc(100dvh - 590px)))' : 420 }}
+        >
           <Cover
             spec={track.cover}
             eager
-            className="aspect-square w-full max-w-[420px] rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
+            className="aspect-square w-full rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
           />
+        </div>
+        {track.youtubeId && source === 'youtube' && (
+          <VideoSlot z={45} className="h-[200px] w-[200px] shrink-0 rounded-lg" />
         )}
       </div>
 

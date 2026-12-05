@@ -77,14 +77,14 @@ export function VideoDock() {
         placed = true
       }
       if (!placed) {
-        const w = mobile ? 256 : 356
+        // The smallest player YouTube allows (200×200), under a 32px title bar.
         Object.assign(box.style, {
           left: '',
           top: '',
           right: mobile ? '8px' : '16px',
           bottom: mobile ? 'calc(env(safe-area-inset-bottom) + 132px)' : '100px',
-          width: `${w}px`,
-          height: `${Math.round((w * 9) / 16) + 32}px`,
+          width: '200px',
+          height: '232px',
           zIndex: '30',
           clipPath: '',
           visibility: 'visible',

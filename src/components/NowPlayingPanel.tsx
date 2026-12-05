@@ -39,11 +39,7 @@ export function NowPlayingPanel() {
       </div>
 
       <div className="px-4 pb-4">
-        {track.youtubeId && source === 'youtube' ? (
-          <VideoSlot className="aspect-[4/3] w-full rounded-xl" />
-        ) : (
-          <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]" />
-        )}
+        <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]" />
         <div className="mt-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
             {track.albumId ? (
@@ -57,6 +53,14 @@ export function NowPlayingPanel() {
           </div>
           <LikeButton trackId={track.id} size={22} />
         </div>
+
+        {track.youtubeId && source === 'youtube' && (
+          // YouTube requires its player to stay visible (at least 200×200), so it sits here, small.
+          <div className="mt-5 flex flex-col items-center gap-2 rounded-xl bg-white/[0.06] p-3">
+            <VideoSlot className="h-[200px] w-[200px] rounded-lg" />
+            <div className="text-center text-xs text-subdued">Phát từ MV chính thức trên YouTube • bật CC để xem lời</div>
+          </div>
+        )}
 
         {artist && (
           <div className="mt-6 overflow-hidden rounded-xl bg-white/[0.06]">
