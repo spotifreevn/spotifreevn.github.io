@@ -8,8 +8,8 @@ export const supabase: SupabaseClient | null =
 export interface DbArtist {
   id: string
   name: string
-  kind: 'solo' | 'group' | 'band'
   image_url: string | null
+  image_path: string | null
   created_at: string
 }
 export interface DbAlbum {
@@ -40,10 +40,4 @@ export interface DbSongArtist {
   song_id: string
   artist_id: string
   position: number
-}
-
-export const KIND_LABEL: Record<DbArtist['kind'], string> = {
-  solo: 'Nghệ sĩ',
-  group: 'Nhóm nhạc',
-  band: 'Ban nhạc',
 }

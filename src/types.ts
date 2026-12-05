@@ -53,8 +53,6 @@ export interface Artist {
   id: string
   name: string
   genre: string
-  /** Uploaded artists: solo artist, group (nhóm nhạc) or band (ban nhạc). */
-  kind?: 'solo' | 'group' | 'band'
   cover: CoverSpec
   sourceUrl?: string
 }

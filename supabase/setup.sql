@@ -20,15 +20,20 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ---------- Catalog ----------
--- kind: solo = nghệ sĩ riêng lẻ, group = nhóm nhạc, band = ban nhạc
+-- An artist is a singer, a group (nhóm nhạc) or a band (ban nhạc): all the same here.
+-- image_url: the artist's photo, or an album cover used as their picture.
 create table if not exists public.artists (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  kind text not null check (kind in ('solo', 'group', 'band')),
   image_url text,
-  created_at timestamptz not null default now(),
-  unique (name, kind)
+  image_path text,
+  created_at timestamptz not null default now()
 );
+-- Projects created before artists were merged: drop solo / group / band.
+alter table public.artists add column if not exists image_path text;
+alter table public.artists drop column if exists kind;
+-- One artist per name (capital letters don't matter).
+create unique index if not exists artists_name_unique on public.artists (lower(name));
 
 create table if not exists public.albums (
   id uuid primary key default gen_random_uuid(),

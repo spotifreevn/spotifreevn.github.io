@@ -111,7 +111,6 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       id,
       name: x.name,
       genre: own[0]?.genre ?? 'vn',
-      kind: x.kind,
       cover: { ...coverFromString(x.id), image },
     }
   })
