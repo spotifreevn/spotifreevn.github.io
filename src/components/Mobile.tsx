@@ -21,6 +21,7 @@ import { useDuration, useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
+import { AdNotice } from './PlayerBar'
 import { RangeSlider } from './RangeSlider'
 import { VideoSlot } from './Video'
 
@@ -54,6 +55,7 @@ function Tab({ to, icon, label }: { to: string; icon: ReactNode; label: string }
 export function MiniPlayer() {
   const currentId = usePlayer((s) => s.currentId)
   const track = useTrack(currentId)
+  const waiting = useProgress((s) => s.waitingForYouTube)
   const isPlaying = useProgress((s) => s.isPlaying)
   const currentTime = useProgress((s) => s.currentTime)
   const liveDuration = useProgress((s) => s.duration)
@@ -72,7 +74,7 @@ export function MiniPlayer() {
         <Cover spec={track.cover} eager className="h-10 w-10" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{track.title}</div>
-          <div className="truncate text-xs text-white/70">{track.artistName}</div>
+          {waiting ? <AdNotice /> : <div className="truncate text-xs text-white/70">{track.artistName}</div>}
         </div>
         <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-4 pr-1">
           <LikeButton trackId={track.id} size={22} />
@@ -96,6 +98,7 @@ export function FullPlayer() {
   const shuffle = usePlayer((s) => s.shuffle)
   const repeat = usePlayer((s) => s.repeat)
   const track = useTrack(currentId)
+  const waiting = useProgress((s) => s.waitingForYouTube)
   const isPlaying = useProgress((s) => s.isPlaying)
   const currentTime = useProgress((s) => s.currentTime)
   const liveDuration = useProgress((s) => s.duration)
@@ -153,6 +156,7 @@ export function FullPlayer() {
           <div className="truncate text-white/70">
             {track.artistId ? <Link to={`/artist/${track.artistId}`}>{track.artistName}</Link> : track.artistName}
           </div>
+          {waiting && <AdNotice className="mt-1" />}
         </div>
         <LikeButton trackId={track.id} size={26} />
       </div>

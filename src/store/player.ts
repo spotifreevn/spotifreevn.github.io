@@ -62,12 +62,29 @@ export const useProgress = create<{
   isPlaying: boolean
   /** youtube: the music video; preview: Apple Music's 30-second preview, used when the video can't play here. */
   source: 'audio' | 'youtube' | 'preview'
+  /** Asked YouTube to play, but the song hasn't started yet — usually because YouTube is showing an ad. */
+  waitingForYouTube: boolean
 }>()(() => ({
   currentTime: 0,
   duration: 0,
   isPlaying: false,
   source: 'audio',
+  waitingForYouTube: false,
 }))
+
+let waitTimer: ReturnType<typeof setTimeout> | undefined
+/** After asking YouTube to play, flag it if the song still hasn't started a moment later. */
+function expectYouTube() {
+  clearTimeout(waitTimer)
+  useProgress.setState({ waitingForYouTube: false })
+  waitTimer = setTimeout(() => {
+    if (engine === 'yt' && !useProgress.getState().isPlaying) useProgress.setState({ waitingForYouTube: true })
+  }, 2500)
+}
+function stopWaiting() {
+  clearTimeout(waitTimer)
+  if (useProgress.getState().waitingForYouTube) useProgress.setState({ waitingForYouTube: false })
+}
 
 const RECENT_TYPES: ContextType[] = ['album', 'artist', 'playlist', 'liked', 'local', 'genre']
 
@@ -92,8 +109,11 @@ function load(id: string, autoplay: boolean) {
     }
     engine = 'yt'
     useProgress.setState({ source: 'youtube', isPlaying: false })
+    if (autoplay) expectYouTube()
+    else stopWaiting()
     yt.load(t.youtubeId, autoplay).catch(() => playPreview(t, autoplay))
   } else {
+    stopWaiting()
     if (engine === 'yt') yt.stop()
     engine = 'audio'
     useProgress.setState({ source: 'audio' })
@@ -105,6 +125,7 @@ function load(id: string, autoplay: boolean) {
 
 /** The video can't play here (embedding turned off, blocked network…): play the 30-second preview instead. */
 function playPreview(t: Track, autoplay: boolean) {
+  stopWaiting()
   yt.stop()
   stopPolling()
   engine = 'audio'
@@ -131,6 +152,8 @@ function stopPolling() {
 
 function onYouTubeState(state: number) {
   if (engine !== 'yt') return
+  // Only the song itself starting (or ending) clears the notice; YouTube reports other states during ads.
+  if (state === YTState.PLAYING || state === YTState.ENDED) stopWaiting()
   if (state === YTState.PLAYING) {
     useProgress.setState({ isPlaying: true, currentTime: yt.time() })
     startPolling()
@@ -187,8 +210,13 @@ export const usePlayer = create<PlayerState>()(
         if (engine === 'yt') {
           if (!yt.has(getTrack(currentId)?.youtubeId)) return load(currentId, true)
           const st = yt.state()
-          if (st === YTState.PLAYING || st === YTState.BUFFERING) yt.pause()
-          else yt.play()
+          if (st === YTState.PLAYING || st === YTState.BUFFERING) {
+            stopWaiting()
+            yt.pause()
+          } else {
+            expectYouTube()
+            yt.play()
+          }
           return
         }
         if (!audio.src) load(currentId, true)

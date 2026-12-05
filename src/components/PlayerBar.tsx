@@ -28,6 +28,7 @@ export function PlayerBar() {
   const currentId = usePlayer((s) => s.currentId)
   const track = useTrack(currentId)
   const color = useCoverColor(track?.cover)
+  const waiting = useProgress((s) => s.waitingForYouTube)
 
   return (
     <footer
@@ -53,15 +54,19 @@ export function PlayerBar() {
                   track.title
                 )}
               </div>
-              <div className="truncate text-xs text-subdued">
-                {track.artistId ? (
-                  <Link to={`/artist/${track.artistId}`} className="hover:text-white hover:underline">
-                    {track.artistName}
-                  </Link>
-                ) : (
-                  track.artistName
-                )}
-              </div>
+              {waiting ? (
+                <AdNotice />
+              ) : (
+                <div className="truncate text-xs text-subdued">
+                  {track.artistId ? (
+                    <Link to={`/artist/${track.artistId}`} className="hover:text-white hover:underline">
+                      {track.artistName}
+                    </Link>
+                  ) : (
+                    track.artistName
+                  )}
+                </div>
+              )}
             </div>
             <div className="ml-2">
               <LikeButton trackId={track.id} />
@@ -187,5 +192,18 @@ function IconButton({
         <span className="absolute -bottom-2 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden />
       )}
     </button>
+  )
+}
+
+/** Shown while YouTube plays an ad before the song (see waitingForYouTube in the player store). */
+export function AdNotice({ className = '' }: { className?: string }) {
+  return (
+    <div
+      title='YouTube đang phát quảng cáo trước bài hát. Bấm "Bỏ qua" trong khung video, bài hát sẽ tự phát tiếp.'
+      className={`flex items-center gap-1.5 truncate text-xs font-semibold text-amber-300 ${className}`}
+    >
+      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" />
+      <span className="truncate">Quảng cáo YouTube · bấm "Bỏ qua"</span>
+    </div>
   )
 }
