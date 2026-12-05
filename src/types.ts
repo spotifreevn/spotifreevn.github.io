@@ -12,6 +12,8 @@ export interface Track {
   title: string
   artistId: string
   artistName: string
+  /** Every performer (uploaded songs can have several artists, groups or bands). */
+  artistIds?: string[]
   albumId?: string
   albumTitle?: string
   src: string
@@ -51,6 +53,8 @@ export interface Artist {
   id: string
   name: string
   genre: string
+  /** Uploaded artists: solo artist, group (nhóm nhạc) or band (ban nhạc). */
+  kind?: 'solo' | 'group' | 'band'
   cover: CoverSpec
   sourceUrl?: string
 }

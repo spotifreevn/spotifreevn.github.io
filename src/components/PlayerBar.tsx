@@ -158,6 +158,7 @@ function RightControls() {
       >
         <PanelRight size={18} />
       </IconButton>
+      {source === 'youtube' && (
       <IconButton
         label={source === 'youtube' ? (lyrics ? 'Tắt lời bài hát' : 'Lời bài hát') : 'Lời bài hát (chỉ có với nhạc Việt từ YouTube)'}
         active={source === 'youtube' && lyrics}
@@ -166,6 +167,7 @@ function RightControls() {
       >
         <MicVocal size={18} />
       </IconButton>
+      )}
       <IconButton
         label="Danh sách chờ"
         active={pathname === '/queue'}

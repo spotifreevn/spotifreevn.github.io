@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useRef, type CSSProperties } from 'react'
 import { useCoverColor } from './lib/color'
 import { useTrack } from './store/tracks'
 import { Route, Routes, useLocation } from 'react-router'
@@ -26,6 +26,9 @@ import { VideoDock } from './components/Video'
 import { FullscreenView } from './components/PlayerViews'
 import { useUi } from './store/ui'
 
+// Loaded only when /admin is opened, so listeners never download it.
+const AdminPage = lazy(() => import('./pages/Admin'))
+
 export default function App() {
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
@@ -40,6 +43,14 @@ export default function App() {
   }, [pathname])
 
   useKeyboardShortcuts()
+
+  if (pathname.startsWith('/admin')) {
+    return (
+      <Suspense fallback={null}>
+        <AdminPage />
+      </Suspense>
+    )
+  }
 
   return (
     <div className="relative isolate flex h-full flex-col pt-[env(safe-area-inset-top)] md:gap-3 md:p-3">

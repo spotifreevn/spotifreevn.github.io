@@ -1,0 +1,120 @@
+import { addRemoteCatalog, genreById } from '../data/catalog'
+import type { Album, Artist, Track } from '../types'
+import { coverFromString } from './format'
+import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from './supabase'
+
+/** Join performer names like Spotify: "A, B & C". */
+function joinNames(names: string[]) {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
+}
+
+const genreOr = (...ids: (string | null | undefined)[]) => ids.find((g) => g && genreById[g]) ?? 'vn'
+
+/**
+ * Load the admin's uploaded music from Supabase into the catalog. Songs
+ * without an album become singles ("Đĩa đơn"), like on Spotify. Gives up
+ * quietly (offline, not configured) so the rest of the app still works.
+ */
+export async function loadRemoteCatalog(timeoutMs = 6000) {
+  if (!supabase) return
+  const db = supabase
+  const load = Promise.all([
+    db.from('artists').select('*'),
+    db.from('albums').select('*').order('created_at', { ascending: false }),
+    db.from('songs').select('*').order('created_at', { ascending: false }),
+    db.from('song_artists').select('*'),
+  ])
+  const timeout = new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))
+  const res = await Promise.race([load, timeout]).catch(() => null)
+  if (!res) return
+  const [a, al, s, sa] = res
+  if (a.error || al.error || s.error || sa.error) return
+  const dbArtists = a.data as DbArtist[]
+  const dbAlbums = al.data as DbAlbum[]
+  const dbSongs = s.data as DbSong[]
+  const links = sa.data as DbSongArtist[]
+
+  const performers = new Map<string, string[]>()
+  for (const l of [...links].sort((x, y) => x.position - y.position)) {
+    performers.set(l.song_id, [...(performers.get(l.song_id) ?? []), l.artist_id])
+  }
+  const artistName = new Map(dbArtists.map((x) => [x.id, x.name]))
+
+  const albums: Album[] = []
+  const albumOf = new Map<string, Album>()
+  for (const x of dbAlbums) {
+    const songs = dbSongs.filter((s) => s.album_id === x.id)
+    const album: Album = {
+      id: `db-al-${x.id}`,
+      title: x.title,
+      artistId: `db-ar-${x.artist_id}`,
+      genre: genreOr(x.genre, ...songs.map((s) => s.genre)),
+      type: 'Album',
+      year: x.year ?? undefined,
+      trackIds: [],
+      cover: { ...coverFromString(x.id), image: x.cover_url ?? songs.find((s) => s.cover_url)?.cover_url ?? undefined },
+    }
+    albums.push(album)
+    albumOf.set(x.id, album)
+  }
+
+  const tracks: Track[] = []
+  // Oldest first inside albums (track number when given), newest first overall.
+  for (const s of [...dbSongs].reverse().sort((x, y) => (x.track_number ?? 1e6) - (y.track_number ?? 1e6))) {
+    const ids = performers.get(s.id) ?? []
+    if (!ids.length) continue
+    let album = s.album_id ? albumOf.get(s.album_id) : undefined
+    if (!album) {
+      // A single: its own one-song release.
+      album = {
+        id: `db-single-${s.id}`,
+        title: s.title,
+        artistId: `db-ar-${ids[0]}`,
+        genre: genreOr(s.genre),
+        type: 'Đĩa đơn',
+        year: s.year ?? undefined,
+        trackIds: [],
+        cover: { ...coverFromString(s.id), image: s.cover_url ?? undefined },
+      }
+      albums.push(album)
+    }
+    const id = `db-${s.id}`
+    album.trackIds.push(id)
+    tracks.push({
+      id,
+      title: s.title,
+      artistId: `db-ar-${ids[0]}`,
+      artistIds: ids.map((x) => `db-ar-${x}`),
+      artistName: joinNames(ids.map((x) => artistName.get(x) ?? '')),
+      albumId: album.id,
+      albumTitle: album.title,
+      src: s.audio_url,
+      duration: s.duration ?? undefined,
+      cover: s.cover_url ? { ...coverFromString(s.id), image: s.cover_url } : album.cover,
+    })
+  }
+
+  // Newest releases first.
+  const created = new Map<string, string>()
+  for (const x of dbAlbums) created.set(`db-al-${x.id}`, x.created_at)
+  for (const s of dbSongs) if (!s.album_id) created.set(`db-single-${s.id}`, s.created_at)
+  const visibleAlbums = albums
+    .filter((x) => x.trackIds.length > 0)
+    .sort((x, y) => (created.get(y.id) ?? '').localeCompare(created.get(x.id) ?? ''))
+
+  const artists: Artist[] = dbArtists.map((x) => {
+    const id = `db-ar-${x.id}`
+    const own = visibleAlbums.filter((al) => al.artistId === id)
+    const image = x.image_url ?? own.find((al) => al.cover.image)?.cover.image
+    return {
+      id,
+      name: x.name,
+      genre: own[0]?.genre ?? 'vn',
+      kind: x.kind,
+      cover: { ...coverFromString(x.id), image },
+    }
+  })
+
+  addRemoteCatalog({ artists, albums: visibleAlbums, tracks })
+}

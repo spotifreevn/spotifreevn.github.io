@@ -11,10 +11,13 @@ import './index.css'
 import './store/settings'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
+import { loadRemoteCatalog } from './lib/remoteCatalog'
 import { initAudio } from './store/player'
 
-// Local files must be loaded before restoring the last played track.
-loadLocalTracks().finally(initAudio)
+// The admin's uploaded music (Supabase) and local files must be loaded before
+// restoring the last played track and drawing the app.
+const catalogReady = loadRemoteCatalog().catch(() => {})
+Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
 
 // The Windows app loads from file://, where only hash URLs work.
 const isFile = location.protocol === 'file:'
@@ -28,7 +31,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !isElectron && !isNa
   )
 }
 
-createRoot(document.getElementById('root')!).render(
+catalogReady.finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {isFile ? (
       <HashRouter>
@@ -40,4 +43,4 @@ createRoot(document.getElementById('root')!).render(
       </BrowserRouter>
     )}
   </StrictMode>,
-)
+))

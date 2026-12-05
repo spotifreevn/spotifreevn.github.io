@@ -92,11 +92,13 @@ Không có Mac thì có thể:
 ## Cấu trúc
 
 ```
+supabase/setup.sql     Bảng dữ liệu, kho file và quyền (chạy một lần trên Supabase)
 src/
-  data/catalog-vn.json Nhạc Việt (MV chính thức trên YouTube + thông tin Apple Music)
+  pages/Admin.tsx      Trang quản trị: đăng nhập, thêm bài hát, thêm album
+  lib/remoteCatalog.ts Nạp nhạc đã tải lên từ Supabase vào danh mục
   data/catalog.json    Nhạc quốc tế tự do (Jamendo, Creative Commons)
   data/catalog.ts      Đọc danh mục, tra cứu album/nghệ sĩ/thể loại
-  lib/youtube.ts       Trình phát YouTube nhúng (IFrame Player API)
+  lib/youtube.ts       Trình phát YouTube nhúng (không còn dùng cho danh mục hiện tại)
   components/Video.tsx Đặt khung video vào khung "Đang phát" hoặc cửa sổ nổi
   store/               Trình phát, thư viện, bài hát, trạng thái UI
   lib/platform.ts      Nhận biết Web / Windows / iOS, bố cục điện thoại
@@ -111,26 +113,28 @@ public/                Icon, manifest PWA, service worker
 
 ## Nội dung nhạc
 
-### Nhạc Việt
+### Nhạc Việt (trang quản trị)
 
-V-Pop, Rap Việt, Indie, Ballad, R&B, Dân gian đương đại, Bolero & Trữ tình, Nhạc Trịnh, EDM, Rock và Nhạc Tết.
-Mỗi bài phát **trực tiếp từ MV chính thức** trên kênh YouTube của nghệ sĩ/hãng đĩa, qua trình phát YouTube nhúng
-(YouTube cho phép nhúng; Spotifree không tải, lưu hay sao chép nhạc). Tên bài, album, ảnh bìa và thời lượng lấy từ
-Apple Music (iTunes Search API), ảnh nghệ sĩ lấy từ Deezer.
+Nhạc Việt do quản trị viên tự tải lên ở **https://spotifreevn.github.io/admin**. Dữ liệu và file nhạc lưu trên
+[Supabase](https://supabase.com) (gói miễn phí: 1 GB lưu trữ, mỗi file tối đa 50 MB; dự án tạm dừng nếu 1 tuần
+không có ai truy cập).
 
-- Theo điều khoản YouTube, khung video phải luôn hiển thị khi đang phát: nó nằm trong khung "Đang phát"
-  (máy tính) hoặc trình phát toàn màn hình (điện thoại), và nổi ở góc màn hình khi các khung đó đóng.
-- Lời bài hát: bật phụ đề (CC) trong video nếu kênh có đăng. Spotifree không chép lời bài hát vì lời cũng có bản quyền.
-- Nếu video không cho nhúng, app tự phát đoạn nghe thử 30 giây của Apple Music.
-- Nhạc từ YouTube dừng khi khóa màn hình iPhone (giới hạn của YouTube nhúng).
+Trang quản trị có 2 mục:
 
-Thêm nghệ sĩ: thêm vài ID video MV chính thức vào `scripts/vn-sources.mjs`, rồi chạy:
+- **Thêm bài hát:** tên bài hát, nghệ sĩ / nhóm nhạc / ban nhạc, album (có sẵn, tạo mới, hoặc đĩa đơn), hình bài
+  hát, hình album, file nhạc, năm phát hành, thể loại.
+- **Thêm album:** tên album, nghệ sĩ hoặc nhóm nhạc / ban nhạc, hình album, năm phát hành, thể loại.
 
-```bash
-node scripts/fetch-vn.mjs        # tạo lại src/data/catalog-vn.json
-```
+Cài đặt một lần:
 
-Script tự tìm kênh chính thức từ các video đó, lấy thêm MV mới của kênh, và khớp từng video với bài hát trên Apple Music.
+1. Tạo dự án trên supabase.com, mở **SQL Editor**, dán và chạy `supabase/setup.sql`.
+2. **Authentication → Users → Add user**: tạo tài khoản quản trị, rồi chạy dòng `insert into public.admins …`
+   ở cuối `setup.sql` với email đó. Tắt **Allow new users to sign up**.
+3. Ghi URL dự án và anon key vào `.env`: `VITE_SUPABASE_URL=…` và `VITE_SUPABASE_ANON_KEY=…` (hai giá trị này
+   công khai được; quyền ghi do `setup.sql` kiểm soát).
+
+Chỉ tải lên nhạc bạn có quyền phát hành (nhạc của bạn, nhạc được cấp phép, nhạc Creative Commons…): đăng nhạc
+có bản quyền của người khác lên web công khai là vi phạm bản quyền.
 
 ### Nhạc quốc tế tự do
 

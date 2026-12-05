@@ -6,8 +6,10 @@ import {
   artistsByGenre,
   ccGenres,
   featuredAlbums,
+  artistById,
   featuredArtists,
   genreById,
+  latestAlbums,
   tracksByArtist,
   tracksByGenre,
   vnGenres,
@@ -38,8 +40,10 @@ export default function Home() {
   const playlists = useLibrary((s) => s.playlists)
 
   const artistsToday = useMemo(() => rotate(featuredArtists), [])
+  // Spotlight: an uploaded artist, or a free album while nothing has been uploaded yet.
   const hero = artistsToday[0]
-  const heroColor = useCoverColor(hero?.cover)
+  const heroAlbum = hero ? undefined : featuredAlbums[dayIndex % Math.max(1, featuredAlbums.length)]
+  const heroColor = useCoverColor(hero?.cover ?? heroAlbum?.cover)
   useHeaderColor(heroColor)
 
   const resolveAll = (list: PlayContext[]) => list.map(resolve).filter((x): x is ResolvedContext => !!x)
@@ -51,6 +55,7 @@ export default function Home() {
       ...recent,
       ...playlists.map((p) => ({ type: 'playlist' as const, id: p.id, name: p.name })),
       ...artistsToday.slice(1, 9).map((a) => artistCtx(a.id, a.name)),
+      ...featuredAlbums.slice(0, 8).map((a) => albumCtx(a.id, a.title)),
     ]
     return all
       .filter((c) => {
@@ -62,7 +67,11 @@ export default function Home() {
       .slice(0, 8)
   }, [recent, playlists, artistsToday])
 
-  const heroItem = hero ? resolve(artistCtx(hero.id, hero.name)) : null
+  const heroItem = hero
+    ? resolve(artistCtx(hero.id, hero.name))
+    : heroAlbum
+      ? resolve(albumCtx(heroAlbum.id, heroAlbum.title))
+      : null
 
   const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -91,15 +100,24 @@ export default function Home() {
           ))}
         </div>
 
-        {heroItem && hero && (
+        {heroItem && (hero || heroAlbum) && (
           <div className="fade-up mb-9" style={{ animationDelay: '60ms' }}>
-            <HeroBanner
-              item={heroItem}
-              cover={hero.cover}
-              eyebrow="Nghệ sĩ nổi bật hôm nay"
-              description={`${genreById[hero.genre]?.name} • ${tracksByArtist(hero.id).length} bài hát`}
-              moreLabel="Xem nghệ sĩ"
-            />
+            {hero ? (
+              <HeroBanner
+                item={heroItem}
+                cover={hero.cover}
+                eyebrow="Nghệ sĩ nổi bật hôm nay"
+                description={`${genreById[hero.genre]?.name} • ${tracksByArtist(hero.id).length} bài hát`}
+                moreLabel="Xem nghệ sĩ"
+              />
+            ) : (
+              <HeroBanner
+                item={heroItem}
+                cover={heroAlbum!.cover}
+                eyebrow="Album nổi bật hôm nay"
+                description={`${artistById[heroAlbum!.artistId]?.name} • ${heroAlbum!.trackIds.length} bài hát`}
+              />
+            )}
           </div>
         )}
 
@@ -120,18 +138,31 @@ export default function Home() {
           </Shelf>
         )}
 
-        <Shelf title="Mix nhạc Việt" subtitle="Dành cho bạn">
-          {resolveAll(vnGenres.map((g) => genreCtx(g.id, g.name))).map((item) => (
-            <ContextCard key={item.ctx.id} item={item} />
-          ))}
-        </Shelf>
+        {latestAlbums.length > 0 && (
+          <Shelf title="Mới phát hành" subtitle="Vừa cập nhật">
+            {resolveAll(latestAlbums.slice(0, 16).map((a) => albumCtx(a.id, a.title))).map((item) => (
+              <ContextCard key={item.ctx.id} item={item} />
+            ))}
+          </Shelf>
+        )}
 
-        <Shelf title="Gen Z đang nghe gì" subtitle="Nghệ sĩ Gen Z" to="/genre/genz">
-          {resolveAll(rotate(artistsByGenre('genz')).map((a) => artistCtx(a.id, a.name))).map((item) => (
-            <ContextCard key={item.ctx.id} item={item} />
-          ))}
-        </Shelf>
+        {vnGenres.length > 1 && (
+          <Shelf title="Mix nhạc Việt" subtitle="Dành cho bạn">
+            {resolveAll(vnGenres.map((g) => genreCtx(g.id, g.name))).map((item) => (
+              <ContextCard key={item.ctx.id} item={item} />
+            ))}
+          </Shelf>
+        )}
 
+        {artistsByGenre('genz').length > 0 && (
+          <Shelf title="Gen Z đang nghe gì" subtitle="Nghệ sĩ Gen Z" to="/genre/genz">
+            {resolveAll(rotate(artistsByGenre('genz')).map((a) => artistCtx(a.id, a.name))).map((item) => (
+              <ContextCard key={item.ctx.id} item={item} />
+            ))}
+          </Shelf>
+        )}
+
+        {vnGenres.length > 0 && (
         <section className="mb-11 px-4 md:px-7">
           <div className="mb-1 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Theo tâm trạng</div>
           <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">Khám phá thể loại</h2>
@@ -149,16 +180,19 @@ export default function Home() {
             ))}
           </div>
         </section>
+        )}
 
-        <Shelf title="Nghệ sĩ Việt nổi bật" subtitle="Hôm nay">
-          {resolveAll(artistsToday.slice(0, 16).map((a) => artistCtx(a.id, a.name))).map((item) => (
-            <ContextCard key={item.ctx.id} item={item} />
-          ))}
-        </Shelf>
+        {artistsToday.length > 0 && (
+          <Shelf title="Nghệ sĩ Việt" subtitle="Hôm nay">
+            {resolveAll(artistsToday.slice(0, 16).map((a) => artistCtx(a.id, a.name))).map((item) => (
+              <ContextCard key={item.ctx.id} item={item} />
+            ))}
+          </Shelf>
+        )}
 
         {vnGenres.map((g, i) => {
           const items = resolveAll(rotate(albumsByGenre(g.id), dayIndex + i).slice(0, 14).map((a) => albumCtx(a.id, a.title)))
-          if (items.length < 3) return null
+          if (items.length < 2) return null
           const names = artistsByGenre(g.id)
             .slice(0, 3)
             .map((a) => a.name)
@@ -204,9 +238,7 @@ export function Credits() {
   return (
     <footer className="mx-4 mt-2 space-y-2 border-t border-white/[0.07] pt-6 text-xs leading-relaxed text-subdued md:mx-7">
       <p>
-        Nhạc Việt trên Spotifree được phát trực tiếp từ MV chính thức trên kênh YouTube của nghệ sĩ và hãng đĩa, qua
-        trình phát YouTube nhúng. Spotifree không lưu trữ hay sao chép nhạc. Thông tin bài hát và ảnh bìa lấy từ Apple
-        Music; ảnh nghệ sĩ lấy từ Deezer.
+        Nhạc Việt trên Spotifree do quản trị viên tải lên.
       </p>
       <p>
         Nhạc quốc tế tự do là nhạc của các nghệ sĩ độc lập trên{' '}

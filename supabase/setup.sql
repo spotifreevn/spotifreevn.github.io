@@ -1,0 +1,113 @@
+-- Spotifree: database, file storage and permissions for the admin page.
+-- Run once in Supabase: Dashboard → SQL Editor → New query → paste this file → Run.
+--
+-- Everyone can read (listen); only accounts listed in public.admins can add,
+-- change or delete songs, albums and files.
+
+-- ---------- Admins ----------
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users on delete cascade
+);
+alter table public.admins enable row level security;
+drop policy if exists "admins: read own row" on public.admins;
+create policy "admins: read own row" on public.admins for select using (user_id = auth.uid());
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where user_id = auth.uid())
+$$;
+
+-- ---------- Catalog ----------
+-- kind: solo = nghệ sĩ riêng lẻ, group = nhóm nhạc, band = ban nhạc
+create table if not exists public.artists (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  kind text not null check (kind in ('solo', 'group', 'band')),
+  image_url text,
+  created_at timestamptz not null default now(),
+  unique (name, kind)
+);
+
+create table if not exists public.albums (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  artist_id uuid not null references public.artists on delete cascade,
+  cover_url text,
+  cover_path text,
+  year int,
+  genre text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.songs (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  album_id uuid references public.albums on delete set null,
+  audio_url text not null,
+  audio_path text not null,
+  cover_url text,
+  cover_path text,
+  duration int,
+  year int,
+  genre text,
+  track_number int,
+  created_at timestamptz not null default now()
+);
+
+-- Who performs a song (one or more artists / groups / bands), in order.
+create table if not exists public.song_artists (
+  song_id uuid not null references public.songs on delete cascade,
+  artist_id uuid not null references public.artists on delete cascade,
+  position int not null default 0,
+  primary key (song_id, artist_id)
+);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['artists', 'albums', 'songs', 'song_artists'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "%s: public read" on public.%I', t, t);
+    execute format('create policy "%s: public read" on public.%I for select using (true)', t, t);
+    execute format('drop policy if exists "%s: admin write" on public.%I', t, t);
+    execute format(
+      'create policy "%s: admin write" on public.%I for all using (public.is_admin()) with check (public.is_admin())',
+      t, t
+    );
+  end loop;
+end $$;
+
+-- ---------- File storage ----------
+-- Public buckets: anyone can play / view the files; only admins can upload or delete.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('audio', 'audio', true, 52428800,
+   array['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/flac']),
+  ('images', 'images', true, 10485760,
+   array['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "spotifree: admin upload" on storage.objects;
+create policy "spotifree: admin upload" on storage.objects for insert to authenticated
+  with check (bucket_id in ('audio', 'images') and public.is_admin());
+
+drop policy if exists "spotifree: admin update" on storage.objects;
+create policy "spotifree: admin update" on storage.objects for update to authenticated
+  using (bucket_id in ('audio', 'images') and public.is_admin());
+
+drop policy if exists "spotifree: admin delete" on storage.objects;
+create policy "spotifree: admin delete" on storage.objects for delete to authenticated
+  using (bucket_id in ('audio', 'images') and public.is_admin());
+
+-- ---------- Make yourself the admin ----------
+-- 1. Authentication → Users → Add user → Create new user (your email + a strong password,
+--    tick "Auto Confirm User").
+-- 2. Run this line with your email:
+--
+--    insert into public.admins (user_id) select id from auth.users where email = 'EMAIL_CUA_BAN';
+--
+-- 3. Authentication → Sign In / Providers → turn OFF "Allow new users to sign up",
+--    so nobody else can create an account.
