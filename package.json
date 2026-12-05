@@ -1,7 +1,7 @@
 {
   "name": "spotifree",
   "private": true,
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Spotifree – nghe nhạc miễn phí",
   "author": "Spotifree",
   "type": "module",
