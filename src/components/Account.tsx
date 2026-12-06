@@ -1,20 +1,5 @@
-import {
-  Check,
-  ChevronRight,
-  CloudOff,
-  EyeOff,
-  Heart,
-  History,
-  LifeBuoy,
-  Loader2,
-  LogOut,
-  Megaphone,
-  Settings,
-  ShieldCheck,
-  UserRound,
-  UserRoundCog,
-} from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { EyeOff, Megaphone } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { markUpdatesSeen, UPDATES, updatesSeen } from '../data/updates'
 import { supabase } from '../lib/supabase'
@@ -52,7 +37,7 @@ export function AccountButton() {
 }
 
 function AccountMenu() {
-  const { user, isAdmin, sync } = useAuth()
+  const { user, isAdmin } = useAuth()
   const privateSession = useSettings((s) => s.privateSession)
   const setSettings = useSettings((s) => s.set)
   const [open, setOpen] = useState(false)
@@ -115,63 +100,24 @@ function AccountMenu() {
         <div
           role="menu"
           aria-label="Tài khoản"
-          className="dialog-in fixed inset-x-3 top-16 z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-[22px] md:max-h-[calc(100dvh-13rem)] bg-[#1c1c22]/95 shadow-[0_30px_80px_-12px_rgba(0,0,0,0.9)] ring-1 ring-white/[0.09] backdrop-blur-2xl md:absolute md:inset-x-auto md:top-12 md:right-0 md:w-[330px]"
+          className="dialog-in fixed top-16 right-3 z-50 flex max-h-[calc(100dvh-5rem)] w-[min(300px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl bg-[#232329] p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] md:absolute md:top-12 md:right-0 md:max-h-[calc(100dvh-13rem)]"
         >
-          {/* Who's signed in: small and quiet, the list is what matters */}
-          <Link
-            to="/user/me"
-            role="menuitem"
-            onClick={close}
-            className="group mx-1.5 mt-1.5 flex items-center gap-3 rounded-2xl p-2.5 transition hover:bg-white/[0.07]"
-          >
-            <span className="h-11 w-11 shrink-0">
-              <Avatar name={name} large />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5">
-                <span className="truncate font-bold">{name}</span>
-                {sync === 'error' ? (
-                  <CloudOff size={13} className="shrink-0 text-red-300" aria-label="Chưa đồng bộ được thư viện" />
-                ) : sync === 'syncing' ? (
-                  <Loader2 size={13} className="shrink-0 animate-spin text-subdued" aria-label="Đang đồng bộ" />
-                ) : (
-                  <Check size={13} strokeWidth={3} className="shrink-0 text-accent" aria-label="Thư viện đã đồng bộ" />
-                )}
-              </span>
-              <span className="block truncate text-[13px] text-subdued">{user?.email}</span>
-            </span>
-            <span className="shrink-0 rounded-full bg-white/[0.08] px-2.5 py-1 text-xs font-bold text-white/80 transition group-hover:bg-white group-hover:text-black">
-              Xem hồ sơ
-            </span>
-          </Link>
-
-          <div className="mx-4 my-1.5 h-px bg-white/[0.08]" />
-
-          <div className="px-1.5">
-            <Row to="/account" label="Tài khoản" icon={<UserRoundCog size={18} />} onClick={close} />
-            <Row to="/user/me" label="Hồ sơ" icon={<UserRound size={18} />} onClick={close} />
-            <Row to="/recent" label="Gần đây" icon={<History size={18} />} onClick={close} />
-            <Row to="/help" label="Hỗ trợ" icon={<LifeBuoy size={18} />} onClick={close} />
+          <div className="shrink-0">
+            <Row to="/account" label="Tài khoản" onClick={close} />
+            <Row to="/user/me" label="Hồ sơ" onClick={close} />
+            <Row to="/recent" label="Gần đây" onClick={close} />
+            <Row to="/help" label="Hỗ trợ" onClick={close} />
             <button
               role="menuitemcheckbox"
               aria-checked={privateSession}
               onClick={togglePrivate}
-              className="flex h-11 w-full items-center gap-3.5 rounded-xl px-3 text-left text-[15px] font-semibold transition hover:bg-white/[0.07]"
+              className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[15px] font-medium text-white/90 transition hover:bg-white/[0.08] hover:text-white"
             >
-              <EyeOff size={18} className={privateSession ? 'text-[#b9adff]' : 'text-white/55'} />
               <span className="flex-1">Chế độ nghe riêng tư</span>
               <Switch on={privateSession} />
             </button>
-            <Row to="/settings" label="Cài đặt" icon={<Settings size={18} />} onClick={close} />
-            {isAdmin && (
-              <Row
-                to="/admin"
-                label="Spotifree Studio"
-                icon={<ShieldCheck size={18} className="text-accent" />}
-                badge={<span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">Quản trị</span>}
-                onClick={close}
-              />
-            )}
+            <Row to="/settings" label="Cài đặt" onClick={close} />
+            {isAdmin && <Row to="/admin" label="Spotifree Studio" accent onClick={close} />}
             <button
               role="menuitem"
               onClick={async () => {
@@ -179,55 +125,49 @@ function AccountMenu() {
                 await signOut()
                 toast('Đã đăng xuất')
               }}
-              className="group flex h-11 w-full items-center gap-3.5 rounded-xl px-3 text-left text-[15px] font-semibold transition hover:bg-red-500/10 hover:text-red-200"
+              className="flex h-10 w-full items-center rounded-[10px] px-3 text-left text-[15px] font-medium text-white/90 transition hover:bg-white/[0.08] hover:text-white"
             >
-              <LogOut size={18} className="text-white/55 group-hover:text-red-200" />
               Đăng xuất
             </button>
           </div>
 
-          <div className="mx-4 mt-1.5 h-px bg-white/[0.08]" />
+          <div className="mx-3 my-1 h-px shrink-0 bg-white/[0.08]" />
 
-          {/* Tin cập nhật */}
           <div className="flex min-h-0 flex-col">
-            <div className="flex items-center justify-between px-5 pt-4 pb-2">
-              <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-                Tin cập nhật
-                {fresh && <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-black text-[#04130d] uppercase">Mới</span>}
-              </span>
-              <Link to="/updates" onClick={close} className="text-[13px] font-bold text-subdued hover:text-white hover:underline">
-                Xem tất cả
-              </Link>
-            </div>
-            <ul className="scroll-area max-h-[236px] min-h-[120px] space-y-0.5 overflow-y-auto px-1.5 pb-1.5">
+            <Link
+              to="/updates"
+              onClick={close}
+              className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-1.5 text-base font-bold hover:underline"
+            >
+              Tin cập nhật
+              {fresh && <span className="h-2 w-2 rounded-full bg-accent" aria-label="Có tin mới" />}
+            </Link>
+            <ul className="scroll-area max-h-[168px] min-h-[84px] overflow-y-auto pb-1">
               {UPDATES.map((u, i) => (
                 <li key={u.version}>
-                  <Link to="/updates" onClick={close} className="flex gap-3.5 rounded-xl p-2.5 transition hover:bg-white/[0.06]">
+                  <Link
+                    to="/updates"
+                    onClick={close}
+                    className="flex items-start gap-3 rounded-[10px] p-2 transition hover:bg-white/[0.06]"
+                  >
                     <span
-                      className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl ${
-                        i === 0 ? 'bg-brand text-[#04130d]' : 'bg-white/[0.07] text-white/80'
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${
+                        i === 0 ? 'bg-brand text-[#04130d]' : 'bg-white/[0.07] text-white/75'
                       }`}
                     >
-                      <Megaphone size={24} />
-                      {i === 0 && fresh && (
-                        <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-accent ring-2 ring-[#1c1c22]" />
-                      )}
+                      <Megaphone size={20} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm leading-snug font-bold">{u.title}</span>
-                      <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-subdued">{u.items.join(' ')}</span>
-                      <span className="mt-1 block text-xs text-white/40">{ago(u.date)}</span>
+                      <span className="line-clamp-2 text-[13px] leading-snug text-white/85">
+                        <b className="font-bold text-white">{u.title}.</b> {u.items[0]}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-white/40">{ago(u.date)}</span>
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
-
-          <p className="border-t border-white/[0.06] px-4 py-2.5 text-center text-[11px] text-white/40">
-            <Heart size={10} className="mr-1 inline-block align-[-1px] text-accent" fill="currentColor" />
-            Spotifree miễn phí mãi mãi • Dự án phi lợi nhuận
-          </p>
         </div>
       )}
     </div>
@@ -244,26 +184,25 @@ function ago(date: string) {
   return rtf.format(-Math.floor(days / 365), 'year')
 }
 
-function Row({ to, label, icon, badge, onClick }: { to: string; label: string; icon: ReactNode; badge?: ReactNode; onClick: () => void }) {
+function Row({ to, label, accent, onClick }: { to: string; label: string; accent?: boolean; onClick: () => void }) {
   return (
     <Link
       role="menuitem"
       to={to}
       onClick={onClick}
-      className="group flex h-11 items-center gap-3.5 rounded-xl px-3 text-[15px] font-semibold transition hover:bg-white/[0.07]"
+      className={`flex h-10 items-center rounded-[10px] px-3 text-[15px] font-medium transition hover:bg-white/[0.08] ${
+        accent ? 'text-accent' : 'text-white/90 hover:text-white'
+      }`}
     >
-      <span className="text-white/55 transition group-hover:text-white">{icon}</span>
-      <span className="flex-1">{label}</span>
-      {badge}
-      <ChevronRight size={16} className="text-white/0 transition group-hover:translate-x-0.5 group-hover:text-white/50" />
+      {label}
     </Link>
   )
 }
 
 export function Switch({ on }: { on: boolean }) {
   return (
-    <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-violet' : 'bg-white/20'}`}>
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+    <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-violet' : 'bg-white/25'}`}>
+      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
     </span>
   )
 }
