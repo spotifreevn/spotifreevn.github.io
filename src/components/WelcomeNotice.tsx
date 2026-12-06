@@ -4,20 +4,19 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { LogoMark } from './Logo'
 
-/** Bump when the wording changes in a way everyone should read again. */
-const KEY = 'spotifree-notice-v1'
+const KEY = 'spotifree-notice'
 
 const seen = () => {
   try {
-    return localStorage.getItem(KEY) === '1'
+    return sessionStorage.getItem(KEY) === '1'
   } catch {
     return false
   }
 }
 
 /**
- * Shown once per device, the first time Spotifree opens: what the project is (free, non-profit) and
- * where it stands on copyright, with the way to ask for a song to be taken down.
+ * Shown each time Spotifree is opened (once per tab: not again when moving between pages or reloading
+ * after closing it): what the project is, with the way to the copyright and takedown page.
  */
 export function WelcomeNotice() {
   const [open, setOpen] = useState(() => !seen())
@@ -25,9 +24,9 @@ export function WelcomeNotice() {
 
   const close = () => {
     try {
-      localStorage.setItem(KEY, '1')
+      sessionStorage.setItem(KEY, '1')
     } catch {
-      // Private mode without storage: it simply shows again next time.
+      // No storage: it simply shows again on the next load.
     }
     setOpen(false)
   }
