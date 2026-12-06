@@ -15,7 +15,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
@@ -27,6 +27,7 @@ import { ArtistLinks } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { RangeSlider } from './RangeSlider'
+import { WaveProgress } from './WaveProgress'
 import { enterFullscreen, miniPlayerSupported, openMiniPlayer } from './PlayerViews'
 import { yt } from '../lib/youtube'
 import { toast } from '../store/ui'
@@ -41,7 +42,7 @@ export function PlayerBar() {
     // The "dock": a floating, rounded player.
     <footer
       aria-label="Trình phát nhạc"
-      className="dock relative mx-auto grid h-[88px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
+      className="dock relative mx-auto grid h-[92px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
       style={{
         backgroundImage: track ? `linear-gradient(90deg, color-mix(in srgb, ${color} 30%, transparent), transparent 40%)` : undefined,
       }}
@@ -92,6 +93,7 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
   const liveDuration = useProgress((s) => s.duration)
   const cached = useDuration(trackId ?? '')
   const duration = liveDuration || cached || 0
+  const [previewTime, setPreviewTime] = useState<number | null>(null)
 
   return (
     <div className={`flex w-[min(600px,40vw)] flex-col items-center gap-1 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
@@ -122,8 +124,11 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
       </div>
       {/* Song progress: times on both ends, and a dot that always shows where the song is. */}
       <div className="flex w-full items-center gap-3">
-        <span className="w-10 text-right text-xs text-subdued tabular-nums">{formatTime(currentTime)}</span>
-        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} className="progress flex-1" />
+        {/* Elapsed time; while pointing at the wave, the time a click would jump to (in the accent colour). */}
+        <span className={`w-10 text-right text-xs font-semibold tabular-nums ${previewTime !== null ? 'text-accent' : 'text-white/85'}`}>
+          {formatTime(previewTime ?? currentTime)}
+        </span>
+        <WaveProgress seed={trackId ?? ''} currentTime={currentTime} duration={duration} onSeek={seek} onPreview={setPreviewTime} />
         <span className="w-10 text-xs text-subdued tabular-nums">{formatTime(duration || undefined)}</span>
       </div>
     </div>
