@@ -29,6 +29,8 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      // Keep timers at full speed in the background, so crossfades stay smooth when minimised.
+      backgroundThrottling: false,
     },
   })
 

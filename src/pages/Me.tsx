@@ -31,7 +31,7 @@ import { supabase } from '../lib/supabase'
 import { canSetVolume } from '../lib/platform'
 import { authMessage, displayName, signOut, useAuth } from '../store/auth'
 import { useLibrary } from '../store/library'
-import { useSettings } from '../store/settings'
+import { CROSSFADE_DEFAULT, CROSSFADE_STEPS, useSettings } from '../store/settings'
 import { toast, useHeaderColor } from '../store/ui'
 import type { PlayContext } from '../types'
 
@@ -391,47 +391,77 @@ export function RecentPage() {
 
 // ---------- Cài đặt ----------
 
-/** Chuyển bài mượt: how many seconds songs overlap, 0 = off. */
-function CrossfadeSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const max = 12
+/** Cài đặt → Phát nhạc → Chuyển tiếp bài hát: crossfade on/off and length, plus gapless. */
+function TransitionSettings() {
+  const { crossfadeOn, crossfade, gapless, set } = useSettings()
+  const step = Math.max(0, CROSSFADE_STEPS.indexOf(crossfade))
+  const isDefault = crossfadeOn && crossfade === CROSSFADE_DEFAULT && gapless
+  if (!canSetVolume)
+    return (
+      <div className="mt-4 border-t border-white/[0.06] pt-4">
+        <div className="text-sm font-bold">Chuyển tiếp bài hát</div>
+        <p className="mt-0.5 text-xs leading-snug text-subdued">
+          iPhone và iPad không cho ứng dụng web chỉnh âm lượng từng bài, nên chưa hòa trộn được hai bài. Nhạc vẫn tự chuyển bài như thường.
+        </p>
+      </div>
+    )
   return (
-    <div className="mt-4 border-t border-white/[0.06] pt-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-bold">Chuyển bài mượt (crossfade)</span>
-        <span
-          className={`shrink-0 text-sm font-bold whitespace-nowrap tabular-nums ${value && canSetVolume ? 'text-accent' : 'text-subdued'}`}
-        >
-          {!canSetVolume ? 'Không hỗ trợ' : value ? `${value} giây` : 'Tắt'}
-        </span>
-      </div>
-      <p className="mt-0.5 text-xs leading-snug text-subdued">
-        {canSetVolume
-          ? 'Cuối bài nhỏ dần trong khi bài sau to dần lên, hai bài nối liền không có khoảng lặng.'
-          : 'iPhone và iPad không cho ứng dụng web chỉnh âm lượng nên chưa dùng được tính năng này.'}
-      </p>
-      <input
-        type="range"
-        aria-label="Thời gian chuyển bài mượt (giây)"
-        min={0}
-        max={max}
-        step={1}
-        value={value}
-        disabled={!canSetVolume}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="range brand mt-3 w-full disabled:opacity-40"
-        style={{ '--val': `${(value / max) * 100}%` } as CSSProperties}
+    <div className="mt-4 border-t border-white/[0.06] pt-3">
+      <Toggle
+        label="Chuyển tiếp bài hát"
+        hint="Tự động hòa trộn âm thanh giữa hai bài hát để mang lại trải nghiệm nghe nhạc liền mạch."
+        checked={crossfadeOn}
+        onChange={(v) => set({ crossfadeOn: v })}
       />
-      <div className="mt-1 flex justify-between text-[11px] text-subdued tabular-nums">
-        <span>Tắt</span>
-        <span>{max} giây</span>
+      <div className={`px-1 pb-1 transition-opacity ${crossfadeOn ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!crossfadeOn}>
+        <div className="mt-1 flex items-center gap-3">
+          <span className="w-9 text-xs font-semibold text-subdued tabular-nums">1 giây</span>
+          <input
+            type="range"
+            aria-label="Thời gian chuyển tiếp"
+            aria-valuetext={`${crossfade} giây`}
+            min={0}
+            max={CROSSFADE_STEPS.length - 1}
+            step={1}
+            value={step}
+            disabled={!crossfadeOn}
+            onChange={(e) => set({ crossfade: CROSSFADE_STEPS[Number(e.target.value)] })}
+            className="range brand flex-1"
+            style={{ '--val': `${(step / (CROSSFADE_STEPS.length - 1)) * 100}%` } as CSSProperties}
+          />
+          <span className="w-12 text-right text-xs font-semibold text-subdued tabular-nums">12 giây</span>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-sm">
+            Hòa trộn trong <b className="text-accent tabular-nums">{crossfade} giây</b>
+          </span>
+          <button
+            type="button"
+            disabled={isDefault}
+            onClick={() => set({ crossfadeOn: true, crossfade: CROSSFADE_DEFAULT, gapless: true })}
+            className="rounded-full px-3 py-1.5 text-xs font-bold text-white/80 ring-1 ring-white/15 transition enabled:hover:bg-white/[0.08] enabled:hover:text-white disabled:opacity-40"
+          >
+            Khôi phục mặc định
+          </button>
+        </div>
       </div>
+      <Toggle
+        label="Phát liền mạch (gapless)"
+        hint={
+          crossfadeOn
+            ? 'Dùng khi bài quá ngắn để hòa trộn: bài sau vào ngay, không có khoảng lặng.'
+            : 'Bài sau được tải sẵn và vào ngay khi bài trước hết, không có khoảng lặng, không chồng tiếng.'
+        }
+        checked={gapless}
+        onChange={(v) => set({ gapless: v })}
+      />
     </div>
   )
 }
 
 export function SettingsPage() {
   const user = useAuth((s) => s.user)
-  const { privateSession, autoplay, crossfade, set } = useSettings()
+  const { privateSession, autoplay, set } = useSettings()
   return (
     <div>
       <SimpleHeader
@@ -453,7 +483,7 @@ export function SettingsPage() {
               checked={autoplay}
               onChange={(v) => set({ autoplay: v })}
             />
-            <CrossfadeSlider value={crossfade} onChange={(v) => set({ crossfade: v })} />
+            <TransitionSettings />
           </Card>
           <Card title="Quyền riêng tư" icon={<EyeOff size={17} />}>
             <Toggle

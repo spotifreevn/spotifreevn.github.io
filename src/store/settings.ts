@@ -3,6 +3,10 @@ import { persist } from 'zustand/middleware'
 
 export type TextSize = 'small' | 'normal' | 'large' | 'xlarge'
 
+/** Crossfade lengths offered (seconds), and the default. */
+export const CROSSFADE_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
+export const CROSSFADE_DEFAULT = 5
+
 interface Settings {
   /** Scales the whole interface (Cài đặt hiển thị → Cỡ chữ). */
   textSize: TextSize
@@ -14,8 +18,12 @@ interface Settings {
   privateSession: boolean
   /** Tự động phát: when a list ends (repeat off), keep going with similar songs. */
   autoplay: boolean
-  /** Chuyển bài mượt (crossfade): seconds the end of a song overlaps the next one; 0 = off. */
+  /** Chuyển tiếp bài hát (crossfade): the end of a song overlaps the next one. */
+  crossfadeOn: boolean
+  /** Crossfade length in seconds (1–12), kept while it's switched off. */
   crossfade: number
+  /** Phát liền mạch: without crossfade, the next song starts with no silence in between. */
+  gapless: boolean
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -27,10 +35,23 @@ export const useSettings = create<Settings>()(
       reduceMotion: false,
       privateSession: false,
       autoplay: true,
-      crossfade: 5,
+      crossfadeOn: true,
+      crossfade: CROSSFADE_DEFAULT,
+      gapless: true,
       set: (patch) => set(patch),
     }),
-    { name: 'spotifree-settings', partialize: ({ set: _set, ...rest }) => rest },
+    {
+      name: 'spotifree-settings',
+      partialize: ({ set: _set, ...rest }) => rest,
+      version: 1,
+      // v0 kept a single number for crossfade, 0 meaning off.
+      migrate: (old, version) => {
+        const s = old as Record<string, unknown>
+        if (version < 1 && typeof s.crossfade === 'number')
+          return { ...s, crossfadeOn: s.crossfade > 0, crossfade: s.crossfade || CROSSFADE_DEFAULT }
+        return s
+      },
+    },
   ),
 )
 

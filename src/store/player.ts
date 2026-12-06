@@ -11,11 +11,21 @@ import { useSettings } from './settings'
 import { supabase } from '../lib/supabase'
 import { currentPath, navigateTo } from '../lib/nav'
 import { canSetVolume } from '../lib/platform'
+import { Decks } from '../lib/crossfade'
 import { albumById, tracks as catalogTracks } from '../data/catalog'
 
-/** Plays local files, Creative Commons tracks and 30-second previews. */
-export const audio = new Audio()
-audio.preload = 'auto'
+/**
+ * Plays uploaded songs, local files, Creative Commons tracks and 30-second previews:
+ * two decks, so the next song can be preloaded and mixed in (see lib/crossfade).
+ */
+const decks = new Decks({ volume: () => usePlayer.getState().volume, muted: () => usePlayer.getState().muted })
+/** The deck playing now. It changes at every crossfade or gapless switch. */
+let audio = decks.active
+/**
+ * Preloading, gapless switches and crossfades need a second element whose volume
+ * can be set. iOS allows neither reliably, so there the player sticks to one element.
+ */
+const deckMode = canSetVolume
 
 /**
  * Which player is in charge: the audio element, or the embedded YouTube player
@@ -108,12 +118,13 @@ function shuffled<T>(arr: T[]) {
 function load(id: string, autoplay: boolean) {
   const t = getTrack(id)
   if (!t) return
-  const fadeIn = handingOver
-  handingOver = false
-  fadedFrom = ''
-  if (!fadeIn || t.youtubeId) stopFade()
+  const fade = handover
+  handover = null
+  clearGaplessTimer()
   useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
   if (t.youtubeId) {
+    decks.finish()
+    decks.clearPreload()
     if (audio.getAttribute('src')) {
       audio.pause()
       audio.removeAttribute('src')
@@ -128,103 +139,102 @@ function load(id: string, autoplay: boolean) {
     stopWaiting()
     if (engine === 'yt') yt.stop()
     engine = 'audio'
-    useProgress.setState({ source: 'audio' })
-    audio.src = t.src
-    if (fadeIn) startFadeIn()
-    if (autoplay) audio.play().catch(() => {})
+    // Not starting on its own: say so now (changing the source of a playing element doesn't always fire "pause").
+    useProgress.setState(autoplay ? { source: 'audio' } : { source: 'audio', isPlaying: false })
+    if (deckMode && decks.swapTo(id, fade ?? 0)) {
+      // The song was preloaded: no new download, it starts at once.
+      audio = decks.active
+      if (isFinite(audio.duration) && audio.duration > 0) useProgress.setState({ duration: audio.duration })
+      if (autoplay) audio.play().catch(() => {})
+    } else {
+      // Skipped by hand, or nothing preloaded: any fade ends and this deck loads the song.
+      decks.finish()
+      decks.clearPreload()
+      if (!autoplay) audio.pause()
+      audio.src = t.src
+      if (autoplay) audio.play().catch(() => {})
+    }
   }
   updateMediaSession(id)
 }
 
-// ---------- Chuyển bài mượt (crossfade) ----------
-// A few seconds before a song ends, its last seconds move to a second, temporary
-// audio element that fades out, while the main element starts the next song and
-// fades it in. The main element stays the one the rest of the app follows.
+// ---------- Chuyển tiếp bài hát: preloading, gapless and crossfade ----------
+// The player decides what plays next; lib/crossfade does the loading and mixing.
 
-/** The old song fading out, while a crossfade is under way. */
-let tail: HTMLAudioElement | null = null
-let fadeTimer: ReturnType<typeof setInterval> | undefined
-/** The next load() comes from a crossfade and should fade in. */
-let handingOver = false
-/** The song a crossfade started from, so it starts only once per song. */
-let fadedFrom = ''
+/** Start preloading the next song this long (plus the fade) before the current one ends. */
+const PRELOAD_LEAD = 25
+/** Songs shorter than this never crossfade (a fade would eat most of the song). */
+const MIN_FADE_SONG = 8
 
-const userVolume = () => usePlayer.getState().volume
-
-/** End any crossfade at once: the old song stops, the new one plays at full volume. */
-function stopFade() {
-  clearInterval(fadeTimer)
-  fadeTimer = undefined
-  if (tail) {
-    tail.pause()
-    tail.removeAttribute('src')
-    tail.load()
-    tail = null
-  }
-  if (canSetVolume) audio.volume = userVolume()
+/** Set just before next() when the switch should crossfade over this many seconds (0 = gapless). */
+let handover: number | null = null
+/** Tự động phát's picks, chosen ahead so the song preloaded is the one that plays. */
+let pendingAuto: string[] | null = null
+let gaplessTimer: ReturnType<typeof setTimeout> | undefined
+function clearGaplessTimer() {
+  clearTimeout(gaplessTimer)
+  gaplessTimer = undefined
 }
 
-function startFadeIn() {
-  const seconds = Math.max(1, useSettings.getState().crossfade)
-  const start = performance.now()
-  audio.volume = 0
-  clearInterval(fadeTimer)
-  fadeTimer = setInterval(() => {
-    const p = Math.min(1, (performance.now() - start) / (seconds * 1000))
-    const v = userVolume()
-    // Equal-power curves: the overall loudness stays even through the overlap.
-    audio.volume = v * Math.sin((p * Math.PI) / 2)
-    if (tail) {
-      tail.muted = audio.muted
-      tail.volume = v * Math.cos((p * Math.PI) / 2)
-    }
-    if (p >= 1) stopFade()
-  }, 50)
-}
-
-/** Whether, after this song, something will play on its own (and isn't this same song again). */
-function continuesAfter() {
+/** The song that will play on its own after this one, without changing anything. */
+function upcomingId(): string | undefined {
   const s = usePlayer.getState()
-  if (s.repeat === 'one') return false
-  return s.userQueue.length > 0 || s.index + 1 < s.queue.length || s.repeat === 'all' || useSettings.getState().autoplay
+  if (s.repeat === 'one') return undefined
+  if (s.userQueue.length) return s.userQueue[0]
+  if (s.index + 1 < s.queue.length) return s.queue[s.index + 1]
+  if (s.repeat === 'all') return s.queue[0]
+  if (useSettings.getState().autoplay) {
+    pendingAuto ??= similarTracks(s.queue)
+    return pendingAuto[0]
+  }
+  return undefined
 }
 
-/** Called as the song plays: start the crossfade when it's this close to the end. */
-function maybeCrossfade() {
-  const seconds = useSettings.getState().crossfade
-  if (!seconds || !canSetVolume || engine !== 'audio' || audio.paused || tail) return
-  if (useProgress.getState().source !== 'audio') return
-  const d = audio.duration
-  if (!isFinite(d) || d < seconds * 2 + 2 || d - audio.currentTime > seconds) return
-  const from = audio.currentSrc || audio.src
-  if (fadedFrom === from || !continuesAfter()) return
-  fadedFrom = from
+/** Crossfade length for a song this long: the setting, shortened for short songs, 0 when off. */
+function fadeFor(duration: number) {
+  const { crossfadeOn, crossfade } = useSettings.getState()
+  if (!crossfadeOn || !crossfade || duration < MIN_FADE_SONG) return 0
+  return Math.min(crossfade, Math.floor(duration / 3))
+}
 
-  const old = new Audio(from)
-  old.preload = 'auto'
-  old.muted = audio.muted
-  old.volume = audio.volume
-  old.currentTime = audio.currentTime
-  tail = old
-  let done = false
-  const handOver = () => {
-    if (done) return
-    done = true
-    // Already moved on (the song ended first, or the listener skipped): just drop the copy.
-    if (tail !== old || (audio.currentSrc || audio.src) !== from || audio.paused) {
-      if (tail === old) stopFade()
-      return
-    }
-    old.currentTime = audio.currentTime
-    handingOver = true
-    usePlayer.getState().next(true)
-    handingOver = false
-    // Nothing new was loaded after all: don't leave the copy playing.
-    if (!fadeTimer) stopFade()
+/** Hand over to the preloaded next song, fading over `seconds` (0 = straight, gapless). */
+function handOver(seconds: number) {
+  handover = seconds
+  usePlayer.getState().next(true)
+  handover = null
+}
+
+/** Runs as the song plays (timeupdate): preload the next song, then crossfade or line up a gapless switch. */
+function onPlaybackTick() {
+  if (!deckMode || engine !== 'audio' || useProgress.getState().source !== 'audio' || decks.transitioning) return
+  const d = audio.duration
+  if (!isFinite(d) || d <= 0) return // live streams / unknown length: switch normally at the end
+  const left = d - audio.currentTime
+  const fade = fadeFor(d)
+  const { gapless } = useSettings.getState()
+  if (!fade && !gapless) return
+
+  const id = upcomingId()
+  const next = id ? getTrack(id) : undefined
+  if (!id || !next || next.youtubeId || !next.src) return decks.clearPreload()
+  if (left > fade + PRELOAD_LEAD) return
+  decks.preload(id, next.src)
+  if (audio.paused || !decks.isReady(id)) return
+
+  if (fade && left <= fade) {
+    // Ready: start the overlap now. If the next song was slow to load, the overlap is just shorter.
+    if (left >= 1) handOver(Math.min(fade, left))
+  } else if (!fade && left <= 0.6 && !gaplessTimer) {
+    // Gapless: switch a hair before the end (MP3s carry a few ms of padding there), on a timer
+    // because timeupdate only comes every ~250 ms.
+    gaplessTimer = setTimeout(
+      () => {
+        gaplessTimer = undefined
+        if (!audio.paused && engine === 'audio' && decks.isReady(id)) handOver(0)
+      },
+      Math.max(0, (left - 0.03) * 1000),
+    )
   }
-  old.addEventListener('playing', handOver, { once: true })
-  setTimeout(handOver, 1500)
-  old.play().catch(handOver)
 }
 
 /** The video can't play here (embedding turned off, blocked network…): play the 30-second preview instead. */
@@ -233,6 +243,8 @@ function playPreview(t: Track, autoplay: boolean) {
   yt.stop()
   stopPolling()
   engine = 'audio'
+  decks.finish()
+  decks.clearPreload()
   if (t.preview) {
     useProgress.setState({ source: 'preview', currentTime: 0, duration: 30, isPlaying: false })
     audio.src = t.preview
@@ -318,6 +330,7 @@ export const usePlayer = create<PlayerState>()(
         const start = startIndex ?? (shuffle ? Math.floor(Math.random() * ids.length) : 0)
         const queue = shuffle ? [ids[start], ...shuffled(ids.filter((_, i) => i !== start))] : [...ids]
         const index = shuffle ? 0 : start
+        pendingAuto = null
         set({ baseQueue: [...ids], queue, index, currentId: queue[index], context, autoFrom: null })
         load(queue[index], true)
         if (RECENT_TYPES.includes(context.type) && !useSettings.getState().privateSession) useLibrary.getState().pushRecent(context)
@@ -374,8 +387,10 @@ export const usePlayer = create<PlayerState>()(
         const index = s.index + 1
         if (index >= s.queue.length) {
           // Tự động phát: the list is over, so carry on with similar songs instead of stopping.
-          if (auto && s.repeat === 'off' && useSettings.getState().autoplay) {
-            const more = similarTracks(s.queue)
+          // Pressing Tiếp on the last song carries on the same way, like Spotify.
+          if (s.repeat === 'off' && useSettings.getState().autoplay) {
+            const more = pendingAuto ?? similarTracks(s.queue)
+            pendingAuto = null
             if (more.length) {
               set({
                 queue: [...s.queue, ...more],
@@ -421,21 +436,23 @@ export const usePlayer = create<PlayerState>()(
       },
 
       seek: (seconds) => {
+        // Seeking during a crossfade ends it: the old song stops, the new one carries on.
+        decks.finish()
+        clearGaplessTimer()
         if (engine === 'yt') yt.seek(seconds)
         else audio.currentTime = seconds
         useProgress.setState({ currentTime: seconds })
       },
 
       setVolume: (v) => {
-        audio.volume = v
-        audio.muted = false
+        decks.setVolume(v, false)
         yt.setVolume(v, false)
         set({ volume: v, muted: false })
       },
 
       toggleMute: () => {
         const muted = !get().muted
-        audio.muted = muted
+        decks.setVolume(get().volume, muted)
         yt.setVolume(get().volume, muted)
         set({ muted })
       },
@@ -555,8 +572,7 @@ function updateMediaSession(id: string) {
 /** Wire the audio element to the stores. Call once, after local tracks are loaded. */
 export function initAudio() {
   const s = usePlayer.getState()
-  audio.volume = s.volume
-  audio.muted = s.muted
+  decks.setVolume(s.volume, s.muted)
   yt.setVolume(s.volume, s.muted)
   yt.setHandlers({
     onState: onYouTubeState,
@@ -575,31 +591,50 @@ export function initAudio() {
     usePlayer.setState({ currentId: null })
   }
 
-  audio.addEventListener('timeupdate', () => {
+  const on = (type: string, fn: () => void) => {
+    for (const d of decks.decks) d.addEventListener(type, (e) => e.target === audio && fn())
+  }
+  on('timeupdate', () => {
     useProgress.setState({ currentTime: audio.currentTime })
-    maybeCrossfade()
+    onPlaybackTick()
   })
-  audio.addEventListener('loadedmetadata', () => {
+  on('loadedmetadata', () => {
     if (!isFinite(audio.duration)) return
     useProgress.setState({ duration: audio.duration })
     const id = usePlayer.getState().currentId
     if (id && useProgress.getState().source === 'audio') useTrackStore.getState().setDuration(id, audio.duration)
   })
-  audio.addEventListener('play', () => useProgress.setState({ isPlaying: true }))
-  audio.addEventListener('pause', () => {
+  on('play', () => useProgress.setState({ isPlaying: true }))
+  on('pause', () => {
     useProgress.setState({ isPlaying: false })
-    // Paused in the middle of a crossfade: the fading song stops too.
-    if (audio.paused && tail) stopFade()
+    clearGaplessTimer()
+    // Paused in the middle of a crossfade: the fading song stops too, and doesn't come back on resume.
+    if (audio.paused) decks.finish()
   })
-  audio.addEventListener('ended', () => usePlayer.getState().next(true))
-  audio.addEventListener('error', () => {
-    if (audio.getAttribute('src')) toast('Không phát được bài hát này. Kiểm tra kết nối mạng.')
+  on('seeking', clearGaplessTimer)
+  on('ended', () => usePlayer.getState().next(true))
+  // A song that can't load is skipped, like an unavailable song — but not endlessly (offline).
+  let failures = 0
+  on('playing', () => (failures = 0))
+  on('error', () => {
+    if (!audio.getAttribute('src')) return
+    failures++
+    if (failures > 3) return toast('Không phát được nhạc. Kiểm tra kết nối mạng.')
+    toast('Không phát được bài hát này, chuyển sang bài tiếp theo')
+    const failed = usePlayer.getState().currentId
+    setTimeout(() => usePlayer.getState().currentId === failed && usePlayer.getState().next(true), 1200)
+  })
+  // The next song changed (queue edited, shuffle, repeat): preload the right one on the next tick.
+  usePlayer.subscribe((now, before) => {
+    if (now.queue !== before.queue || now.userQueue !== before.userQueue || now.repeat !== before.repeat || now.index !== before.index)
+      clearGaplessTimer()
   })
 
   // Signed out: stop the music on this device.
   useAuth.subscribe((now, before) => {
     if (!before.user || now.user) return
     stopWaiting()
+    decks.finish()
     audio.pause()
     if (engine === 'yt') yt.pause()
   })
