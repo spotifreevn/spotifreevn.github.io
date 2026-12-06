@@ -1671,41 +1671,18 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
         const albumCount = new Set(g.songs.map((s) => s.album_id).filter(Boolean)).size
         return (
           <li key={g.key} className="rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]">
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => toggle(g.key)}
-              disabled={searching || shownGroups.length === 1}
-              className="sticky top-0 z-[1] flex w-full items-center gap-3 rounded-2xl bg-surface/95 p-2.5 text-left backdrop-blur transition enabled:hover:bg-elevated"
-            >
-              {g.image ? (
-                <img src={g.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-white/10" />
-              ) : (
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-subdued ring-1 ring-white/10">
-                  <Mic2 size={18} />
-                </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 font-extrabold break-words">
-                  {g.name}
-                  {g.verified && <BadgeCheck size={16} className="shrink-0 text-sky-400" />}
-                </span>
-                <span className="block text-xs text-subdued">
-                  {g.songs.length} bài hát{albumCount ? ` • ${albumCount} album` : ''} • {plays.toLocaleString('vi-VN')} lượt nghe
-                </span>
-              </span>
-              {!searching && shownGroups.length > 1 && (
-                <ChevronDown size={18} className={`shrink-0 text-subdued transition-transform ${expanded ? 'rotate-180' : ''}`} />
-              )}
-            </button>
+            <GroupHeader
+              group={g}
+              meta={`${g.songs.length} bài hát${albumCount ? ` • ${albumCount} album` : ''} • ${plays.toLocaleString('vi-VN')} lượt nghe`}
+              expanded={expanded}
+              collapsible={!searching && shownGroups.length > 1}
+              onToggle={() => toggle(g.key)}
+            />
             {expanded && (
               <ul className="space-y-1 px-1.5 pb-1.5">
                 {byAlbum(g.songs, albums).map(([albumId, list]) => (
                   <li key={albumId ?? 'single'}>
-                    <p className="flex items-center gap-1.5 px-2.5 pt-2 pb-1 text-[11px] font-bold tracking-wider text-white/45 uppercase">
-                      <Disc3 size={12} />
-                      {albumId ? albumTitle.get(albumId) : 'Đĩa đơn'}
-                    </p>
+                    <GroupLabel>{albumId ? albumTitle.get(albumId) : 'Đĩa đơn'}</GroupLabel>
                     <ul className="space-y-1">
                       {list.map((s) => (
                         <ItemRow
@@ -1751,6 +1728,57 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
         )
       })}
     </ListPanel>
+  )
+}
+
+/** An artist's row heading a group: picture, name, a summary line; click to open or close. */
+function GroupHeader({
+  group,
+  meta,
+  expanded,
+  collapsible,
+  onToggle,
+}: {
+  group: { name: string; image: string | null; verified: boolean }
+  meta: string
+  expanded: boolean
+  collapsible: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      disabled={!collapsible}
+      className="sticky top-0 z-[1] flex w-full items-center gap-3 rounded-2xl bg-surface/95 p-2.5 text-left backdrop-blur transition enabled:hover:bg-elevated"
+    >
+      {group.image ? (
+        <img src={group.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-white/10" />
+      ) : (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-subdued ring-1 ring-white/10">
+          <Mic2 size={18} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 font-extrabold break-words">
+          {group.name}
+          {group.verified && <BadgeCheck size={16} className="shrink-0 text-sky-400" />}
+        </span>
+        <span className="block text-xs text-subdued">{meta}</span>
+      </span>
+      {collapsible && <ChevronDown size={18} className={`shrink-0 text-subdued transition-transform ${expanded ? 'rotate-180' : ''}`} />}
+    </button>
+  )
+}
+
+/** A small heading inside a group ("Album", "Đĩa đơn và EP", an album's name). */
+function GroupLabel({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-1.5 px-2.5 pt-2 pb-1 text-[11px] font-bold tracking-wider text-white/45 uppercase">
+      <Disc3 size={12} />
+      {children}
+    </p>
   )
 }
 
@@ -1832,58 +1860,144 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
   const trackCount = new Map<string, number>()
   for (const s of lists.songs) if (s.album_id) trackCount.set(s.album_id, (trackCount.get(s.album_id) ?? 0) + 1)
   const [query, setQuery] = useState('')
-  const shown = albums.filter((a) => matches(query, a.title, owner.get(a.artist_id)?.name))
+  const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const searching = !!query.trim()
+
+  // Each release under each of its main artists (a shared single shows for all of them), artists A→Z.
+  const mainIds = new Map(albums.map((a) => [a.id, releaseArtistIds(lists, a)]))
+  const groups = realArtists(lists)
+    .map((artist) => ({
+      key: artist.id,
+      name: artist.name,
+      verified: !!artist.verified,
+      // No picture of their own: a solo release's cover before a shared one.
+      image:
+        artist.image_url ||
+        [...albums]
+          .filter((al) => mainIds.get(al.id)?.includes(artist.id) && al.cover_url)
+          .sort((x, y) => (mainIds.get(x.id)?.length ?? 0) - (mainIds.get(y.id)?.length ?? 0))[0]?.cover_url ||
+        null,
+      releases: albums.filter((a) => mainIds.get(a.id)?.includes(artist.id)),
+    }))
+    .filter((g) => g.releases.length)
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }))
+  const shownGroups = groups
+    .map((g) => ({ ...g, releases: matches(query, g.name) ? g.releases : g.releases.filter((a) => matches(query, a.title)) }))
+    .filter((g) => g.releases.length)
+  const shownCount = new Set(shownGroups.flatMap((g) => g.releases.map((a) => a.id))).size
+  const allOpen = shownGroups.every((g) => open.has(g.key))
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+  const isAlbum = (a: DbAlbum) => asReleaseType(a.type) === 'Album'
+  const newestFirst = (list: DbAlbum[]) =>
+    [...list].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || b.created_at.localeCompare(a.created_at))
+  const counts = (list: DbAlbum[]) => {
+    const n = list.filter(isAlbum).length
+    const m = list.length - n
+    return [n && `${n} album`, m && `${m} đĩa đơn & EP`].filter(Boolean).join(' • ')
+  }
+
+  const row = (a: DbAlbum, artistId: string) => {
+    const others = (mainIds.get(a.id) ?? []).filter((id) => id !== artistId).map((id) => owner.get(id)?.name)
+    return (
+      <ItemRow
+        key={a.id}
+        cover={a.cover_url}
+        fallback={<Disc3 size={20} />}
+        title={a.title}
+        subtitle={others.length ? `Phát hành chung với ${others.join(', ')}` : undefined}
+        chips={[
+          asReleaseType(a.type) === 'EP' && (
+            <Chip key="t" tone="accent">
+              EP
+            </Chip>
+          ),
+          a.year && (
+            <Chip key="y" icon={<CalendarDays size={12} />}>
+              {a.year}
+            </Chip>
+          ),
+          <Chip key="n" icon={<Music2 size={12} />}>
+            {trackCount.get(a.id) ?? 0} bài hát
+          </Chip>,
+          a.genre && genreName.get(a.genre) && (
+            <Chip key="g" icon={<Tag size={12} />}>
+              {genreName.get(a.genre)}
+            </Chip>
+          ),
+        ]}
+        actions={
+          <>
+            <EditButton label={`Sửa album ${a.title}`} onClick={() => setEditing(a)} />
+            <DeleteButton label={`Xóa album ${a.title}`} onClick={() => remove(a)} />
+          </>
+        }
+      />
+    )
+  }
 
   return (
     <ListPanel
       title="Album đã thêm"
       icon={<Disc3 size={18} />}
       total={albums.length}
-      shown={shown.length}
+      shown={shownCount}
       query={query}
       onQuery={setQuery}
       placeholder="Tìm theo tên album, nghệ sĩ…"
       empty="Chưa có album nào."
       modal={editing && <EditAlbum album={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
     >
-      {shown.map((a) => (
-        <ItemRow
-          key={a.id}
-          cover={a.cover_url}
-          fallback={<Disc3 size={20} />}
-          title={a.title}
-          subtitle={
-            releaseArtistIds(lists, a)
-              .map((id) => owner.get(id)?.name)
-              .filter(Boolean)
-              .join(', ') || 'Không rõ nghệ sĩ'
-          }
-          chips={[
-            <Chip key="t" tone="accent">
-              {asReleaseType(a.type)}
-            </Chip>,
-            a.year && (
-              <Chip key="y" icon={<CalendarDays size={12} />}>
-                {a.year}
-              </Chip>
-            ),
-            <Chip key="n" icon={<Music2 size={12} />}>
-              {trackCount.get(a.id) ?? 0} bài hát
-            </Chip>,
-            a.genre && genreName.get(a.genre) && (
-              <Chip key="g" icon={<Tag size={12} />}>
-                {genreName.get(a.genre)}
-              </Chip>
-            ),
-          ]}
-          actions={
-            <>
-              <EditButton label={`Sửa album ${a.title}`} onClick={() => setEditing(a)} />
-              <DeleteButton label={`Xóa album ${a.title}`} onClick={() => remove(a)} />
-            </>
-          }
-        />
-      ))}
+      {!searching && groups.length > 1 && (
+        <li className="flex items-center justify-between px-2.5 pb-1 text-xs text-subdued">
+          <span>
+            {groups.length} nghệ sĩ • {counts(albums)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.key)))}
+            className="rounded-full px-2.5 py-1 font-semibold text-white/80 transition hover:bg-white/[0.08] hover:text-white"
+          >
+            {allOpen ? 'Thu gọn tất cả' : 'Mở tất cả'}
+          </button>
+        </li>
+      )}
+      {shownGroups.map((g) => {
+        const expanded = searching || open.has(g.key) || shownGroups.length === 1
+        const full = newestFirst(g.releases.filter(isAlbum))
+        const small = newestFirst(g.releases.filter((a) => !isAlbum(a)))
+        return (
+          <li key={g.key} className="rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]">
+            <GroupHeader
+              group={g}
+              meta={counts(g.releases)}
+              expanded={expanded}
+              collapsible={!searching && shownGroups.length > 1}
+              onToggle={() => toggle(g.key)}
+            />
+            {expanded && (
+              <ul className="space-y-1 px-1.5 pb-1.5">
+                {full.length > 0 && (
+                  <li>
+                    <GroupLabel>Album</GroupLabel>
+                    <ul className="space-y-1">{full.map((a) => row(a, g.key))}</ul>
+                  </li>
+                )}
+                {small.length > 0 && (
+                  <li>
+                    <GroupLabel>Đĩa đơn và EP</GroupLabel>
+                    <ul className="space-y-1">{small.map((a) => row(a, g.key))}</ul>
+                  </li>
+                )}
+              </ul>
+            )}
+          </li>
+        )
+      })}
     </ListPanel>
   )
 }
