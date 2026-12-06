@@ -12,6 +12,7 @@ export const UPDATES: Update[] = [
     date: '2026-12-06',
     title: 'Chuyển bài mượt, Tự động phát và nút thông báo',
     items: [
+      'Lướt nghe: nghe nhanh 15 giây đoạn hay nhất của từng bài trong album, lướt như xem video ngắn.',
       'Chuyển bài mượt (crossfade): cuối bài nhỏ dần trong khi bài sau to dần, chỉnh 0–12 giây trong Cài đặt.',
       'Tự động phát: hết danh sách thì nhạc không dừng mà phát tiếp các bài tương tự (tắt được trong Cài đặt).',
       'Sắp xếp danh sách bài hát theo tên A→Z / Z→A, nghệ sĩ, lượt nghe, độ dài…',

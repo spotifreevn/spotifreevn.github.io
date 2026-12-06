@@ -16,6 +16,7 @@ import { useContextState, usePlayer } from '../store/player'
 import { toast, useHeaderColor } from '../store/ui'
 import type { Album, Artist } from '../types'
 import NotFound from './NotFound'
+import { QuickListenButton } from '../components/QuickListen'
 import { sortRows, useListSort } from '../lib/trackSort'
 
 type DiscoFilter = 'popular' | 'album' | 'single'
@@ -191,6 +192,7 @@ export default function ArtistPage() {
         >
           {following ? 'Đang theo dõi' : 'Theo dõi'}
         </OutlineButton>
+        <QuickListenButton tracks={all.slice(0, 20)} context={context} title={`Phổ biến của ${artist.name}`} />
         <button
           aria-label={`Tùy chọn khác cho ${artist.name}`}
           onClick={(e) => {

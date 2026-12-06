@@ -7,6 +7,7 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
+import { QuickListenButton } from '../components/QuickListen'
 import { albumById, albumsByArtist, albumsByGenre, artistById, genreById } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { formatTotal } from '../lib/format'
@@ -75,6 +76,7 @@ export default function AlbumPage() {
         >
           <Heart size={22} fill={saved ? 'currentColor' : 'none'} />
         </GlassIconButton>
+        <QuickListenButton tracks={tracks} context={context} title={album.title} />
         {album.sourceUrl && (
           <a
             href={album.sourceUrl}
