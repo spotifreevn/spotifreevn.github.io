@@ -132,13 +132,68 @@ export const tracksByArtist = (artistId: string) => {
   return [...own, ...featured]
 }
 
+// ---------- browsing order ----------
+//
+// Lists people browse (a genre's artists, releases and songs, the home page) don't
+// put whatever was uploaded last first: well-known artists come first, in an order
+// that changes each time the app is opened and stays put while it's open.
+// "Well-known" = marked "Đã xác minh" in Studio.
+
+const SEED = Math.floor(Math.random() * 2 ** 32)
+/** FNV-1a: a quick, well-spread number for a string. */
+function hash(s: string) {
+  let h = 2166136261 ^ SEED
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  // Final mix, so ids that differ only in their last characters still land far apart.
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return (h ^ (h >>> 16)) >>> 0
+}
+/** The list in this visit's random order (`salt` gives each shelf its own). */
+export const shuffled = <T extends { id: string }>(list: T[], salt = '') => [...list].sort((a, b) => hash(salt + a.id) - hash(salt + b.id))
+
+export const isWellKnown = (a: Artist | undefined) => !!a?.verified
+const byWellKnown = (a: Album | Track) =>
+  ('trackIds' in a ? albumArtistIds(a) : (a.artistIds ?? [a.artistId])).some((id) => isWellKnown(artistById[id]))
+/** Well-known first, each part shuffled. */
+function knownFirst<T extends { id: string }>(list: T[], known: (x: T) => boolean, salt: string) {
+  return [
+    ...shuffled(list.filter(known), salt),
+    ...shuffled(
+      list.filter((x) => !known(x)),
+      salt,
+    ),
+  ]
+}
+/** Only the well-known artists, for shelves of "popular" artists; everyone when none is. */
+export function wellKnownOnly(list: Artist[]) {
+  const known = list.filter(isWellKnown)
+  return known.length ? known : list
+}
+
+/** A genre's songs, a mix: well-known artists' songs first, shuffled. */
 export const tracksByGenre = (genreId: string) =>
-  albums.filter((a) => a.genre === genreId).flatMap((a) => a.trackIds.map((id) => catalogTrackById[id]).filter(Boolean))
+  knownFirst(
+    albums.filter((a) => a.genre === genreId).flatMap((a) => a.trackIds.map((id) => catalogTrackById[id]).filter(Boolean)),
+    byWellKnown,
+    genreId,
+  )
 
+/** A genre's releases: well-known artists' first, shuffled. */
 export const albumsByGenre = (genreId: string) =>
-  albums.filter((a) => a.genre === genreId).sort((a, b) => b.trackIds.length - a.trackIds.length)
+  knownFirst(
+    albums.filter((a) => a.genre === genreId),
+    byWellKnown,
+    genreId,
+  )
 
-export const artistsByGenre = (genreId: string) => artists.filter((a) => a.genre === genreId)
+/** A genre's artists: well-known first, shuffled. */
+export const artistsByGenre = (genreId: string) =>
+  knownFirst(
+    artists.filter((a) => a.genre === genreId),
+    isWellKnown,
+    genreId,
+  )
 
 /** Whether an artist / album is Vietnamese (uploaded) music. */
 export const isVn = (genreId: string) => genreById[genreId]?.group === 'vn'
@@ -176,10 +231,7 @@ export function addRemoteCatalog(data: { artists: Artist[]; albums: Album[]; tra
     catalogTrackById[t.id] = t
   }
   latestAlbums = data.albums
-  const order = new Map<string, number>()
-  data.albums.forEach((a, i) => !order.has(a.artistId) && order.set(a.artistId, i))
-  featuredArtists = data.artists
-    .filter((a) => tracksByArtist(a.id).length > 0)
-    .sort((x, y) => (order.get(x.id) ?? 1e9) - (order.get(y.id) ?? 1e9))
+  // Well-known artists in this visit's random order, not the latest upload first.
+  featuredArtists = shuffled(wellKnownOnly(data.artists.filter((a) => tracksByArtist(a.id).length > 0)), 'home')
   vnGenres = VN_GENRES.filter((g) => albums.some((a) => a.genre === g.id))
 }

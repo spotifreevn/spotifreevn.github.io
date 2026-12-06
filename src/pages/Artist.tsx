@@ -14,6 +14,7 @@ import {
   albumsByArtist,
   artistById,
   artistsByGenre,
+  wellKnownOnly,
   catalogTrackById,
   genreById,
   tracksByArtist,
@@ -100,8 +101,7 @@ export default function ArtistPage() {
       const item = resolve({ type: 'album', id: a.id, name: a.title })
       return item ? [{ item, subtitle: [a.year, a.type].filter(Boolean).join(' • ') }] : []
     })
-  const related = artistsByGenre(artist.genre)
-    .filter((a) => a.id !== id)
+  const related = wellKnownOnly(artistsByGenre(artist.genre).filter((a) => a.id !== id))
     .map((a) => resolve({ type: 'artist', id: a.id, name: a.name }))
     .filter((x): x is ResolvedContext => !!x)
   const genre = genreById[artist.genre]

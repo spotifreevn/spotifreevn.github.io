@@ -12,6 +12,7 @@ import {
   tracksByArtist,
   tracksByGenre,
   vnGenres,
+  wellKnownOnly,
   albumArtistName,
 } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
@@ -20,15 +21,8 @@ import { useLibrary } from '../store/library'
 import { useHeaderColor } from '../store/ui'
 import type { PlayContext } from '../types'
 
-/** Changes once a day, so the home page feels fresh without reshuffling on every visit. */
+/** Changes once a day: which free album is the spotlight while nothing has been uploaded. */
 const dayIndex = Math.floor(Date.now() / 86_400_000)
-
-/** The list rotated so a different item comes first each day. */
-const rotate = <T,>(list: T[], by = dayIndex) => {
-  if (!list.length) return list
-  const start = by % list.length
-  return [...list.slice(start), ...list.slice(0, start)]
-}
 
 const albumCtx = (id: string, name: string): PlayContext => ({ type: 'album', id, name })
 const artistCtx = (id: string, name: string): PlayContext => ({ type: 'artist', id, name })
@@ -39,7 +33,8 @@ export default function Home() {
   const recent = useLibrary((s) => s.recent)
   const playlists = useLibrary((s) => s.playlists)
 
-  const artistsToday = useMemo(() => rotate(featuredArtists), [])
+  // Well-known artists in random order (see catalog): not the latest upload first.
+  const artistsToday = featuredArtists
   // Spotlight: an uploaded artist, or a free album while nothing has been uploaded yet.
   const hero = artistsToday[0]
   const heroAlbum = hero ? undefined : featuredAlbums[dayIndex % Math.max(1, featuredAlbums.length)]
@@ -150,9 +145,9 @@ export default function Home() {
           </Shelf>
         )}
 
-        {artistsByGenre('genz').length > 0 && (
+        {wellKnownOnly(artistsByGenre('genz')).length > 0 && (
           <Shelf title="Gen Z đang nghe gì" subtitle="Nghệ sĩ Gen Z" to="/genre/genz">
-            {resolveAll(rotate(artistsByGenre('genz')).map((a) => artistCtx(a.id, a.name))).map((item) => (
+            {resolveAll(wellKnownOnly(artistsByGenre('genz')).map((a) => artistCtx(a.id, a.name))).map((item) => (
               <ContextCard key={item.ctx.id} item={item} />
             ))}
           </Shelf>
@@ -179,21 +174,21 @@ export default function Home() {
         )}
 
         {artistsToday.length > 0 && (
-          <Shelf title="Nghệ sĩ Việt" subtitle="Hôm nay">
+          <Shelf title="Nghệ sĩ Việt" subtitle="Nổi bật">
             {resolveAll(artistsToday.slice(0, 16).map((a) => artistCtx(a.id, a.name))).map((item) => (
               <ContextCard key={item.ctx.id} item={item} />
             ))}
           </Shelf>
         )}
 
-        {vnGenres.map((g, i) => {
+        {vnGenres.map((g) => {
           const items = resolveAll(
-            rotate(albumsByGenre(g.id), dayIndex + i)
+            albumsByGenre(g.id)
               .slice(0, 14)
               .map((a) => albumCtx(a.id, a.title)),
           )
           if (items.length < 2) return null
-          const names = artistsByGenre(g.id)
+          const names = wellKnownOnly(artistsByGenre(g.id))
             .slice(0, 3)
             .map((a) => a.name)
             .join(', ')
