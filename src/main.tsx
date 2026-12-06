@@ -14,6 +14,7 @@ import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
 import { initPlayCounts } from './lib/plays'
 import { initAuth } from './store/auth'
+import { initBlends } from './store/blends'
 import { initAudio } from './store/player'
 
 // The admin's uploaded music (Supabase) and local files must be loaded before
@@ -22,6 +23,8 @@ const catalogReady = loadRemoteCatalog().catch(() => {})
 Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
 // Member sign-in and syncing their library.
 initAuth()
+// Giai điệu chung (blends) of signed-in members, once the music list is known.
+catalogReady.finally(initBlends)
 // Play counts for uploaded songs.
 initPlayCounts()
 

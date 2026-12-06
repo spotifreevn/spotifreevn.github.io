@@ -5,11 +5,14 @@ import { albumById, artistById } from '../data/catalog'
 import { DRAG_PLAYLIST, DRAG_TRACK } from '../lib/drag'
 import { normalize } from '../lib/format'
 import { isElectron } from '../lib/platform'
+import { useAuth } from '../store/auth'
+import { blendName, createBlend, useBlends } from '../store/blends'
 import { useLibrary } from '../store/library'
 import { useContextState } from '../store/player'
 import { getTrack, useTrackStore } from '../store/tracks'
 import { toast } from '../store/ui'
 import type { ContextType, LibraryKey } from '../types'
+import { BlendCover } from './BlendCover'
 import { Cover, LikedCover, LocalCover, PlaylistCover } from './Cover'
 import { useLibraryMenu } from './LibraryMenu'
 import { Logo } from './Logo'
@@ -94,6 +97,19 @@ function CreateButton({ compact }: { compact: boolean }) {
     fn()
   }
 
+  const newBlend = async () => {
+    if (!useAuth.getState().user) {
+      toast('Đăng nhập để tạo Giai điệu chung với bạn bè')
+      return navigate('/login', { state: { from: '/' } })
+    }
+    try {
+      toast('Đang tạo Giai điệu chung…')
+      navigate(`/blend/${await createBlend()}`, { state: { invite: true } })
+    } catch (e) {
+      toast((e as Error).message)
+    }
+  }
+
   return (
     <div ref={ref} className="relative">
       <button
@@ -120,6 +136,12 @@ function CreateButton({ compact }: { compact: boolean }) {
             text="Tạo danh sách phát gồm các bài hát bạn thích"
             onClick={choose(() => navigate(`/playlist/${useLibrary.getState().createPlaylist()}`))}
           />
+          <CreateItem
+            icon={<BlendIcon />}
+            title="Giai điệu chung"
+            text="Tạo danh sách phát tổng hợp gu nhạc của bạn bè"
+            onClick={choose(() => void newBlend())}
+          />
           <div className="mx-3 my-1 h-px bg-white/10" />
           <CreateItem
             icon={<FolderPlus size={22} />}
@@ -130,6 +152,16 @@ function CreateButton({ compact }: { compact: boolean }) {
         </div>
       )}
     </div>
+  )
+}
+
+/** Two overlapping circles, like Spotify's Blend icon. */
+function BlendIcon() {
+  return (
+    <span className="relative block h-6 w-7" aria-hidden>
+      <span className="absolute top-0 left-0 h-[18px] w-[18px] rounded-full bg-white/45" />
+      <span className="absolute right-0 bottom-0 h-[18px] w-[18px] rounded-full bg-white/85 mix-blend-screen" />
+    </span>
   )
 }
 
@@ -147,7 +179,7 @@ function CreateItem({ icon, title, text, onClick }: { icon: ReactNode; title: st
 
 interface Row {
   key: LibraryKey
-  type: ContextType | 'folder'
+  type: ContextType | 'folder' | 'blend'
   id: string
   to: string
   title: string
@@ -191,6 +223,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
   const recent = useLibrary((s) => s.recent)
   const likedCount = useLibrary((s) => s.liked.length)
   const localCount = useTrackStore((s) => s.local.length)
+  const blends = useBlends((s) => s.list)
 
   const textCls = expanded ? 'block' : 'hidden lg:block'
   const flexCls = expanded ? 'flex' : 'hidden lg:flex'
@@ -245,6 +278,17 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         ),
         added: addedAt[`folder:${f.id}`] ?? f.createdAt,
       })
+    for (const b of blends)
+      rows.push({
+        key: `blend:${b.id}`,
+        type: 'blend',
+        id: b.id,
+        to: `/blend/${b.id}`,
+        title: blendName(b),
+        subtitle: `Giai điệu chung • ${b.members.length} thành viên`,
+        cover: <BlendCover names={b.members.map((m) => m.name)} className="h-12 w-12 rounded-lg" />,
+        added: addedAt[`blend:${b.id}`] ?? b.createdAt,
+      })
     for (const p of playlists)
       rows.push({
         key: `playlist:${p.id}`,
@@ -292,7 +336,11 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
   const needle = normalize(query.trim())
   const playedRank = (r: Row) => {
     const ids = r.type === 'folder' ? (folders.find((f) => f.id === r.id)?.playlistIds ?? []) : [r.id]
-    const ranks = ids.map((id) => recent.findIndex((c) => c.id === id && (r.type === 'folder' ? c.type === 'playlist' : c.type === r.type)))
+    const ranks = ids.map((id) =>
+      r.type === 'blend'
+        ? recent.findIndex((c) => c.type === 'playlist' && c.id === `blend-${id}`)
+        : recent.findIndex((c) => c.id === id && (r.type === 'folder' ? c.type === 'playlist' : c.type === r.type)),
+    )
     const hit = ranks.filter((x) => x >= 0)
     return hit.length ? Math.min(...hit) : Infinity
   }
@@ -467,8 +515,8 @@ function Item({
   textCls: string
   onMenu: (x: number, y: number, key: LibraryKey) => void
 }) {
-  const playType = row.type === 'folder' ? 'playlist' : row.type
-  const { active, playing } = useContextState(playType, row.id)
+  const playType = row.type === 'folder' || row.type === 'blend' ? 'playlist' : row.type
+  const { active, playing } = useContextState(playType, row.type === 'blend' ? `blend-${row.id}` : row.id)
   const [dropping, setDropping] = useState(false)
 
   // What can be dropped here: songs on playlists / liked songs, playlists on folders.

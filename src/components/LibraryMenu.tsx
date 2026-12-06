@@ -1,5 +1,6 @@
 import {
   Disc3,
+  LogOut,
   FolderInput,
   FolderPlus,
   ListMusic,
@@ -17,6 +18,8 @@ import {
 import { useCallback, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router'
 import { albumById, artistById } from '../data/catalog'
+import { blendName, leaveBlend, mixBlend, useBlends } from '../store/blends'
+import { useAuth } from '../store/auth'
 import { folderOf, useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
 import { getTrack } from '../store/tracks'
@@ -52,7 +55,12 @@ export function libraryTrackIds(key: LibraryKey): string[] {
             ? (lib.folders.find((f) => f.id === id)?.playlistIds ?? []).flatMap(
                 (pid) => lib.playlists.find((p) => p.id === pid)?.tracks.map((t) => t.id) ?? [],
               )
-            : []
+            : type === 'blend'
+              ? (() => {
+                  const b = useBlends.getState().list.find((x) => x.id === id)
+                  return b ? mixBlend(b).map((t) => t.id) : []
+                })()
+              : []
   return ids.filter((x) => getTrack(x))
 }
 
@@ -300,6 +308,37 @@ export function useLibraryMenu() {
           submenu: [
             { label: 'Sao chép liên kết nghệ sĩ', onSelect: () => void copy(pageLink(`/artist/${id}`), 'Đã sao chép liên kết') },
           ],
+        },
+      ]
+    }
+    if (type === 'blend') {
+      const b = useBlends.getState().list.find((x) => x.id === id)
+      if (!b) return []
+      const mine = b.owner === useAuth.getState().user?.id
+      return [
+        queue,
+        {
+          label: 'Mời bạn bè',
+          icon: <UserPlus size={18} />,
+          onSelect: () => void copy(pageLink(`/blend/${id}`), 'Đã sao chép link mời. Gửi cho bạn bè để họ tham gia.'),
+        },
+        addToOther('Lưu thành danh sách phát'),
+        pin('Giai điệu chung'),
+        'divider',
+        {
+          label: mine ? 'Xóa Giai điệu chung' : 'Rời Giai điệu chung',
+          icon: mine ? <Trash2 size={18} /> : <LogOut size={18} />,
+          danger: true,
+          onSelect: () => {
+            if (!confirm(mine ? `Xóa "${blendName(b)}" cho tất cả thành viên?` : `Rời "${blendName(b)}"?`)) return
+            leaveBlend(b).then(
+              () => {
+                toast(mine ? 'Đã xóa Giai điệu chung' : 'Đã rời Giai điệu chung')
+                if (pathname === `/blend/${id}`) navigate('/')
+              },
+              (e: Error) => toast(e.message),
+            )
+          },
         },
       ]
     }

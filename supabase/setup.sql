@@ -164,6 +164,86 @@ create policy "user_libraries: own row" on public.user_libraries for all to auth
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on public.user_libraries to authenticated;
 
+-- ---------- Giai điệu chung (Blend) ----------
+-- A playlist that mixes the taste of 2–10 members. Each member keeps a list of
+-- song ids that stands for their taste (liked songs, playlists...); the app
+-- mixes them. Members only see blends they are in. Friends join with the
+-- invite link, which holds the blend's random id.
+create table if not exists public.blends (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null default auth.uid() references auth.users on delete cascade,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.blend_members (
+  blend_id uuid not null references public.blends on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  tracks jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(tracks) = 'array' and jsonb_array_length(tracks) <= 100),
+  joined_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (blend_id, user_id)
+);
+alter table public.blends enable row level security;
+alter table public.blend_members enable row level security;
+
+create or replace function public.is_blend_member(b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.blend_members where blend_id = b and user_id = auth.uid())
+$$;
+
+drop policy if exists "blends: members read" on public.blends;
+create policy "blends: members read" on public.blends for select to authenticated
+  using (owner = auth.uid() or public.is_blend_member(id));
+drop policy if exists "blends: owner create" on public.blends;
+create policy "blends: owner create" on public.blends for insert to authenticated
+  with check (owner = auth.uid());
+drop policy if exists "blends: owner delete" on public.blends;
+create policy "blends: owner delete" on public.blends for delete to authenticated
+  using (owner = auth.uid());
+
+drop policy if exists "blend_members: members read" on public.blend_members;
+create policy "blend_members: members read" on public.blend_members for select to authenticated
+  using (public.is_blend_member(blend_id));
+drop policy if exists "blend_members: own row update" on public.blend_members;
+create policy "blend_members: own row update" on public.blend_members for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "blend_members: leave" on public.blend_members;
+create policy "blend_members: leave" on public.blend_members for delete to authenticated
+  using (user_id = auth.uid());
+
+grant select, insert, delete on public.blends to authenticated;
+grant select, update, delete on public.blend_members to authenticated;
+grant execute on function public.is_blend_member(uuid) to authenticated;
+
+-- Join (or create your own membership in) a blend, at most 10 people.
+create or replace function public.join_blend(blend uuid, member_name text, member_tracks jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Cần đăng nhập'; end if;
+  if not exists (select 1 from public.blends b where b.id = join_blend.blend) then
+    raise exception 'Không tìm thấy Giai điệu chung này';
+  end if;
+  if not public.is_blend_member(join_blend.blend)
+     and (select count(*) from public.blend_members m where m.blend_id = join_blend.blend) >= 10 then
+    raise exception 'Giai điệu chung này đã đủ 10 người';
+  end if;
+  insert into public.blend_members (blend_id, user_id, name, tracks)
+  values (join_blend.blend, auth.uid(), left(coalesce(nullif(trim(member_name), ''), 'Bạn'), 60), member_tracks)
+  on conflict (blend_id, user_id) do update
+    set name = excluded.name, tracks = excluded.tracks, updated_at = now();
+end $$;
+revoke all on function public.join_blend(uuid, text, jsonb) from public;
+grant execute on function public.join_blend(uuid, text, jsonb) to authenticated;
+
+-- What the invite page shows before joining: only the members' names.
+create or replace function public.blend_invite(blend uuid) returns text[]
+language sql stable security definer set search_path = public as $$
+  select array_agg(m.name order by m.joined_at) from public.blend_members m where m.blend_id = blend_invite.blend
+$$;
+revoke all on function public.blend_invite(uuid) from public;
+grant execute on function public.blend_invite(uuid) to anon, authenticated;
+
 -- ---------- File storage ----------
 -- Public buckets: anyone can play / view the files; only admins can upload or delete.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
