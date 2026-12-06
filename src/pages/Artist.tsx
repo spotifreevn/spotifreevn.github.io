@@ -151,7 +151,7 @@ export default function ArtistPage() {
                 Nghệ sĩ{genre && ` • ${genre.name}`}
               </span>
               <h1
-                className={`mt-3 leading-[1.05] font-black tracking-[-0.025em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}
+                className={`mt-3 leading-[1.25] font-black tracking-[-0.01em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}
               >
                 {artist.name}
               </h1>
@@ -225,7 +225,7 @@ export default function ArtistPage() {
       </ActionBar>
       {menu.element}
 
-      <h2 className="mt-3 mb-3 px-4 text-[22px] font-extrabold tracking-[-0.02em] md:mt-5 md:mb-4 md:px-7 md:text-[26px]">Phổ biến</h2>
+      <h2 className="mt-3 mb-3 px-4 text-[22px] font-extrabold tracking-[-0.01em] md:mt-5 md:mb-4 md:px-7 md:text-[26px]">Phổ biến</h2>
       <TrackList rows={rows} context={context} showAlbum={!hasPlays} showPlays={hasPlays} presorted defaultOrder="Phổ biến nhất" />
       {all.length > 5 && (
         <button
@@ -272,7 +272,7 @@ export default function ArtistPage() {
 
         {showAbout && (
           <section className="mb-11 px-4 md:px-7">
-            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">Giới thiệu</h2>
+            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em] md:text-[26px]">Giới thiệu</h2>
             <button
               onClick={() => setAbout(true)}
               className="group relative block aspect-[4/3] w-full max-w-[960px] overflow-hidden rounded-2xl text-left ring-1 ring-white/10 sm:aspect-[16/9]"
@@ -314,9 +314,7 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
       <img src={artist.banner} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
       <div className="fade-up w-full px-4 pt-28 pb-7 md:px-7 md:pb-8">
-        <h1
-          className={`leading-[1.05] font-black tracking-[-0.025em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}
-        >
+        <h1 className={`leading-[1.25] font-black tracking-[-0.01em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
           {artist.name}
         </h1>
         {artist.verified && <Verified className="mt-4 md:mt-5" />}

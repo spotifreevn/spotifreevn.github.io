@@ -22,13 +22,13 @@ function Browse() {
     <div className="px-3">
       <header className="fade-up mb-7">
         <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Khám phá</div>
-        <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.02em] md:text-[46px]">
+        <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.01em] md:text-[46px]">
           Hôm nay nghe <span className="text-brand">gì</span>?
         </h1>
       </header>
-      <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em]">Nhạc Việt</h2>
+      <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em]">Nhạc Việt</h2>
       <GenreGrid list={vnGenres} />
-      <h2 className="mt-11 mb-4 text-[22px] font-extrabold tracking-[-0.02em]">Nhạc quốc tế tự do</h2>
+      <h2 className="mt-11 mb-4 text-[22px] font-extrabold tracking-[-0.01em]">Nhạc quốc tế tự do</h2>
       <GenreGrid list={ccGenres} local />
     </div>
   )
@@ -87,13 +87,13 @@ function Results({ q }: { q: string }) {
         <div className="grid gap-6 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           {top && (
             <section>
-              <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Kết quả hàng đầu</h2>
+              <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.01em]">Kết quả hàng đầu</h2>
               <TopResult item={top} />
             </section>
           )}
           {foundTracks.length > 0 && (
             <section className={`min-w-0 ${top ? '' : '@3xl:col-span-2'}`}>
-              <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Bài hát</h2>
+              <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.01em]">Bài hát</h2>
               <div className="-mx-2 md:-mx-6">
                 <TrackList
                   rows={foundTracks.slice(0, 4).map((track) => ({ track }))}

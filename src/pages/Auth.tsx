@@ -121,7 +121,7 @@ export default function AuthPage() {
                 <ModeSwitch signup={signup} state={state} />
 
                 <div key={signup ? 'up' : 'in'} className="fade-up">
-                  <h1 className="mt-8 text-[30px] leading-[1.1] font-black tracking-[-0.015em] md:text-[34px]">
+                  <h1 className="mt-8 text-balance text-[30px] leading-[1.3] font-black tracking-[-0.01em] md:text-[34px]">
                     {signup
                       ? toListen
                         ? 'Đăng ký để bắt đầu nghe'
@@ -315,7 +315,7 @@ function Showcase({ faces, signup }: { faces: Artist[]; signup: boolean }) {
           <Logo />
         </Link>
         <div>
-          <h2 className="text-[44px] leading-[1.12] font-black tracking-[-0.025em] xl:text-[56px]">
+          <h2 className="text-[44px] leading-[1.3] font-black tracking-[-0.01em] xl:text-[56px]">
             {signup ? (
               <>
                 Nhạc Việt hay,

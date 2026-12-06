@@ -56,7 +56,7 @@ export function PageHeader({
           {titleNode ?? (
             <h1
               onClick={onTitleClick}
-              className={`my-3 line-clamp-2 leading-[1.12] font-black tracking-[-0.02em] title-shadow ${size} ${onTitleClick ? 'cursor-pointer' : ''}`}
+              className={`my-3 line-clamp-2 leading-[1.3] font-black tracking-[-0.01em] title-shadow ${size} ${onTitleClick ? 'cursor-pointer' : ''}`}
             >
               {title}
             </h1>

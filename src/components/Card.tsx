@@ -56,7 +56,7 @@ export function Shelf({
       <div className="mb-3 flex items-end justify-between gap-4 px-4 md:px-7">
         <div className="min-w-0">
           {subtitle && <div className="mb-1 truncate text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">{subtitle}</div>}
-          <h2 className="truncate text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">
+          <h2 className="truncate text-[22px] font-extrabold tracking-[-0.01em] md:text-[26px]">
             {to ? (
               <Link to={to} className="transition hover:text-accent">
                 {title}
@@ -232,7 +232,7 @@ export function HeroBanner({
           {eyebrow}
         </div>
         <Link to={item.to}>
-          <h2 className="line-clamp-2 text-4xl leading-[1.12] font-black tracking-[-0.02em] title-shadow hover:underline md:text-6xl xl:text-7xl">
+          <h2 className="line-clamp-2 text-4xl leading-[1.3] font-black tracking-[-0.01em] title-shadow hover:underline md:text-6xl xl:text-7xl">
             {item.title}
           </h2>
         </Link>
@@ -293,7 +293,7 @@ export function GenreTile({
       className={`group lift relative isolate block overflow-hidden rounded-2xl p-4 ring-1 ring-white/10 ring-inset ${className}`}
       style={{ background: `linear-gradient(140deg, ${color}, color-mix(in srgb, ${color} 35%, var(--color-canvas)))` }}
     >
-      <div className="relative z-10 text-lg leading-tight font-extrabold tracking-[-0.02em] md:text-xl">{name}</div>
+      <div className="relative z-10 text-lg leading-tight font-extrabold tracking-[-0.01em] md:text-xl">{name}</div>
       {count && <div className="relative z-10 mt-1 text-xs font-medium text-white/70">{count}</div>}
       {cover?.image && (
         <img

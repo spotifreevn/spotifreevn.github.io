@@ -129,7 +129,7 @@ function BlendView({ blend }: { blend: Blend }) {
       )}
 
       <section className="mt-10 px-4 md:px-7">
-        <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em]">Thành viên</h2>
+        <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em]">Thành viên</h2>
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {blend.members.map((m, i) => {
             const count = mix.filter((t) => t.from.includes(m.userId)).length

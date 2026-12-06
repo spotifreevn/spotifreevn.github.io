@@ -51,7 +51,7 @@ export default function GenrePage() {
         <span className="relative inline-block rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
           Thể loại
         </span>
-        <h1 className="fade-up relative mt-3 max-w-[60%] text-5xl leading-[1.05] font-black tracking-[-0.025em] title-shadow md:text-7xl xl:text-[96px]">
+        <h1 className="fade-up relative mt-3 max-w-[60%] text-5xl leading-[1.25] font-black tracking-[-0.01em] title-shadow md:text-7xl xl:text-[96px]">
           {genre.name}
         </h1>
         <div className="relative mt-3 text-sm text-white/85">

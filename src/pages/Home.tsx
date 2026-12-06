@@ -77,7 +77,7 @@ export default function Home() {
       <div className="relative px-4 pt-20 md:px-7">
         <header className="fade-up mb-5">
           <div className="text-[13px] font-semibold text-white/60 first-letter:uppercase">{today}</div>
-          <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.02em] md:text-[46px]">{greeting()}</h1>
+          <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.01em] md:text-[46px]">{greeting()}</h1>
         </header>
 
         <div className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
@@ -156,7 +156,7 @@ export default function Home() {
         {vnGenres.length > 0 && (
           <section className="mb-11 px-4 md:px-7">
             <div className="mb-1 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Theo tâm trạng</div>
-            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">Khám phá thể loại</h2>
+            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em] md:text-[26px]">Khám phá thể loại</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
               {vnGenres.map((g) => (
                 <GenreTile

@@ -111,7 +111,7 @@ export function GenreCover({ genreId, className = '' }: { genreId: string; class
           className="absolute -right-[12%] -bottom-[6%] h-[62%] w-[62%] rotate-[22deg] shadow-[0_4px_20px_rgba(0,0,0,0.5)]"
         />
       )}
-      <span className="absolute top-[9%] left-[9%] right-[9%] text-[13cqw] leading-[1.05] font-extrabold tracking-tight">{g.name}</span>
+      <span className="absolute top-[9%] left-[9%] right-[9%] text-[13cqw] leading-[1.25] font-extrabold tracking-tight">{g.name}</span>
     </div>
   )
 }

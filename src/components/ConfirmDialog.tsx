@@ -101,7 +101,7 @@ export function ConfirmHost() {
             )}
           </div>
 
-          <h2 id="confirm-title" className="mt-5 text-[22px] leading-tight font-extrabold tracking-[-0.02em]">
+          <h2 id="confirm-title" className="mt-5 text-[22px] leading-tight font-extrabold tracking-[-0.01em]">
             {req.title}
           </h2>
           <div id="confirm-message" className="mt-2 text-[15px] leading-relaxed text-white/75">

@@ -30,7 +30,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="px-4 pt-20 pb-10 md:px-7">
-      <h1 className="text-4xl font-black tracking-[-0.02em] md:text-5xl">Có gì mới</h1>
+      <h1 className="text-4xl font-black tracking-[-0.01em] md:text-5xl">Có gì mới</h1>
       <p className="mt-2 text-subdued">Bản phát hành mới từ nghệ sĩ bạn theo dõi, nhạc mới trên Spotifree và tin cập nhật của ứng dụng.</p>
 
       <div role="tablist" className="mt-6 flex gap-2">
