@@ -1,9 +1,24 @@
-import { Eye, EyeOff, Loader2, MailCheck } from 'lucide-react'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  HeartHandshake,
+  Loader2,
+  Lock,
+  Mail,
+  MailCheck,
+  MonitorSmartphone,
+  UserRound,
+} from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Logo } from '../components/Logo'
+import { featuredArtists } from '../data/catalog'
 import { supabase } from '../lib/supabase'
 import { signIn, signUp, useAuth } from '../store/auth'
+import type { Artist } from '../types'
 
 /** /login and /signup: member accounts, so a listener's library follows them to every device. */
 export default function AuthPage() {
@@ -19,9 +34,13 @@ export default function AuthPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
+  const [capsLock, setCapsLock] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [checkEmail, setCheckEmail] = useState(false)
+
+  // Artists with a photo, for the showcase (the catalog is loaded before the app draws).
+  const faces = useMemo(() => featuredArtists.filter((a) => a.cover.image).slice(0, 12), [])
 
   // Signed in (now or already): back to where they came from.
   useEffect(() => {
@@ -54,144 +73,322 @@ export default function AuthPage() {
     setBusy(false)
   }
 
+  const onPasswordKey = (e: KeyboardEvent<HTMLInputElement>) => setCapsLock(e.getModifierState('CapsLock'))
+
   return (
     <div className="scroll-area relative isolate h-full overflow-y-auto bg-canvas">
       <div className="aurora" aria-hidden />
-      <div className="mx-auto flex min-h-full max-w-md flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10">
-        <Link to="/" aria-label="Về trang chủ Spotifree" className="self-start">
-          <Logo />
-        </Link>
+      <div className="flex min-h-full gap-3 lg:p-3">
+        <Showcase faces={faces} signup={signup} />
 
-        <main className="my-auto pt-10">
-          {!supabase ? (
-            <Panel>
-              <h1 className="text-2xl font-black tracking-tight">Chưa mở tài khoản</h1>
-              <p className="mt-2 text-subdued">Spotifree chưa kết nối máy chủ tài khoản. Bạn vẫn nghe nhạc bình thường được.</p>
-            </Panel>
-          ) : checkEmail ? (
-            <Panel>
-              <MailCheck size={40} className="text-accent" aria-hidden />
-              <h1 className="mt-4 text-2xl font-black tracking-tight">Kiểm tra email của bạn</h1>
-              <p className="mt-2 text-subdued">
-                Spotifree đã gửi liên kết xác nhận tới <b className="text-white">{email.trim()}</b>. Bấm vào liên kết đó rồi quay lại đăng
-                nhập.
-              </p>
-              <Link to="/login" state={state} className={primaryBtn + ' mt-6 w-full'}>
-                Tới trang đăng nhập
-              </Link>
-            </Panel>
-          ) : (
-            <Panel>
-              <h1 className="text-[28px] leading-tight font-black tracking-tight md:text-[32px]">
-                {signup
-                  ? toListen
-                    ? 'Đăng ký miễn phí để bắt đầu nghe'
-                    : 'Đăng ký Spotifree'
-                  : toListen
-                    ? 'Đăng nhập để nghe nhạc'
-                    : 'Đăng nhập vào Spotifree'}
-              </h1>
-              <p className="mt-2 mb-7 text-subdued">
-                {signup
-                  ? 'Chỉ thành viên mới nghe được nhạc trên Spotifree. Miễn phí, chỉ mất một phút: bài hát đã thích và danh sách phát được lưu vào tài khoản, mở trên máy nào cũng thấy.'
-                  : 'Nghe nhạc và mở thư viện của bạn trên máy này.'}
-              </p>
+        <div className="flex min-h-full min-w-0 flex-1 flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-8 sm:px-8">
+          <div className="flex items-center justify-between">
+            <Link to="/" aria-label="Về trang chủ Spotifree" className="lg:invisible">
+              <Logo />
+            </Link>
+            <Link
+              to={back}
+              className="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
+            >
+              <ArrowLeft size={16} /> Quay lại
+            </Link>
+          </div>
 
-              <form onSubmit={submit}>
-                {signup && (
-                  <Field label="Tên hiển thị">
-                    <input
-                      required
-                      maxLength={40}
-                      autoComplete="nickname"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className={inputCls}
-                      placeholder="Tên bạn muốn hiện trên Spotifree"
-                    />
-                  </Field>
-                )}
-                <Field label="Email">
-                  <input
-                    type="email"
-                    required
-                    autoComplete={signup ? 'email' : 'username'}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className={inputCls}
-                    placeholder="ten@email.com"
-                  />
-                </Field>
-                <Field label="Mật khẩu" hint={signup ? 'Ít nhất 6 ký tự.' : undefined}>
-                  <div className="relative">
-                    <input
-                      type={show ? 'text' : 'password'}
-                      required
-                      minLength={signup ? 6 : undefined}
-                      autoComplete={signup ? 'new-password' : 'current-password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={inputCls + ' pr-12'}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShow(!show)}
-                      aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                      aria-pressed={show}
-                      className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-subdued hover:text-white"
-                    >
-                      {show ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </Field>
-
-                {error && (
-                  <p role="alert" className="mb-4 rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">
-                    {error}
-                  </p>
-                )}
-
-                <button disabled={busy} className={primaryBtn + ' mt-2 w-full'}>
-                  {busy && <Loader2 size={18} className="animate-spin" />}
-                  {signup ? 'Đăng ký' : 'Đăng nhập'}
-                </button>
-              </form>
-
-              <div className="my-7 h-px bg-white/10" />
-              <p className="text-center text-subdued">
-                {signup ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
-                <Link
-                  to={signup ? '/login' : '/signup'}
-                  state={state}
-                  replace
-                  className="font-bold text-white underline-offset-4 hover:text-accent hover:underline"
-                >
-                  {signup ? 'Đăng nhập' : 'Đăng ký Spotifree'}
+          <main className="mx-auto my-auto w-full max-w-[400px] py-10">
+            {!supabase ? (
+              <>
+                <h1 className="text-[28px] leading-tight font-black tracking-[-0.03em]">Chưa mở tài khoản</h1>
+                <p className="mt-2 text-subdued">Spotifree chưa kết nối máy chủ tài khoản. Bạn vẫn nghe nhạc bình thường được.</p>
+              </>
+            ) : checkEmail ? (
+              <div className="fade-up text-center">
+                <span className="bg-brand mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] text-on-accent shadow-glow">
+                  <MailCheck size={30} aria-hidden />
+                </span>
+                <h1 className="mt-6 text-[28px] leading-tight font-black tracking-[-0.03em]">Kiểm tra email của bạn</h1>
+                <p className="mt-3 text-[15px] leading-relaxed text-subdued">
+                  Spotifree đã gửi liên kết xác nhận tới <b className="text-white">{email.trim()}</b>. Bấm vào liên kết đó rồi quay lại đăng
+                  nhập.
+                </p>
+                <p className="mt-2 text-xs text-white/45">Không thấy thư? Xem thử trong mục Thư rác (Spam).</p>
+                <Link to="/login" state={state} className={primaryBtn + ' mt-8 w-full'}>
+                  Tới trang đăng nhập <ArrowRight size={18} />
                 </Link>
-              </p>
-            </Panel>
-          )}
-        </main>
+              </div>
+            ) : (
+              <>
+                <Faces faces={faces} />
+                <ModeSwitch signup={signup} state={state} />
+
+                <div key={signup ? 'up' : 'in'} className="fade-up">
+                  <h1 className="mt-8 text-[30px] leading-[1.1] font-black tracking-[-0.035em] md:text-[34px]">
+                    {signup
+                      ? toListen
+                        ? 'Đăng ký để bắt đầu nghe'
+                        : 'Tạo tài khoản miễn phí'
+                      : toListen
+                        ? 'Đăng nhập để nghe nhạc'
+                        : 'Chào mừng trở lại'}
+                  </h1>
+                  <p className="mt-2 text-[15px] leading-relaxed text-subdued">
+                    {signup
+                      ? 'Chỉ mất một phút. Bài hát đã thích và danh sách phát theo bạn tới mọi thiết bị.'
+                      : 'Đăng nhập để mở thư viện và nghe tiếp những bài bạn yêu thích.'}
+                  </p>
+
+                  <form onSubmit={submit} className="mt-7 space-y-4">
+                    {signup && (
+                      <Field label="Tên hiển thị" icon={<UserRound size={18} />}>
+                        <input
+                          required
+                          maxLength={40}
+                          autoComplete="nickname"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          className={inputCls}
+                          placeholder="Tên bạn muốn hiện trên Spotifree"
+                        />
+                      </Field>
+                    )}
+                    <Field label="Email" icon={<Mail size={18} />}>
+                      <input
+                        type="email"
+                        required
+                        autoComplete={signup ? 'email' : 'username'}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={inputCls}
+                        placeholder="ten@email.com"
+                      />
+                    </Field>
+                    <Field
+                      label="Mật khẩu"
+                      icon={<Lock size={18} />}
+                      after={
+                        <button
+                          type="button"
+                          onClick={() => setShow(!show)}
+                          aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          aria-pressed={show}
+                          className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-subdued transition hover:bg-white/[0.06] hover:text-white"
+                        >
+                          {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      }
+                    >
+                      <input
+                        type={show ? 'text' : 'password'}
+                        required
+                        minLength={signup ? 6 : undefined}
+                        autoComplete={signup ? 'new-password' : 'current-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        onKeyUp={onPasswordKey}
+                        onKeyDown={onPasswordKey}
+                        onBlur={() => setCapsLock(false)}
+                        className={inputCls + ' pr-12'}
+                        placeholder={signup ? 'Ít nhất 6 ký tự' : 'Mật khẩu của bạn'}
+                      />
+                    </Field>
+                    {capsLock && <p className="-mt-2 text-xs font-semibold text-accent">Caps Lock đang bật</p>}
+                    {signup && password && <Strength password={password} />}
+
+                    {error && (
+                      <p
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-2xl bg-red-500/[0.12] px-4 py-3 text-sm text-red-200 ring-1 ring-red-400/20"
+                      >
+                        <AlertCircle size={18} className="mt-px shrink-0" />
+                        {error}
+                      </p>
+                    )}
+
+                    <button disabled={busy} className={primaryBtn + ' w-full'}>
+                      {busy ? <Loader2 size={18} className="animate-spin" /> : null}
+                      {signup ? 'Tạo tài khoản' : 'Đăng nhập'}
+                      {!busy && <ArrowRight size={18} />}
+                    </button>
+                  </form>
+
+                  <p className="mt-6 text-center text-sm text-subdued">
+                    {signup ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
+                    <Link
+                      to={signup ? '/login' : '/signup'}
+                      state={state}
+                      replace
+                      className="font-bold text-white underline-offset-4 hover:text-accent hover:underline"
+                    >
+                      {signup ? 'Đăng nhập' : 'Đăng ký miễn phí'}
+                    </Link>
+                  </p>
+                </div>
+              </>
+            )}
+          </main>
+
+          <p className="text-center text-xs text-white/40">
+            Miễn phí · Phi lợi nhuận · Không bán dữ liệu ·{' '}
+            <Link to="/copyright" className="underline-offset-2 hover:text-white hover:underline">
+              Bản quyền
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   )
 }
 
-function Panel({ children }: { children: ReactNode }) {
-  return <div className="rounded-[28px] bg-surface/80 p-7 ring-1 ring-white/10 backdrop-blur-xl md:p-9">{children}</div>
+/** Phones and small windows (no showcase): a few artists' faces and names above the form. */
+function Faces({ faces }: { faces: Artist[] }) {
+  if (faces.length < 3) return null
+  const shown = faces.slice(0, 4)
+  return (
+    <div className="mb-6 flex items-center gap-3 lg:hidden">
+      <div className="flex -space-x-3">
+        {shown.map((a) => (
+          <img key={a.id} src={a.cover.image} alt="" className="h-10 w-10 rounded-full object-cover ring-[3px] ring-canvas" />
+        ))}
+      </div>
+      <p className="min-w-0 text-[13px] leading-snug text-subdued">
+        <b className="text-white">
+          {shown
+            .slice(0, 2)
+            .map((a) => a.name)
+            .join(', ')}
+        </b>{' '}
+        và nhiều nghệ sĩ khác đang chờ bạn
+      </p>
+    </div>
+  )
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** Đăng nhập | Đăng ký, as one switch: the pill slides to the open one. */
+function ModeSwitch({ signup, state }: { signup: boolean; state: unknown }) {
+  const tab = (active: boolean) =>
+    `relative z-10 flex h-11 flex-1 items-center justify-center rounded-full text-[15px] font-bold transition-colors ${
+      active ? 'text-on-accent' : 'text-subdued hover:text-white'
+    }`
   return (
-    <label className="mb-4 block">
-      <span className="mb-1.5 block text-sm font-bold">{label}</span>
+    <nav aria-label="Đăng nhập hoặc đăng ký" className="relative flex rounded-full bg-white/[0.05] p-1 ring-1 ring-white/[0.08]">
+      <span
+        aria-hidden
+        className={`bg-brand absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full shadow-glow transition-transform duration-300 ease-[cubic-bezier(0.2,0.9,0.25,1)] ${
+          signup ? 'translate-x-full' : ''
+        }`}
+      />
+      <Link to="/login" state={state} replace aria-current={!signup ? 'page' : undefined} className={tab(!signup)}>
+        Đăng nhập
+      </Link>
+      <Link to="/signup" state={state} replace aria-current={signup ? 'page' : undefined} className={tab(signup)}>
+        Đăng ký
+      </Link>
+    </nav>
+  )
+}
+
+/** Left half on large screens: real artists from the catalog drifting by, and what Spotifree is. */
+function Showcase({ faces, signup }: { faces: Artist[]; signup: boolean }) {
+  // Three columns of photos (repeated so the drift loops without a gap).
+  const columns = [0, 1, 2].map((c) => {
+    const list = faces.filter((_, i) => i % 3 === c)
+    return list.length ? [...list, ...list, ...list] : []
+  })
+  return (
+    <aside className="sticky top-3 hidden h-[calc(100dvh/var(--zoom)-1.5rem)] w-[46%] max-w-[680px] shrink-0 self-start overflow-hidden rounded-[var(--radius-panel)] bg-surface ring-1 ring-white/[0.06] lg:block">
+      <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_20%_0%,color-mix(in_srgb,var(--color-accent)_28%,transparent),transparent_70%),radial-gradient(70%_60%_at_100%_100%,color-mix(in_srgb,var(--color-accent-2)_26%,transparent),transparent_70%)]" />
+
+      {faces.length > 0 && (
+        <div className="absolute inset-0 flex -rotate-[8deg] scale-125 gap-4 opacity-55" aria-hidden>
+          {columns.map((col, c) => (
+            <div key={c} className={`flex flex-1 flex-col gap-4 ${c === 1 ? 'auth-drift-down' : 'auth-drift-up'}`}>
+              {col.map((a, i) => (
+                <img key={i} src={a.cover.image} alt="" loading="lazy" className="aspect-square w-full rounded-[28px] object-cover" />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-canvas)_55%,transparent)_0%,transparent_30%,color-mix(in_srgb,var(--color-canvas)_70%,transparent)_58%,var(--color-canvas)_100%)]" />
+
+      <div className="relative flex h-full flex-col justify-between p-10 xl:p-12">
+        <Link to="/" aria-label="Về trang chủ Spotifree" className="self-start">
+          <Logo />
+        </Link>
+        <div>
+          <h2 className="text-[44px] leading-[1.02] font-black tracking-[-0.045em] xl:text-[56px]">
+            {signup ? (
+              <>
+                Nhạc Việt hay,
+                <br />
+                <span className="text-brand">nghe miễn phí.</span>
+              </>
+            ) : (
+              <>
+                Giai điệu của bạn
+                <br />
+                <span className="text-brand">vẫn đang chờ.</span>
+              </>
+            )}
+          </h2>
+          <ul className="mt-7 flex flex-wrap gap-2">
+            <Perk icon={<HeartHandshake size={15} />}>Miễn phí, phi lợi nhuận</Perk>
+            <Perk icon={<MonitorSmartphone size={15} />}>Web, điện thoại, Windows</Perk>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  )
+}
+
+function Perk({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2 rounded-full bg-white/[0.08] px-3.5 py-2 text-sm font-semibold text-white/90 ring-1 ring-white/10 backdrop-blur-md">
+      <span className="text-accent">{icon}</span>
       {children}
-      {hint && <span className="mt-1.5 block text-xs text-subdued">{hint}</span>}
+    </li>
+  )
+}
+
+function Field({ label, icon, after, children }: { label: string; icon: ReactNode; after?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[13px] font-bold text-white/85">{label}</span>
+      <span className="group relative block">
+        <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-white/40 transition group-focus-within:text-accent">
+          {icon}
+        </span>
+        {children}
+        {after}
+      </span>
     </label>
   )
 }
 
+/** A quick look at how strong a new password is: length and variety of characters. */
+function Strength({ password }: { password: string }) {
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(password)).length
+  const score = password.length < 6 ? 0 : password.length >= 10 && kinds >= 3 ? 3 : password.length >= 8 && kinds >= 2 ? 2 : 1
+  const [label, color] = (
+    [
+      ['Quá ngắn', 'bg-red-400'],
+      ['Tạm được', 'bg-amber-400'],
+      ['Khá mạnh', 'bg-accent'],
+      ['Rất mạnh', 'bg-jade'],
+    ] as const
+  )[score]
+  return (
+    <div className="-mt-1 flex items-center gap-3" aria-live="polite">
+      <div className="flex flex-1 gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${i < Math.max(score, 1) ? color : 'bg-white/10'}`} />
+        ))}
+      </div>
+      <span className="w-[68px] text-right text-xs font-semibold text-subdued">{label}</span>
+    </div>
+  )
+}
+
 const inputCls =
-  'h-12 w-full rounded-xl bg-elevated px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/35 hover:ring-white/20 focus:ring-2 focus:ring-accent'
+  'h-[52px] w-full rounded-2xl bg-white/[0.05] pr-4 pl-11 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:ring-white/20 focus:bg-white/[0.07] focus:ring-2 focus:ring-accent'
 const primaryBtn =
-  'bg-brand flex h-12 items-center justify-center gap-2 rounded-full px-6 font-bold text-on-accent transition enabled:hover:brightness-110 hover:brightness-110 disabled:opacity-60'
+  'bg-brand flex h-[52px] items-center justify-center gap-2 rounded-full px-6 text-[15px] font-bold text-on-accent shadow-glow transition enabled:hover:brightness-110 enabled:active:scale-[0.98] hover:brightness-110 disabled:opacity-60'

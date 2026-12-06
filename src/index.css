@@ -466,3 +466,25 @@ html[data-motion='reduce'] *::after {
     animation: none;
   }
 }
+
+/* Sign-in showcase: columns of artist photos drifting slowly (each column repeats its photos 3×). */
+@keyframes auth-drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-33.333%);
+  }
+}
+.auth-drift-up {
+  animation: auth-drift 60s linear infinite;
+}
+.auth-drift-down {
+  animation: auth-drift 70s linear infinite reverse;
+}
+
+/* Edge's own "show password" eye: Spotifree's fields have their own. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
