@@ -5,7 +5,7 @@ import { useCoverColor } from '../lib/color'
 import { formatPlays } from '../lib/plays'
 import { clampPanel, PANEL, useLayout } from '../store/layout'
 import { useLibrary } from '../store/library'
-import { usePlayer, useProgress, useUpNext } from '../store/player'
+import { usePlayer, usePlayingFrom, useProgress, useUpNext } from '../store/player'
 import { useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { ArtistLinks } from './ArtistLinks'
@@ -16,7 +16,7 @@ import { VideoSlot } from './Video'
 
 export function NowPlayingPanel() {
   const currentId = usePlayer((s) => s.currentId)
-  const context = usePlayer((s) => s.context)
+  const from = usePlayingFrom()
   const track = useTrack(currentId)
   const upNext = useTrack(useUpNext())
   const artist = track?.artistId ? artistById[track.artistId] : undefined
@@ -46,8 +46,8 @@ export function NowPlayingPanel() {
       >
         <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 backdrop-blur-xl">
           <div className="min-w-0">
-            <div className="text-[10px] font-bold tracking-[0.18em] text-white/55 uppercase">Đang phát từ</div>
-            <div className="truncate text-sm font-bold">{context?.name ?? 'Spotifree'}</div>
+            <div className="text-[10px] font-bold tracking-[0.18em] text-white/55 uppercase">{from.label}</div>
+            <div className="truncate text-sm font-bold">{from.name}</div>
           </div>
           <button
             aria-label="Đóng"

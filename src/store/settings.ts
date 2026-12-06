@@ -12,6 +12,8 @@ interface Settings {
   reduceMotion: boolean
   /** Chế độ nghe riêng tư: nothing played is added to "Gần đây" or counted as this listener. */
   privateSession: boolean
+  /** Tự động phát: when a list ends (repeat off), keep going with similar songs. */
+  autoplay: boolean
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -22,6 +24,7 @@ export const useSettings = create<Settings>()(
       highContrast: false,
       reduceMotion: false,
       privateSession: false,
+      autoplay: true,
       set: (patch) => set(patch),
     }),
     { name: 'spotifree-settings', partialize: ({ set: _set, ...rest }) => rest },

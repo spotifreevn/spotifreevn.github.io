@@ -10,6 +10,7 @@ import { useAuth } from './auth'
 import { useSettings } from './settings'
 import { supabase } from '../lib/supabase'
 import { currentPath, navigateTo } from '../lib/nav'
+import { albumById, tracks as catalogTracks } from '../data/catalog'
 
 /** Plays local files, Creative Commons tracks and 30-second previews. */
 export const audio = new Audio()
@@ -37,6 +38,8 @@ interface PlayerState {
   userQueue: string[]
   currentId: string | null
   context: PlayContext | null
+  /** Where Tự động phát's songs start in the queue, once the list has run out. */
+  autoFrom: number | null
   shuffle: boolean
   repeat: RepeatMode
   volume: number
@@ -206,6 +209,7 @@ export const usePlayer = create<PlayerState>()(
       userQueue: [],
       currentId: null,
       context: null,
+      autoFrom: null,
       shuffle: false,
       repeat: 'off',
       volume: 0.7,
@@ -217,7 +221,7 @@ export const usePlayer = create<PlayerState>()(
         const start = startIndex ?? (shuffle ? Math.floor(Math.random() * ids.length) : 0)
         const queue = shuffle ? [ids[start], ...shuffled(ids.filter((_, i) => i !== start))] : [...ids]
         const index = shuffle ? 0 : start
-        set({ baseQueue: [...ids], queue, index, currentId: queue[index], context })
+        set({ baseQueue: [...ids], queue, index, currentId: queue[index], context, autoFrom: null })
         load(queue[index], true)
         if (RECENT_TYPES.includes(context.type) && !useSettings.getState().privateSession) useLibrary.getState().pushRecent(context)
       },
@@ -272,7 +276,23 @@ export const usePlayer = create<PlayerState>()(
         if (!s.queue.length) return
         const index = s.index + 1
         if (index >= s.queue.length) {
-          // End of the context: wrap around, and only keep playing when repeat is on.
+          // Tự động phát: the list is over, so carry on with similar songs instead of stopping.
+          if (auto && s.repeat === 'off' && useSettings.getState().autoplay) {
+            const more = similarTracks(s.queue)
+            if (more.length) {
+              set({
+                queue: [...s.queue, ...more],
+                baseQueue: [...s.baseQueue, ...more],
+                index,
+                currentId: more[0],
+                autoFrom: s.autoFrom ?? index,
+              })
+              load(more[0], true)
+              toast('Hết danh sách: đang tự động phát các bài tương tự')
+              return
+            }
+          }
+          // Otherwise wrap around, and only keep playing when repeat is on.
           set({ index: 0, currentId: s.queue[0] })
           load(s.queue[0], s.repeat !== 'off')
           return
@@ -331,9 +351,9 @@ export const usePlayer = create<PlayerState>()(
         if (shuffle) {
           const at = s.baseQueue.indexOf(cur)
           const rest = s.baseQueue.filter((_, i) => i !== at)
-          set({ shuffle, queue: [cur, ...shuffled(rest)], index: 0 })
+          set({ shuffle, queue: [cur, ...shuffled(rest)], index: 0, autoFrom: null })
         } else {
-          set({ shuffle, queue: [...s.baseQueue], index: Math.max(0, s.baseQueue.indexOf(cur)) })
+          set({ shuffle, queue: [...s.baseQueue], index: Math.max(0, s.baseQueue.indexOf(cur)), autoFrom: null })
         }
       },
 
@@ -369,6 +389,7 @@ export const usePlayer = create<PlayerState>()(
         userQueue: s.userQueue,
         currentId: s.currentId,
         context: s.context,
+        autoFrom: s.autoFrom,
         shuffle: s.shuffle,
         repeat: s.repeat,
         volume: s.volume,
@@ -377,6 +398,39 @@ export const usePlayer = create<PlayerState>()(
     },
   ),
 )
+
+/**
+ * Songs to play after a list ends: same artists first, then the same genre, then
+ * anything else, skipping what was just played. When everything has been played,
+ * the same songs again in a new order.
+ */
+function similarTracks(played: string[], count = 20): string[] {
+  const done = new Set(played)
+  const seeds = played.map((id) => getTrack(id)).filter((t): t is Track => !!t)
+  const artistsPlayed = new Set(seeds.flatMap((t) => t.artistIds ?? [t.artistId]))
+  const genresPlayed = new Set(seeds.map((t) => t.albumId && albumById[t.albumId]?.genre).filter(Boolean))
+  const score = (t: Track) =>
+    ((t.artistIds ?? [t.artistId]).some((a) => artistsPlayed.has(a)) ? 4 : 0) +
+    (t.albumId && genresPlayed.has(albumById[t.albumId]?.genre) ? 2 : 0) +
+    Math.random()
+  const fresh = catalogTracks
+    .filter((t) => !done.has(t.id) && (t.src || t.youtubeId))
+    .map((t) => ({ id: t.id, s: score(t) }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, count)
+    .map((x) => x.id)
+  if (fresh.length) return fresh
+  // Nothing new left: replay the list shuffled, not starting with the song that just ended.
+  const again = shuffled([...new Set(played)].filter((id) => id !== played[played.length - 1]))
+  return again.length ? again : played.slice(-1)
+}
+
+/** "Đang phát từ …" / "Tự động phát" heading for the now-playing views. */
+export function usePlayingFrom() {
+  const name = usePlayer((s) => s.context?.name ?? 'Spotifree')
+  const auto = usePlayer((s) => s.autoFrom !== null && s.index >= s.autoFrom && s.currentId === s.queue[s.index])
+  return auto ? { label: 'Tự động phát', name: `Bài tương tự ${name}` } : { label: 'Đang phát từ', name }
+}
 
 /** Next track that will play, for "Tiếp theo" displays. */
 export function useUpNext() {

@@ -14,6 +14,7 @@ import {
   Megaphone,
   MessageCircleQuestion,
   Pencil,
+  Radio,
   Settings,
   Sparkles,
   UserRoundCog,
@@ -391,7 +392,7 @@ export function RecentPage() {
 
 export function SettingsPage() {
   const user = useAuth((s) => s.user)
-  const { privateSession, set } = useSettings()
+  const { privateSession, autoplay, set } = useSettings()
   return (
     <div>
       <SimpleHeader
@@ -406,6 +407,14 @@ export function SettingsPage() {
           <DisplayControls />
         </Card>
         <div className="space-y-4">
+          <Card title="Phát nhạc" icon={<Radio size={17} />}>
+            <Toggle
+              label="Tự động phát"
+              hint="Hết danh sách thì tự phát tiếp các bài tương tự, nhạc không bị dừng"
+              checked={autoplay}
+              onChange={(v) => set({ autoplay: v })}
+            />
+          </Card>
           <Card title="Quyền riêng tư" icon={<EyeOff size={17} />}>
             <Toggle
               label="Chế độ nghe riêng tư"

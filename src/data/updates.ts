@@ -10,8 +10,10 @@ export const UPDATES: Update[] = [
   {
     version: '0.16.0',
     date: '2026-12-06',
-    title: 'Nút thông báo',
+    title: 'Nút thông báo và Tự động phát',
     items: [
+      'Tự động phát: hết danh sách thì nhạc không dừng mà phát tiếp các bài tương tự (tắt được trong Cài đặt).',
+      'Sắp xếp danh sách bài hát theo tên A→Z / Z→A, nghệ sĩ, lượt nghe, độ dài…',
       'Chuông ở thanh trên cùng: báo ngay khi nghệ sĩ bạn theo dõi ra bài mới.',
       'Trang Có gì mới: nhạc mới trên Spotifree và tin cập nhật của ứng dụng, lưu hoặc phát ngay.',
     ],

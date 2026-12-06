@@ -1,22 +1,9 @@
-import {
-  ChevronDown,
-  Compass,
-  House,
-  Library,
-  ListMusic,
-  Pause,
-  Play,
-  Repeat,
-  Repeat1,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-} from 'lucide-react'
+import { ChevronDown, Compass, House, Library, ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
-import { usePlayer, useProgress } from '../store/player'
+import { usePlayer, usePlayingFrom, useProgress } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { ArtistLinks, artistNames } from './ArtistLinks'
@@ -75,7 +62,9 @@ export function MiniPlayer() {
       <div
         onClick={() => useUi.setState({ fullPlayerOpen: true })}
         className="glass relative flex items-center gap-3 overflow-hidden rounded-2xl p-2 transition-colors duration-700"
-        style={{ backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${color} 60%, transparent), color-mix(in srgb, ${color} 25%, transparent))` }}
+        style={{
+          backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${color} 60%, transparent), color-mix(in srgb, ${color} 25%, transparent))`,
+        }}
       >
         <Cover spec={track.cover} eager className="h-11 w-11 rounded-xl" />
         <div className="min-w-0 flex-1">
@@ -100,7 +89,7 @@ export function MiniPlayer() {
 export function FullPlayer() {
   const open = useUi((s) => s.fullPlayerOpen)
   const currentId = usePlayer((s) => s.currentId)
-  const context = usePlayer((s) => s.context)
+  const from = usePlayingFrom()
   const shuffle = usePlayer((s) => s.shuffle)
   const repeat = usePlayer((s) => s.repeat)
   const track = useTrack(currentId)
@@ -133,8 +122,8 @@ export function FullPlayer() {
           <ChevronDown size={28} />
         </button>
         <div className="min-w-0 text-center">
-          <div className="text-[11px] tracking-widest text-white/70 uppercase">Đang phát từ</div>
-          <div className="truncate text-sm font-bold">{context?.name ?? 'Spotifree'}</div>
+          <div className="text-[11px] tracking-widest text-white/70 uppercase">{from.label}</div>
+          <div className="truncate text-sm font-bold">{from.name}</div>
         </div>
         <div className="w-10" />
       </div>
@@ -145,15 +134,9 @@ export function FullPlayer() {
           // Leave room for the small video under the cover when one is playing.
           style={{ maxWidth: track.youtubeId && source === 'youtube' ? 'max(140px, min(420px, calc(100dvh - 590px)))' : 420 }}
         >
-          <Cover
-            spec={track.cover}
-            eager
-            className="aspect-square w-full rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
-          />
+          <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]" />
         </div>
-        {track.youtubeId && source === 'youtube' && (
-          <VideoSlot z={45} className="h-[200px] w-[200px] shrink-0 rounded-lg" />
-        )}
+        {track.youtubeId && source === 'youtube' && <VideoSlot z={45} className="h-[200px] w-[200px] shrink-0 rounded-lg" />}
       </div>
 
       <div className="flex items-center justify-between gap-4">
