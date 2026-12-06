@@ -65,7 +65,7 @@ export default function ArtistPage() {
               Nghệ sĩ{genre && ` • ${genre.name}`}
             </span>
             <h1
-              className={`my-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] drop-shadow-lg ${
+              className={`my-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${
                 artist.name.length > 12
                   ? 'text-4xl md:text-5xl xl:text-6xl'
                   : artist.name.length > 7

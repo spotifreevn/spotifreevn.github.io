@@ -243,8 +243,16 @@ textarea {
     transform: none;
   }
 }
+/* "backwards": once played, nothing is left applied, so iPhones don't keep the
+   element on a separate layer (which made big titles flicker while scrolling). */
 .fade-up {
-  animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* Shadow behind big titles. A text-shadow, not filter: drop-shadow(): Safari on
+   iPhone redraws filtered text on every scroll frame, which looks like flicker. */
+.title-shadow {
+  text-shadow: 0 2px 4px rgb(0 0 0 / 0.18), 0 8px 24px rgb(0 0 0 / 0.28);
 }
 
 /* ---------- Accessibility ---------- */

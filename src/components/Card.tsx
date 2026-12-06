@@ -223,7 +223,7 @@ export function HeroBanner({
           {eyebrow}
         </div>
         <Link to={item.to}>
-          <h2 className="line-clamp-2 text-4xl leading-[1.02] font-black tracking-[-0.04em] drop-shadow-lg hover:underline md:text-6xl xl:text-7xl">
+          <h2 className="line-clamp-2 text-4xl leading-[1.02] font-black tracking-[-0.04em] title-shadow hover:underline md:text-6xl xl:text-7xl">
             {item.title}
           </h2>
         </Link>
