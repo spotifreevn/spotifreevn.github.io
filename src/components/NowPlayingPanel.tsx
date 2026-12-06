@@ -83,7 +83,7 @@ export function NowPlayingPanel() {
               </Link>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <span className="text-sm text-subdued">
-                  {artist.monthlyListeners !== undefined
+                  {artist.monthlyListeners
                     ? `${formatPlays(artist.monthlyListeners)} người nghe hằng tháng`
                     : `${tracksByArtist(artist.id).length} bài hát trên Spotifree`}
                 </span>

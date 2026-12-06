@@ -1,6 +1,6 @@
 import { BadgeCheck, ExternalLink, MoreHorizontal, Shuffle, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { OutlineButton, PlayButton } from '../components/Buttons'
 import { ContextCard, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
@@ -89,13 +89,13 @@ export default function ArtistPage() {
     .filter((x): x is ResolvedContext => !!x)
   const genre = genreById[artist.genre]
   const statLine =
-    listeners !== undefined
+    listeners
       ? `${formatCompact(listeners)} người nghe hằng tháng`
       : totalPlays > 0
         ? `${formatPlays(totalPlays)} lượt nghe`
         : `${all.length} bài hát • ${releases.newest.length} bản phát hành`
   const aboutImage = artist.cover.image ?? artist.banner
-  const showAbout = !!(artist.bio || listeners !== undefined) && !!aboutImage
+  const showAbout = !!(artist.bio || listeners) && !!aboutImage
 
   const chip = (value: DiscoFilter, label: string) => (
     <button
@@ -131,17 +131,14 @@ export default function ArtistPage() {
               <Cover spec={artist.cover} round eager className="h-36 w-36 ring-4 ring-[#0e0e14] md:h-48 md:w-48" />
             </div>
             <div className="fade-up min-w-0 text-center md:text-left" style={{ animationDelay: '60ms' }}>
-              {artist.verified ? (
-                <Verified className="justify-center md:justify-start" />
-              ) : (
-                <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
-                  Nghệ sĩ{genre && ` • ${genre.name}`}
-                </span>
-              )}
-              <h1 className={`my-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}>
+              <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
+                Nghệ sĩ{genre && ` • ${genre.name}`}
+              </span>
+              <h1 className={`mt-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}>
                 {artist.name}
               </h1>
-              <div className="text-[15px] font-medium text-white/85">{statLine}</div>
+              {artist.verified && <Verified className="mt-4 justify-center md:justify-start" />}
+              <div className={`text-[15px] font-medium text-white/85 ${artist.verified ? 'mt-2' : 'mt-3'}`}>{statLine}</div>
             </div>
           </div>
         </header>
@@ -153,6 +150,16 @@ export default function ArtistPage() {
           playing={playing}
           onClick={() => usePlayer.getState().playContextOrToggle(all.map((t) => t.id), context)}
         />
+        {latest && (
+          <Link
+            to={`/album/${latest.id}`}
+            title={`Bản phát hành mới nhất: ${latest.title}`}
+            aria-label={`Bản phát hành mới nhất: ${latest.title}`}
+            className="hidden shrink-0 rounded-[10px] p-[3px] ring-2 ring-white/25 transition hover:scale-105 hover:ring-white/60 sm:block"
+          >
+            <Cover spec={latest.cover} className="h-12 w-12 rounded-[7px]" />
+          </Link>
+        )}
         <button
           aria-label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'}
           aria-pressed={shuffle}
@@ -256,7 +263,7 @@ export default function ArtistPage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-5 md:p-8">
-                {listeners !== undefined && (
+                {!!listeners && (
                   <div className="text-[15px] font-bold md:text-lg">{formatPlays(listeners)} người nghe hằng tháng</div>
                 )}
                 {artist.bio && <p className="mt-2 line-clamp-3 max-w-[680px] text-sm text-white/85 md:text-[15px]">{artist.bio}</p>}
@@ -287,11 +294,11 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
       <img src={artist.banner} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
       <div className="fade-up w-full px-4 pt-28 pb-7 md:px-7 md:pb-8">
-        {artist.verified && <Verified />}
-        <h1 className={`my-2 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
+        <h1 className={`leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
           {artist.name}
         </h1>
-        <div className="title-shadow text-[15px] font-medium text-white/90">{statLine}</div>
+        {artist.verified && <Verified className="mt-4 md:mt-5" />}
+        <div className={`title-shadow text-[15px] font-medium text-white/90 md:text-base ${artist.verified ? 'mt-2.5' : 'mt-4'}`}>{statLine}</div>
       </div>
     </header>
   )
@@ -299,8 +306,8 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
 
 function Verified({ className = '' }: { className?: string }) {
   return (
-    <div className={`flex items-center gap-2 text-sm font-semibold ${className}`}>
-      <BadgeCheck size={24} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" strokeWidth={2.2} />
+    <div className={`title-shadow flex items-center gap-2 text-[15px] font-bold md:text-base ${className}`}>
+      <BadgeCheck size={30} className="shrink-0 text-[#0b2a1f] drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" fill="#8ef0c9" strokeWidth={2} aria-hidden />
       Nghệ sĩ đã xác minh
     </div>
   )
@@ -353,7 +360,7 @@ function AboutDialog({ artist, image, onClose }: { artist: Artist; image?: strin
         <div className="p-6 md:p-8">
           {artist.verified && <Verified className="mb-2" />}
           <h2 className="text-3xl font-black tracking-[-0.03em]">{artist.name}</h2>
-          {artist.monthlyListeners !== undefined && (
+          {!!artist.monthlyListeners && (
             <div className="mt-4">
               <div className="text-3xl font-extrabold">{formatPlays(artist.monthlyListeners)}</div>
               <div className="text-sm text-subdued">người nghe hằng tháng</div>
