@@ -537,9 +537,9 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
 
       {!isElectron && (
         <a
-          href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest"
-          target="_blank"
-          rel="noreferrer"
+          href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest/download/Spotifree-Setup.exe"
+          download="Spotifree-Setup.exe"
+          onClick={() => toast('Đang tải bộ cài Spotifree cho Windows…')}
           className={`glass-soft group m-3 mt-1 items-center gap-3 rounded-2xl p-3 transition hover:bg-white/[0.08] ${flexCls}`}
         >
           <span className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#04130d]">

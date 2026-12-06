@@ -39,7 +39,11 @@ PWA chỉ cài được khi web chạy trên HTTPS.
 
 ## Windows
 
-Tải bộ cài: **https://github.com/spotifreevn/spotifreevn.github.io/releases/latest** (tệp `Spotifree Setup x.y.z.exe`).
+Tải bộ cài (tải thẳng file .exe): **https://github.com/spotifreevn/spotifreevn.github.io/releases/latest/download/Spotifree-Setup.exe**
+
+Các bản cũ và ghi chú thay đổi: https://github.com/spotifreevn/spotifreevn.github.io/releases
+
+Mỗi lần phát hành, ngoài `Spotifree Setup x.y.z.exe` nhớ tải lên thêm một bản tên cố định `Spotifree-Setup.exe` để link trên luôn trỏ tới bản mới nhất.
 
 ```bash
 npm run desktop:start  # build rồi mở app

@@ -2,6 +2,7 @@ import { Download } from 'lucide-react'
 import { Link } from 'react-router'
 import { isElectron } from '../lib/platform'
 import { useAuth } from '../store/auth'
+import { toast } from '../store/ui'
 
 /** Links at the bottom of every page (computers only), like Spotify's footer. */
 export function SiteFooter() {
@@ -56,9 +57,9 @@ export function SiteFooter() {
         {!isElectron && (
           <div className="ml-auto">
             <a
-              href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest"
-              target="_blank"
-              rel="noreferrer"
+              href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest/download/Spotifree-Setup.exe"
+              download="Spotifree-Setup.exe"
+              onClick={() => toast('Đang tải bộ cài Spotifree cho Windows…')}
               className="glass-soft flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition hover:bg-white/10"
             >
               <Download size={16} /> Tải app cho Windows
