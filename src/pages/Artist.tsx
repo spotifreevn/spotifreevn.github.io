@@ -351,16 +351,19 @@ function nameSize(name: string, big = false) {
 
 /**
  * An artist's releases, newest first (by year, then by when they were added),
- * and "popular": the newest one, then the most played.
+ * and "popular": the albums in the order they came out (the first album first),
+ * then singles and EPs: the newest one, then the most played.
  */
 function discography(artistId: string) {
   const own = albumsByArtist(artistId)
+  // Uploads are listed newest first, so a bigger index means added earlier.
   const order = new Map(albums.map((a, i) => [a.id, i]))
   const newest = [...own].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
   const plays = (a: Album) => a.trackIds.reduce((n, t) => n + (catalogTrackById[t]?.plays ?? 0), 0)
-  const [first, ...rest] = newest
-  const popular = first ? [first, ...rest.sort((a, b) => plays(b) - plays(a) || b.trackIds.length - a.trackIds.length)] : []
-  return { newest, popular }
+  const fullAlbums = [...newest].filter((a) => a.type === 'Album').reverse()
+  const [first, ...rest] = newest.filter((a) => a.type !== 'Album')
+  const singles = first ? [first, ...rest.sort((a, b) => plays(b) - plays(a) || b.trackIds.length - a.trackIds.length)] : []
+  return { newest, popular: [...fullAlbums, ...singles] }
 }
 
 function AboutDialog({ artist, image, onClose }: { artist: Artist; image?: string; onClose: () => void }) {
