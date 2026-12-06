@@ -115,9 +115,14 @@ export const tracks: Track[] = raw.tracks.map((t) => ({
 
 export const catalogTrackById: Record<string, Track> = Object.fromEntries(tracks.map((t) => [t.id, t]))
 
-/** Biggest releases first. */
+/** The release's main artists: one, or all of them for a shared single / EP / album. */
+export const albumArtistIds = (a: Album) => a.artistIds ?? [a.artistId]
+/** "A" or "A, B & C". */
+export const albumArtistName = (a: Album) => a.artistName ?? artistById[a.artistId]?.name ?? ''
+
+/** Biggest releases first, shared releases included (they're the artist's own too). */
 export const albumsByArtist = (artistId: string) =>
-  albums.filter((a) => a.artistId === artistId).sort((a, b) => b.trackIds.length - a.trackIds.length)
+  albums.filter((a) => albumArtistIds(a).includes(artistId)).sort((a, b) => b.trackIds.length - a.trackIds.length)
 
 /** An artist's tracks: their own albums in order, then songs they're featured on. */
 export const tracksByArtist = (artistId: string) => {

@@ -6,13 +6,13 @@ import {
   artistsByGenre,
   ccGenres,
   featuredAlbums,
-  artistById,
   featuredArtists,
   genreById,
   latestAlbums,
   tracksByArtist,
   tracksByGenre,
   vnGenres,
+  albumArtistName,
 } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { greeting } from '../lib/format'
@@ -67,11 +67,7 @@ export default function Home() {
       .slice(0, 8)
   }, [recent, playlists, artistsToday])
 
-  const heroItem = hero
-    ? resolve(artistCtx(hero.id, hero.name))
-    : heroAlbum
-      ? resolve(albumCtx(heroAlbum.id, heroAlbum.title))
-      : null
+  const heroItem = hero ? resolve(artistCtx(hero.id, hero.name)) : heroAlbum ? resolve(albumCtx(heroAlbum.id, heroAlbum.title)) : null
 
   const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -115,7 +111,7 @@ export default function Home() {
                 item={heroItem}
                 cover={heroAlbum!.cover}
                 eyebrow="Album nổi bật hôm nay"
-                description={`${artistById[heroAlbum!.artistId]?.name} • ${heroAlbum!.trackIds.length} bài hát`}
+                description={`${albumArtistName(heroAlbum!)} • ${heroAlbum!.trackIds.length} bài hát`}
               />
             )}
           </div>
@@ -163,23 +159,23 @@ export default function Home() {
         )}
 
         {vnGenres.length > 0 && (
-        <section className="mb-11 px-4 md:px-7">
-          <div className="mb-1 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Theo tâm trạng</div>
-          <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">Khám phá thể loại</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
-            {vnGenres.map((g) => (
-              <GenreTile
-                key={g.id}
-                to={`/genre/${g.id}`}
-                name={g.name}
-                color={g.color}
-                cover={albumsByGenre(g.id)[0]?.cover}
-                count={`${tracksByGenre(g.id).length} bài hát`}
-                className="aspect-[1.55]"
-              />
-            ))}
-          </div>
-        </section>
+          <section className="mb-11 px-4 md:px-7">
+            <div className="mb-1 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Theo tâm trạng</div>
+            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">Khám phá thể loại</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+              {vnGenres.map((g) => (
+                <GenreTile
+                  key={g.id}
+                  to={`/genre/${g.id}`}
+                  name={g.name}
+                  color={g.color}
+                  cover={albumsByGenre(g.id)[0]?.cover}
+                  count={`${tracksByGenre(g.id).length} bài hát`}
+                  className="aspect-[1.55]"
+                />
+              ))}
+            </div>
+          </section>
         )}
 
         {artistsToday.length > 0 && (
@@ -191,7 +187,11 @@ export default function Home() {
         )}
 
         {vnGenres.map((g, i) => {
-          const items = resolveAll(rotate(albumsByGenre(g.id), dayIndex + i).slice(0, 14).map((a) => albumCtx(a.id, a.title)))
+          const items = resolveAll(
+            rotate(albumsByGenre(g.id), dayIndex + i)
+              .slice(0, 14)
+              .map((a) => albumCtx(a.id, a.title)),
+          )
           if (items.length < 2) return null
           const names = artistsByGenre(g.id)
             .slice(0, 3)
@@ -237,9 +237,7 @@ export default function Home() {
 export function Credits() {
   return (
     <footer className="mx-4 mt-2 space-y-2 border-t border-white/[0.07] pt-6 text-xs leading-relaxed text-subdued md:mx-7">
-      <p>
-        Nhạc Việt trên Spotifree do quản trị viên tải lên.
-      </p>
+      <p>Nhạc Việt trên Spotifree do quản trị viên tải lên.</p>
       <p>
         Nhạc quốc tế tự do là nhạc của các nghệ sĩ độc lập trên{' '}
         <a href="https://www.jamendo.com" target="_blank" rel="noreferrer" className="underline hover:text-white">

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { PlayButton } from '../components/Buttons'
 import { Cover } from '../components/Cover'
-import { artistById } from '../data/catalog'
+import { AlbumArtistLinks } from '../components/ArtistLinks'
 import { timeAgo } from '../lib/format'
 import { markNotificationsSeen, useNotifications, type Notification } from '../lib/notifications'
 import { useLibrary } from '../store/library'
@@ -104,7 +104,6 @@ function Section({ title, items, since }: { title: string; items: Notification[]
 
 function ReleaseRow({ n, unread }: { n: Notification; unread: boolean }) {
   const a = n.album!
-  const artist = artistById[a.artistId]
   const { playing } = useContextState('album', a.id)
   const saved = useLibrary((s) => s.savedAlbums.includes(a.id))
   const play = () => usePlayer.getState().playContextOrToggle(a.trackIds, { type: 'album', id: a.id, name: a.title })
@@ -121,11 +120,9 @@ function ReleaseRow({ n, unread }: { n: Notification; unread: boolean }) {
         <Link to={`/album/${a.id}`} className="mt-0.5 line-clamp-2 text-lg leading-snug font-bold hover:underline">
           {a.title}
         </Link>
-        {artist && (
-          <Link to={`/artist/${artist.id}`} className="text-sm text-subdued hover:text-white hover:underline">
-            {artist.name}
-          </Link>
-        )}
+        <div className="text-sm text-subdued">
+          <AlbumArtistLinks album={a} />
+        </div>
       </div>
       <button
         aria-label={saved ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện'}

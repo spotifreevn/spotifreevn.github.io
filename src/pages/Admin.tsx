@@ -18,6 +18,7 @@ import {
   Tag,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
@@ -28,6 +29,7 @@ import { Logo } from '../components/Logo'
 import { VN_GENRES } from '../data/catalog'
 import { signIn, signOut, useAuth } from '../store/auth'
 import { toast } from '../store/ui'
+import { splitNames } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 
 // ---------- helpers ----------
@@ -62,6 +64,25 @@ async function ensureArtist(name: string): Promise<string> {
   return made.data.id
 }
 
+/**
+ * Who a release belongs to. Several artists ("Wala, Thắng, Kế Phúc") are each
+ * created if new, and the release is saved under that combined name: the app
+ * then lists it in every one of their discographies.
+ */
+async function ensureReleaseOwner(input: string) {
+  const names = splitNames(input)
+  if (names.length <= 1) return ensureArtist(names[0] ?? input.trim())
+  for (const n of names) await ensureArtist(n)
+  return ensureArtist(names.join(', '))
+}
+
+/** How many real artists a combined "A, B, C" artist stands for (0 when it's one artist). */
+function groupSize(lists: Lists, a: DbArtist) {
+  const names = splitNames(a.name)
+  const known = new Set(lists.artists.filter((x) => x.id !== a.id).map((x) => x.name.trim().toLowerCase()))
+  return names.length > 1 && names.every((n) => known.has(n.toLowerCase())) ? names.length : 0
+}
+
 /** Errors from columns added later (cover photo, bio, release type…) explained. */
 function schemaError(message: string) {
   return /column|schema cache/i.test(message) && /banner|bio|verified|type/i.test(message)
@@ -91,14 +112,6 @@ function audioDuration(file: File) {
 
 const fmtSize = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-/** "A, B, a" → ["A", "B"]: names separated by commas, without repeats. */
-const splitNames = (s: string) => {
-  const seen = new Set<string>()
-  return s
-    .split(',')
-    .map((x) => x.trim())
-    .filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()))
-}
 
 // ---------- page ----------
 
@@ -727,7 +740,7 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
       setStatus({ busy: true, msg: 'Đang tải hình album…' })
       const img = await uploadFile('images', cover)
       setStatus({ busy: true, msg: 'Đang lưu album…' })
-      const artistId = await ensureArtist(ownerName.trim())
+      const artistId = await ensureReleaseOwner(ownerName)
       const { error } = await supabase!.from('albums').insert({
         title: title.trim(),
         artist_id: artistId,
@@ -762,7 +775,7 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
           </Field>
           <ArtistInput
             label="Album của nghệ sĩ"
-            hint="Ca sĩ, nhóm nhạc hoặc ban nhạc"
+            hint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy, ví dụ Wala, Thắng"
             value={ownerName}
             onChange={setOwnerName}
             artists={lists.artists}
@@ -968,6 +981,7 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
         const albums = albumCount.get(a.id) ?? 0
         const pic = a.image_url ?? albumCover.get(a.id)
         const used = songs + albums > 0
+        const group = groupSize(lists, a)
         return (
           <ItemRow
             key={a.id}
@@ -994,7 +1008,12 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
               <Chip key="a" icon={<Disc3 size={12} />}>
                 {albums} album
               </Chip>,
-              !a.image_url && (
+              group > 0 && (
+                <Chip key="g" tone="accent" icon={<Users size={12} />}>
+                  Phát hành chung • {group} nghệ sĩ
+                </Chip>
+              ),
+              !a.image_url && !group && (
                 <Chip key="p" tone="warn">
                   {pic ? 'Dùng hình album' : 'Chưa có hình'}
                 </Chip>
@@ -1306,7 +1325,7 @@ function EditAlbum({
     const up = uploads()
     try {
       setStatus({ busy: true, msg: 'Đang lưu…' })
-      const artistId = await ensureArtist(owner.trim())
+      const artistId = await ensureReleaseOwner(owner)
       const img = cover ? await up.put('images', cover) : null
       const { error } = await supabase!
         .from('albums')
@@ -1335,7 +1354,14 @@ function EditAlbum({
         <Field label="Tên album" required>
           <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
         </Field>
-        <ArtistInput label="Album của nghệ sĩ" value={owner} onChange={setOwner} artists={lists.artists} required />
+        <ArtistInput
+          label="Album của nghệ sĩ"
+          hint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy"
+          value={owner}
+          onChange={setOwner}
+          artists={lists.artists}
+          required
+        />
         <Field label="Loại bản phát hành">
           <ReleaseTypeSelect value={type} onChange={setType} />
         </Field>

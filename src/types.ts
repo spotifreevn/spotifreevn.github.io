@@ -43,6 +43,10 @@ export interface Album {
   id: string
   title: string
   artistId: string
+  /** Every main artist of a shared release ("A, B & C"); the first is artistId. Missing for one artist. */
+  artistIds?: string[]
+  /** Their names joined, shown instead of the first artist's name. */
+  artistName?: string
   type: AlbumType
   genre: string
   cover: CoverSpec

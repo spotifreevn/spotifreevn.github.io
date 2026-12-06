@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { albums } from '../data/catalog'
+import { albumArtistIds, albums } from '../data/catalog'
 import { UPDATES } from '../data/updates'
 import { useLibrary } from '../store/library'
 import type { Album } from '../types'
@@ -38,10 +38,10 @@ function build(followed: string[]): Notification[] {
     .sort((x, y) => y.time - x.time)
 
   const releases: Notification[] = recent
-    .filter((x) => following.has(x.a.artistId))
+    .filter((x) => albumArtistIds(x.a).some((id) => following.has(id)))
     .map(({ a, time }) => ({ id: `release:${a.id}`, kind: 'release', time, album: a, title: a.title, text: a.type }))
   const discover: Notification[] = recent
-    .filter((x) => !following.has(x.a.artistId))
+    .filter((x) => !albumArtistIds(x.a).some((id) => following.has(id)))
     .slice(0, 8)
     .map(({ a, time }) => ({ id: `new:${a.id}`, kind: 'new', time, album: a, title: a.title, text: a.type }))
   const app: Notification[] = UPDATES.map((u, i) => ({

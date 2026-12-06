@@ -8,7 +8,16 @@ import { Cover } from '../components/Cover'
 import { useLibraryMenu } from '../components/LibraryMenu'
 import { ActionBar } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albums, albumsByArtist, artistById, artistsByGenre, catalogTrackById, genreById, tracksByArtist } from '../data/catalog'
+import {
+  albumArtistIds,
+  albums,
+  albumsByArtist,
+  artistById,
+  artistsByGenre,
+  catalogTrackById,
+  genreById,
+  tracksByArtist,
+} from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { formatCompact, formatPlays, usePlaysAdded } from '../lib/plays'
 import { useLibrary } from '../store/library'
@@ -86,7 +95,7 @@ export default function ArtistPage() {
   })
 
   const appearsOn = albums
-    .filter((a) => a.artistId !== id && a.trackIds.some((t) => catalogTrackById[t]?.artistIds?.includes(id)))
+    .filter((a) => !albumArtistIds(a).includes(id) && a.trackIds.some((t) => catalogTrackById[t]?.artistIds?.includes(id)))
     .flatMap((a) => {
       const item = resolve({ type: 'album', id: a.id, name: a.title })
       return item ? [{ item, subtitle: [a.year, a.type].filter(Boolean).join(' • ') }] : []

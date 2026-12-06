@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
-import { albumById, artistById } from '../data/catalog'
+import { albumArtistName, albumById, artistById } from '../data/catalog'
 import { DRAG_PLAYLIST, DRAG_TRACK } from '../lib/drag'
 import { normalize } from '../lib/format'
 import { isElectron } from '../lib/platform'
@@ -355,7 +355,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           id,
           to: `/album/${id}`,
           title: a.title,
-          subtitle: `${a.type} • ${artistById[a.artistId]?.name ?? ''}`,
+          subtitle: `${a.type} • ${albumArtistName(a)}`,
           cover: <Cover spec={a.cover} className="h-12 w-12 rounded-lg" />,
           added: addedAt[`album:${id}`] ?? -i,
         })

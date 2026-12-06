@@ -8,7 +8,8 @@ import { Cover } from '../components/Cover'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
 import { QuickListenButton } from '../components/QuickListen'
-import { albumById, albumsByArtist, albumsByGenre, artistById, genreById } from '../data/catalog'
+import { AlbumArtistLinks } from '../components/ArtistLinks'
+import { albumArtistIds, albumArtistName, albumById, albumsByArtist, albumsByGenre, artistById, genreById } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { formatTotal } from '../lib/format'
 import { useLibrary } from '../store/library'
@@ -35,10 +36,11 @@ export default function AlbumPage() {
 
   const toItems = (list: (typeof album)[]) =>
     list.map((a) => resolve({ type: 'album', id: a.id, name: a.title })).filter((x): x is ResolvedContext => !!x)
+  const mainIds = albumArtistIds(album)
   const moreByArtist = toItems(albumsByArtist(artist.id).filter((a) => a.id !== id))
   const similar = toItems(
     albumsByGenre(album.genre)
-      .filter((a) => a.id !== id && a.artistId !== artist.id)
+      .filter((a) => a.id !== id && !albumArtistIds(a).some((x) => mainIds.includes(x)))
       .slice(0, 12),
   )
 
@@ -53,9 +55,9 @@ export default function AlbumPage() {
         meta={
           <>
             <Cover spec={artist.cover} round className="h-6 w-6" />
-            <Link to={`/artist/${artist.id}`} className="font-bold text-white hover:underline">
-              {artist.name}
-            </Link>
+            <span className="font-bold text-white">
+              <AlbumArtistLinks album={album} className="hover:underline" />
+            </span>
             <Dot />
             <Link to={`/genre/${album.genre}`} className="hover:underline">
               {genreById[album.genre]?.name}
@@ -101,11 +103,11 @@ export default function AlbumPage() {
       <div className="px-4 pt-8 text-xs leading-relaxed text-subdued md:px-7">
         {licenses.length === 0 && (
           <div>
-            {album.year && `${album.year} `}© {artist.name}
+            {album.year && `${album.year} `}© {albumArtistName(album)}
           </div>
         )}
         <div className={licenses.length ? '' : 'hidden'}>
-          © {artist.name}. Phát hành theo giấy phép{' '}
+          © {albumArtistName(album)}. Phát hành theo giấy phép{' '}
           {licenses.map((l, i) => {
             const url = tracks.find((t) => t.license === l)?.licenseUrl
             return (

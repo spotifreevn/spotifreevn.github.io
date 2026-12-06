@@ -1,13 +1,8 @@
 import { addRemoteCatalog, genreById } from '../data/catalog'
 import type { Album, AlbumType, Artist, Track } from '../types'
 import { coverFromString } from './format'
+import { joinNames, splitNames } from './names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from './supabase'
-
-/** Join performer names like Spotify: "A, B & C". */
-function joinNames(names: string[]) {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
-}
 
 const RELEASE_TYPES: AlbumType[] = ['Album', 'EP', 'Đĩa đơn']
 
@@ -47,15 +42,31 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
     performers.set(l.song_id, [...(performers.get(l.song_id) ?? []), l.artist_id])
   }
   const artistName = new Map(dbArtists.map((x) => [x.id, x.name]))
+  const idByName = new Map(dbArtists.map((x) => [x.name.trim().toLowerCase(), x.id]))
+  /**
+   * A shared release is entered in Studio as one "artist" named "Wala, Thắng, Kế Phúc":
+   * when every name in it is a real artist, the release belongs to each of them
+   * (in their discography, not under "Có sự góp mặt"), like Spotify.
+   */
+  const mainArtists = (id: string): string[] => {
+    const parts = splitNames(artistName.get(id) ?? '')
+    const ids = parts.map((n) => idByName.get(n.toLowerCase()))
+    return parts.length > 1 && ids.every((x) => x && x !== id) ? (ids as string[]) : [id]
+  }
+  const performing = new Set(links.map((l) => l.artist_id))
 
   const albums: Album[] = []
   const albumOf = new Map<string, Album>()
   for (const x of dbAlbums) {
     const songs = dbSongs.filter((s) => s.album_id === x.id)
+    const main = mainArtists(x.artist_id)
     const album: Album = {
       id: `db-al-${x.id}`,
       title: x.title,
-      artistId: `db-ar-${x.artist_id}`,
+      artistId: `db-ar-${main[0]}`,
+      ...(main.length > 1
+        ? { artistIds: main.map((m) => `db-ar-${m}`), artistName: joinNames(main.map((m) => artistName.get(m) ?? '')) }
+        : {}),
       genre: genreOr(x.genre, ...songs.map((s) => s.genre)),
       type: RELEASE_TYPES.includes(x.type as AlbumType) ? (x.type as AlbumType) : 'Album',
       year: x.year ?? undefined,
@@ -113,21 +124,27 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
     .filter((x) => x.trackIds.length > 0)
     .sort((x, y) => (created.get(y.id) ?? '').localeCompare(created.get(x.id) ?? ''))
 
-  const artists: Artist[] = dbArtists.map((x) => {
-    const id = `db-ar-${x.id}`
-    const own = visibleAlbums.filter((al) => al.artistId === id)
-    const image = x.image_url ?? own.find((al) => al.cover.image)?.cover.image
-    return {
-      id,
-      name: x.name,
-      genre: own[0]?.genre ?? 'vn',
-      cover: { ...coverFromString(x.id), image },
-      banner: x.banner_url ?? undefined,
-      bio: x.bio?.trim() || undefined,
-      verified: !!x.verified,
-      monthlyListeners: listeners ? (listeners.get(x.id) ?? 0) : undefined,
-    }
-  })
+  // The "Wala, Thắng, Kế Phúc" stand-in itself gets no page: its releases now belong to each artist.
+  const standIns = new Set(dbArtists.filter((x) => mainArtists(x.id).length > 1 && !performing.has(x.id)).map((x) => x.id))
+  const artists: Artist[] = dbArtists
+    .filter((x) => !standIns.has(x.id))
+    .map((x) => {
+      const id = `db-ar-${x.id}`
+      // Solo releases first for the fallback picture: a shared cover isn't really theirs.
+      const own = visibleAlbums.filter((al) => al.artistId === id && !al.artistIds)
+      const shared = visibleAlbums.filter((al) => al.artistIds?.includes(id))
+      const image = x.image_url ?? [...own, ...shared].find((al) => al.cover.image)?.cover.image
+      return {
+        id,
+        name: x.name,
+        genre: (own[0] ?? shared[0])?.genre ?? 'vn',
+        cover: { ...coverFromString(x.id), image },
+        banner: x.banner_url ?? undefined,
+        bio: x.bio?.trim() || undefined,
+        verified: !!x.verified,
+        monthlyListeners: listeners ? (listeners.get(x.id) ?? 0) : undefined,
+      }
+    })
 
   addRemoteCatalog({ artists, albums: visibleAlbums, tracks })
 }
