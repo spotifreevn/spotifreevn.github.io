@@ -38,7 +38,9 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
   const dbAlbums = al.data as DbAlbum[]
   const dbSongs = s.data as DbSong[]
   const links = sa.data as DbSongArtist[]
-  const listeners = ml.error ? null : new Map((ml.data as { artist_id: string; listeners: number }[]).map((r) => [r.artist_id, Number(r.listeners)]))
+  const listeners = ml.error
+    ? null
+    : new Map((ml.data as { artist_id: string; listeners: number }[]).map((r) => [r.artist_id, Number(r.listeners)]))
 
   const performers = new Map<string, string[]>()
   for (const l of [...links].sort((x, y) => x.position - y.position)) {
@@ -114,7 +116,8 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
   const artists: Artist[] = dbArtists.map((x) => {
     const id = `db-ar-${x.id}`
     const own = visibleAlbums.filter((al) => al.artistId === id)
-    const image = x.image_url ?? own.find((al) => al.cover.image)?.cover.image
+    // No own picture: the wide cover photo, then an album cover.
+    const image = x.image_url || x.banner_url || own.find((al) => al.cover.image)?.cover.image
     return {
       id,
       name: x.name,

@@ -966,7 +966,7 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
       {shown.map((a) => {
         const songs = songCount.get(a.id) ?? 0
         const albums = albumCount.get(a.id) ?? 0
-        const pic = a.image_url ?? albumCover.get(a.id)
+        const pic = a.image_url || a.banner_url || albumCover.get(a.id)
         const used = songs + albums > 0
         return (
           <ItemRow
@@ -996,7 +996,7 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
               </Chip>,
               !a.image_url && (
                 <Chip key="p" tone="warn">
-                  {pic ? 'Dùng hình album' : 'Chưa có hình'}
+                  {a.banner_url ? 'Dùng ảnh bìa' : pic ? 'Dùng hình album' : 'Chưa có hình'}
                 </Chip>
               ),
               a.banner_url && <Chip key="b">Có ảnh bìa</Chip>,
@@ -1675,7 +1675,13 @@ function groupSongs({ artists, songs, links }: Lists) {
     const key = artist?.id ?? '__none'
     let g = groups.get(key)
     if (!g) {
-      g = { key, name: artist?.name ?? 'Chưa có nghệ sĩ', image: artist?.image_url ?? null, verified: !!artist?.verified, songs: [] }
+      g = {
+        key,
+        name: artist?.name ?? 'Chưa có nghệ sĩ',
+        image: artist?.image_url || artist?.banner_url || null,
+        verified: !!artist?.verified,
+        songs: [],
+      }
       groups.set(key, g)
     }
     g.songs.push(s)
