@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatTime } from '../lib/format'
 
-const BARS = 64
+const BARS = 96
 
 /** A smooth, song-specific bar pattern (the same song always gets the same "wave"). */
 function wavePattern(seed: string) {
@@ -30,8 +30,10 @@ function wavePattern(seed: string) {
 }
 
 /**
- * Song progress drawn as a sound wave: played bars in the brand gradient, a glowing playhead, a preview
- * of where a click would land (its time is shown by the parent via onPreview), drag to seek, arrow keys to skip 5 seconds.
+ * Song progress drawn as a sound wave in a glass groove: played bars in the brand gradient over a soft
+ * amber wash, a glowing playhead, bars that bounce behind it while playing, a magnifier under the
+ * pointer, a preview of where a click would land (its time is shown by the parent via onPreview),
+ * drag to seek, arrow keys to skip 5 seconds.
  */
 export function WaveProgress({
   seed,
@@ -39,6 +41,7 @@ export function WaveProgress({
   duration,
   onSeek,
   onPreview,
+  playing = false,
 }: {
   seed: string
   currentTime: number
@@ -46,6 +49,8 @@ export function WaveProgress({
   onSeek: (t: number) => void
   /** The time under the pointer while hovering or dragging, null otherwise. */
   onPreview?: (t: number | null) => void
+  /** While playing, the bars just behind the playhead bounce like an equalizer. */
+  playing?: boolean
 }) {
   const bars = useMemo(() => wavePattern(seed || 'spotifree'), [seed])
   const ref = useRef<HTMLDivElement>(null)
@@ -106,37 +111,52 @@ export function WaveProgress({
         setDrag(null)
       }}
       onPointerCancel={() => setDrag(null)}
-      className="group relative flex h-8 flex-1 cursor-pointer touch-none items-center gap-[3px] rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="group relative h-10 flex-1 cursor-pointer touch-none rounded-full bg-white/[0.035] px-3.5 ring-1 ring-white/[0.06] transition-colors outline-none hover:bg-white/[0.055] focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      {bars.map((v, i) => {
-        const mid = (i + 0.5) / BARS
-        const state = mid <= played ? 'played' : preview !== null && mid <= preview ? 'preview' : 'rest'
-        return (
-          <span
-            key={i}
-            className={`flex-1 rounded-full transition-[background-color,height] duration-200 ${
-              state === 'played' ? '' : state === 'preview' ? 'bg-white/45' : 'bg-white/[0.16] group-hover:bg-white/[0.22]'
-            }`}
-            style={{
-              height: `${Math.round(v * 100)}%`,
-              // One gradient across the whole wave, so each played bar shows its own slice of it.
-              background:
-                state === 'played'
-                  ? `linear-gradient(90deg, var(--color-accent), var(--color-accent-2)) ${(i / (BARS - 1)) * 100}% 0 / ${BARS * 100}% 100%`
-                  : undefined,
-            }}
-          />
-        )
-      })}
+      {/* The part already heard glows faintly behind the bars. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-accent)_18%,transparent))]"
+        style={{ width: `calc(0.875rem + (100% - 1.75rem) * ${played})` }}
+      />
+      <div ref={ref} className="relative flex h-full items-center gap-[2px]">
+        {bars.map((v, i) => {
+          const mid = (i + 0.5) / BARS
+          const state = mid <= played ? 'played' : preview !== null && mid <= preview ? 'preview' : 'rest'
+          // Magnifier: bars near the pointer stand a little taller.
+          const near = hover !== null ? Math.max(0, 1 - (Math.abs(mid - hover) * BARS) / 5) : 0
+          const behind = Math.floor(played * BARS) - i
+          const live = playing && behind >= 1 && behind <= 5
+          return (
+            <span
+              key={i}
+              className={`flex-1 rounded-full transition-[background-color,height] duration-150 ${live ? 'wave-live' : ''} ${
+                state === 'played' ? '' : state === 'preview' ? 'bg-white/50' : 'bg-white/[0.17] group-hover:bg-white/[0.24]'
+              }`}
+              style={{
+                height: `${Math.min(100, v * 78 * (1 + near * 0.45))}%`,
+                animationDelay: live ? `${-behind * 0.17}s` : undefined,
+                // One gradient across the whole wave, so each played bar shows its own slice of it.
+                background:
+                  state === 'played'
+                    ? `linear-gradient(90deg, var(--color-accent), var(--color-accent-2)) ${(i / (BARS - 1)) * 100}% 0 / ${BARS * 100}% 100%`
+                    : undefined,
+              }}
+            />
+          )
+        })}
 
-      {/* Playhead: a bright line with a soft glow. */}
-      {duration > 0 && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-0.5 -bottom-0.5 w-[3px] -translate-x-1/2 rounded-full bg-white shadow-[0_0_12px_2px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]"
-          style={{ left: `${played * 100}%` }}
-        />
-      )}
+        {/* Playhead: a bright line with a soft glow, bolder under the pointer. */}
+        {duration > 0 && (
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute top-1/2 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_14px_3px_color-mix(in_srgb,var(--color-accent)_65%,transparent)] transition-[height,width] duration-150 group-hover:w-1 ${
+              drag !== null ? 'h-full w-1' : 'h-[72%] group-hover:h-full'
+            }`}
+            style={{ left: `${played * 100}%` }}
+          />
+        )}
+      </div>
     </div>
   )
 }

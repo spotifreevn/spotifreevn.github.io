@@ -128,7 +128,14 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
         <span className={`w-10 text-right text-xs font-semibold tabular-nums ${previewTime !== null ? 'text-accent' : 'text-white/85'}`}>
           {formatTime(previewTime ?? currentTime)}
         </span>
-        <WaveProgress seed={trackId ?? ''} currentTime={currentTime} duration={duration} onSeek={seek} onPreview={setPreviewTime} />
+        <WaveProgress
+          seed={trackId ?? ''}
+          currentTime={currentTime}
+          duration={duration}
+          onSeek={seek}
+          onPreview={setPreviewTime}
+          playing={isPlaying}
+        />
         <span className="w-10 text-xs text-subdued tabular-nums">{formatTime(duration || undefined)}</span>
       </div>
     </div>
