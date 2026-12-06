@@ -38,20 +38,19 @@ export function PlayerBar() {
   const waiting = useProgress((s) => s.waitingForYouTube)
 
   return (
+    // The "dock": a floating, rounded player with the progress running along its top edge.
     <footer
       aria-label="Trình phát nhạc"
-      className="glass grid h-[88px] shrink-0 grid-cols-[minmax(200px,1fr)_minmax(320px,2fr)_minmax(200px,1fr)] items-center gap-4 rounded-[var(--radius-panel)] px-4 transition-colors duration-700"
+      className="dock relative mx-auto grid h-[76px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
       style={{
-        backgroundImage: track
-          ? `linear-gradient(90deg, color-mix(in srgb, ${color} 34%, transparent), transparent 45%)`
-          : undefined,
+        backgroundImage: track ? `linear-gradient(90deg, color-mix(in srgb, ${color} 30%, transparent), transparent 40%)` : undefined,
       }}
     >
       <div className="flex min-w-0 items-center gap-3">
-        {!track && <span className="text-sm text-subdued">Chọn một bài hát để bắt đầu nghe</span>}
+        {!track && <span className="pl-3 text-sm text-subdued">Chọn một bài hát để bắt đầu nghe</span>}
         {track && (
           <>
-            <Cover spec={track.cover} eager className="h-14 w-14 rounded-xl shadow-[0_6px_20px_rgba(0,0,0,0.5)]" />
+            <Cover spec={track.cover} eager className="h-[56px] w-[56px] rounded-[22px] shadow-[0_6px_20px_rgba(0,0,0,0.5)]" />
             <div className="min-w-0">
               <div className="truncate text-[15px] font-semibold text-white">
                 {track.albumId ? (
@@ -95,8 +94,13 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
   const duration = liveDuration || cached || 0
 
   return (
-    <div className={`flex flex-col items-center gap-1 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
-      <div className="flex items-center gap-3">
+    <div className={`flex items-center gap-3 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
+      {/* Progress along the dock's top edge. */}
+      <div className="absolute inset-x-8 top-0 -translate-y-1/2">
+        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} className="brand edge w-full" />
+      </div>
+      <span className="w-11 text-right text-xs text-subdued tabular-nums">{formatTime(currentTime)}</span>
+      <div className="flex items-center gap-2">
         <IconButton label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'} active={shuffle} onClick={toggleShuffle}>
           <Shuffle size={18} />
         </IconButton>
@@ -106,9 +110,9 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
         <button
           aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
           onClick={toggle}
-          className="bg-brand flex h-10 w-10 items-center justify-center rounded-full text-[#04130d] shadow-glow transition hover:scale-[1.07] hover:brightness-110 active:scale-95"
+          className="bg-brand mx-1 flex h-12 w-12 items-center justify-center rounded-[18px] text-on-accent shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95"
         >
-          {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
+          {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
         </button>
         <IconButton label="Tiếp" onClick={() => next()}>
           <SkipForward size={20} fill="currentColor" />
@@ -121,11 +125,7 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
           {repeat === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
         </IconButton>
       </div>
-      <div className="flex w-full max-w-[720px] items-center gap-2 text-xs text-subdued tabular-nums">
-        <span className="w-10 text-right">{formatTime(currentTime)}</span>
-        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} className="brand flex-1" />
-        <span className="w-10">{formatTime(duration || undefined)}</span>
-      </div>
+      <span className="w-11 text-xs text-subdued tabular-nums">{formatTime(duration || undefined)}</span>
     </div>
   )
 }
@@ -154,14 +154,14 @@ function RightControls() {
         <PanelRight size={18} />
       </IconButton>
       {source === 'youtube' && (
-      <IconButton
-        label={source === 'youtube' ? (lyrics ? 'Tắt lời bài hát' : 'Lời bài hát') : 'Lời bài hát (chỉ có với nhạc Việt từ YouTube)'}
-        active={source === 'youtube' && lyrics}
-        disabled={source !== 'youtube'}
-        onClick={() => toggleLyrics(!lyrics)}
-      >
-        <MicVocal size={18} />
-      </IconButton>
+        <IconButton
+          label={source === 'youtube' ? (lyrics ? 'Tắt lời bài hát' : 'Lời bài hát') : 'Lời bài hát (chỉ có với nhạc Việt từ YouTube)'}
+          active={source === 'youtube' && lyrics}
+          disabled={source !== 'youtube'}
+          onClick={() => toggleLyrics(!lyrics)}
+        >
+          <MicVocal size={18} />
+        </IconButton>
       )}
       <IconButton
         label="Danh sách chờ"
@@ -179,7 +179,11 @@ function RightControls() {
         </>
       )}
       {miniPlayerSupported && (
-        <IconButton label="Mở Trình phát thu nhỏ" disabled={!hasTrack} onClick={() => openMiniPlayer().catch((e: Error) => toast(`Không mở được trình phát thu nhỏ: ${e.message}`))}>
+        <IconButton
+          label="Mở Trình phát thu nhỏ"
+          disabled={!hasTrack}
+          onClick={() => openMiniPlayer().catch((e: Error) => toast(`Không mở được trình phát thu nhỏ: ${e.message}`))}
+        >
           <PictureInPicture2 size={18} />
         </IconButton>
       )}
@@ -225,9 +229,7 @@ function IconButton({
       className={`relative flex h-9 w-9 items-center justify-center rounded-full transition enabled:hover:bg-white/[0.08] disabled:opacity-30 ${active ? 'text-accent' : 'text-white/75 enabled:hover:text-white'} ${className}`}
     >
       {children}
-      {active && (
-        <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden />
-      )}
+      {active && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden />}
     </button>
   )
 }

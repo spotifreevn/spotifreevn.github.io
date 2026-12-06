@@ -18,12 +18,12 @@ function createWindow() {
     minWidth: 820,
     minHeight: 560,
     title: 'Spotifree',
-    backgroundColor: '#07070b',
+    backgroundColor: '#0c0a09',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     show: false,
     // Native window buttons drawn over our own dark title bar.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#07070b', symbolColor: '#9d9daf', height: 32 },
+    titleBarOverlay: { color: '#0c0a09', symbolColor: '#bdb2a7', height: 32 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

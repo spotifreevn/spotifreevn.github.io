@@ -16,7 +16,7 @@ import { VideoSlot } from './Video'
 /** Bottom tab bar on phones. */
 export function MobileNav() {
   return (
-    <nav className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-[#0b0b10]/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl">
+    <nav className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl">
       <Tab to="/" icon={<House size={22} />} label="Trang chủ" />
       <Tab to="/search" icon={<Compass size={22} />} label="Khám phá" />
       <Tab to="/library" icon={<Library size={22} />} label="Thư viện" />
@@ -61,7 +61,7 @@ export function MiniPlayer() {
     <div className="shrink-0 px-2 pb-1">
       <div
         onClick={() => useUi.setState({ fullPlayerOpen: true })}
-        className="glass relative flex items-center gap-3 overflow-hidden rounded-2xl p-2 transition-colors duration-700"
+        className="dock relative flex items-center gap-3 overflow-hidden rounded-[22px] p-2 transition-colors duration-700"
         style={{
           backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${color} 60%, transparent), color-mix(in srgb, ${color} 25%, transparent))`,
         }}
@@ -73,12 +73,16 @@ export function MiniPlayer() {
         </div>
         <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-4 pr-1">
           <LikeButton trackId={track.id} size={22} />
-          <button aria-label={isPlaying ? 'Tạm dừng' : 'Phát'} onClick={() => usePlayer.getState().toggle()}>
-            {isPlaying ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
+          <button
+            aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+            onClick={() => usePlayer.getState().toggle()}
+            className="bg-brand flex h-10 w-10 items-center justify-center rounded-[14px] text-on-accent active:scale-95"
+          >
+            {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
           </button>
         </div>
-        <div className="absolute right-2 bottom-0 left-2 h-0.5 rounded bg-white/20">
-          <div className="h-full rounded bg-white" style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }} />
+        <div className="absolute right-4 bottom-0 left-4 h-0.5 rounded bg-white/15">
+          <div className="bg-brand h-full rounded" style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }} />
         </div>
       </div>
     </div>
@@ -115,7 +119,7 @@ export function FullPlayer() {
   return (
     <div
       className="fixed inset-0 z-40 flex flex-col px-6 pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+20px)]"
-      style={{ background: `linear-gradient(to bottom, ${color}, #0b0b10 85%)` }}
+      style={{ background: `linear-gradient(to bottom, ${color}, var(--color-canvas) 85%)` }}
     >
       <div className="flex items-center justify-between">
         <button aria-label="Thu nhỏ" onClick={close} className="-ml-2 p-2">
@@ -168,7 +172,7 @@ export function FullPlayer() {
         <button
           aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
           onClick={toggle}
-          className="bg-brand flex h-16 w-16 items-center justify-center rounded-full text-[#04130d] shadow-glow active:scale-95"
+          className="bg-brand flex h-16 w-16 items-center justify-center rounded-full text-on-accent shadow-glow active:scale-95"
         >
           {isPlaying ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" className="ml-1" />}
         </button>

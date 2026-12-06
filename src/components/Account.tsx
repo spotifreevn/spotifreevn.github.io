@@ -101,7 +101,7 @@ function AccountMenu() {
         <div
           role="menu"
           aria-label="Tài khoản"
-          className="dialog-in fixed top-16 right-3 z-50 flex max-h-[calc(100dvh-5rem)] w-[min(300px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl bg-[#232329] p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] md:absolute md:top-12 md:right-0 md:max-h-[calc(100dvh-13rem)]"
+          className="dialog-in fixed top-16 right-3 z-50 flex max-h-[calc(100dvh-5rem)] w-[min(300px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] md:absolute md:top-12 md:right-0 md:max-h-[calc(100dvh-13rem)]"
         >
           <div className="shrink-0">
             <Row to="/account" label="Tài khoản" onClick={close} />
@@ -153,7 +153,7 @@ function AccountMenu() {
                   >
                     <span
                       className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${
-                        i === 0 ? 'bg-brand text-[#04130d]' : 'bg-white/[0.07] text-white/75'
+                        i === 0 ? 'bg-brand text-on-accent' : 'bg-white/[0.07] text-white/75'
                       }`}
                     >
                       <Megaphone size={20} />
@@ -202,7 +202,7 @@ export function Avatar({ name, large }: { name: string; large?: boolean }) {
   return (
     <span
       aria-hidden
-      className={`bg-brand flex h-full w-full items-center justify-center rounded-full font-extrabold text-[#04130d] uppercase ${
+      className={`bg-brand flex h-full w-full items-center justify-center rounded-full font-extrabold text-on-accent uppercase ${
         large ? 'text-xl' : 'text-sm'
       }`}
     >

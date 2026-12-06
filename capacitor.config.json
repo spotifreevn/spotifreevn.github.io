@@ -2,9 +2,9 @@
   "appId": "app.spotifree.ios",
   "appName": "Spotifree",
   "webDir": "dist",
-  "backgroundColor": "#000000",
+  "backgroundColor": "#0c0a09",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#000000"
+    "backgroundColor": "#0c0a09"
   }
 }

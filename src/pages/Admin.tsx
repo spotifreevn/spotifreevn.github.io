@@ -205,7 +205,7 @@ export default function AdminPage() {
                 <Headphones size={15} /> Mở trang nghe nhạc
               </Link>
               <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
-                <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-[#04130d] uppercase">
+                <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-on-accent uppercase">
                   {user.email?.[0] ?? 'A'}
                 </span>
                 <span className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block" title={user.email}>
@@ -372,10 +372,10 @@ function Dashboard() {
   }
   const plays = lists.songs.reduce((n, s) => n + (s.plays ?? 0), 0)
   const stats: { key: typeof tab | null; label: string; value: number; icon: ReactNode; tint: string }[] = [
-    { key: 'song', label: 'Bài hát', value: lists.songs.length, icon: <Music2 size={20} />, tint: '#2ee6a8' },
-    { key: 'album', label: 'Album', value: lists.albums.length, icon: <Disc3 size={20} />, tint: '#22c3ee' },
-    { key: 'artist', label: 'Nghệ sĩ', value: realArtists(lists).length, icon: <Mic2 size={20} />, tint: '#8b7bff' },
-    { key: null, label: 'Lượt nghe', value: plays, icon: <Headphones size={20} />, tint: '#f5a524' },
+    { key: 'song', label: 'Bài hát', value: lists.songs.length, icon: <Music2 size={20} />, tint: 'var(--color-accent)' },
+    { key: 'album', label: 'Album', value: lists.albums.length, icon: <Disc3 size={20} />, tint: 'var(--color-accent-2)' },
+    { key: 'artist', label: 'Nghệ sĩ', value: realArtists(lists).length, icon: <Mic2 size={20} />, tint: 'var(--color-violet)' },
+    { key: null, label: 'Lượt nghe', value: plays, icon: <Headphones size={20} />, tint: 'var(--color-jade)' },
   ]
 
   return (
@@ -1044,8 +1044,8 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
                 {a.verified && (
                   <BadgeCheck
                     size={16}
-                    className="ml-1 inline-block shrink-0 align-[-2px] text-[#07130f]"
-                    fill="var(--color-accent-2)"
+                    className="ml-1 inline-block shrink-0 align-[-2px] text-on-accent"
+                    fill="var(--color-accent)"
                     aria-label="Đã xác minh"
                   />
                 )}
@@ -1763,7 +1763,7 @@ function GroupHeader({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 font-extrabold break-words">
           {group.name}
-          {group.verified && <BadgeCheck size={16} className="shrink-0 text-sky-400" />}
+          {group.verified && <BadgeCheck size={16} className="shrink-0 text-on-accent" fill="var(--color-accent)" />}
         </span>
         <span className="block text-xs text-subdued">{meta}</span>
       </span>
@@ -2007,7 +2007,7 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
 const inputCls =
   'h-11 w-full rounded-xl bg-white/[0.04] px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:bg-white/[0.06] hover:ring-white/20 focus:bg-white/[0.06] focus:ring-2 focus:ring-accent/80 disabled:opacity-50'
 const primaryBtn =
-  'bg-brand flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold text-[#04130d] shadow-[0_8px_24px_-8px_rgba(46,230,168,0.55)] transition enabled:hover:brightness-110 enabled:active:scale-[0.98] disabled:opacity-60'
+  'bg-brand flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold text-on-accent shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_55%,transparent)] transition enabled:hover:brightness-110 enabled:active:scale-[0.98] disabled:opacity-60'
 
 /** Genre id → name, for the lists. */
 const genreName = new Map(VN_GENRES.map((g) => [g.id, g.name]))
@@ -2310,7 +2310,7 @@ function VerifiedToggle({ checked, onChange }: { checked: boolean; onChange: (v:
         onChange={(e) => onChange(e.target.checked)}
         className="h-5 w-5 accent-[var(--color-accent)]"
       />
-      <BadgeCheck size={22} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" />
+      <BadgeCheck size={22} className="shrink-0 text-on-accent" fill="var(--color-accent)" />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">Nghệ sĩ đã xác minh</span>
         <span className="block text-xs text-subdued">Hiện dấu tích xanh cạnh tên, như trên Spotify.</span>

@@ -89,7 +89,7 @@ export function LikedCover({ className = '' }: { className?: string }) {
   return (
     <div
       className={`@container flex shrink-0 items-center justify-center rounded ${className}`}
-      style={{ background: 'linear-gradient(135deg, #0f5c4b, var(--color-accent))' }}
+      style={{ background: 'linear-gradient(135deg, #7a2a16, var(--color-accent-2) 55%, var(--color-accent))' }}
     >
       <Heart className="h-[38cqw] w-[38cqw] text-white" fill="currentColor" />
     </div>
@@ -100,7 +100,7 @@ export function LocalCover({ className = '' }: { className?: string }) {
   return (
     <div
       className={`@container flex shrink-0 items-center justify-center rounded ${className}`}
-      style={{ background: 'linear-gradient(135deg, #3a3f8f, #b3486f)' }}
+      style={{ background: 'linear-gradient(135deg, #3b2a4a, var(--color-violet))' }}
     >
       <Folder className="h-[38cqw] w-[38cqw] text-white" fill="currentColor" />
     </div>
@@ -117,7 +117,7 @@ export function PlaylistCover({ playlist, className = '' }: { playlist: Playlist
 
   if (!tracks.length) {
     return (
-      <div className={`@container flex shrink-0 items-center justify-center rounded bg-[#1d1d27] ${className}`}>
+      <div className={`@container flex shrink-0 items-center justify-center rounded bg-popover ${className}`}>
         <Music className="h-[36cqw] w-[36cqw] text-subdued" />
       </div>
     )

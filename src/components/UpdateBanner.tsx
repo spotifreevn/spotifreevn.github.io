@@ -67,7 +67,7 @@ export function UpdateBanner() {
   return (
     <div
       role="status"
-      className="fade-up fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] left-1/2 z-[60] flex w-[min(92vw,440px)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-[#1d1d27]/95 p-2.5 pl-4 shadow-2xl ring-1 ring-white/10 backdrop-blur md:bottom-28"
+      className="fade-up fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] left-1/2 z-[60] flex w-[min(92vw,440px)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-popover/95 p-2.5 pl-4 shadow-2xl ring-1 ring-white/10 backdrop-blur md:bottom-28"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
         <RefreshCw size={17} />
@@ -79,7 +79,7 @@ export function UpdateBanner() {
       <button
         type="button"
         onClick={() => location.reload()}
-        className="bg-brand shrink-0 rounded-full px-4 py-2 text-sm font-bold text-[#04130d] transition hover:brightness-110"
+        className="bg-brand shrink-0 rounded-full px-4 py-2 text-sm font-bold text-on-accent transition hover:brightness-110"
       >
         Tải lại
       </button>

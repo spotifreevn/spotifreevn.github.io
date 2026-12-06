@@ -141,10 +141,10 @@ export default function ArtistPage() {
               className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_25%] opacity-60 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]"
             />
           )}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0e0e14] via-transparent to-black/30" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-canvas via-transparent to-black/30" />
           <div className="flex w-full flex-col items-center gap-5 px-4 pt-24 pb-7 md:flex-row md:items-end md:gap-7 md:px-7">
             <div className="bg-brand fade-up shrink-0 rounded-full p-[3px] shadow-[0_20px_60px_-10px_rgba(0,0,0,0.7)]">
-              <Cover spec={artist.cover} round eager className="h-36 w-36 ring-4 ring-[#0e0e14] md:h-48 md:w-48" />
+              <Cover spec={artist.cover} round eager className="h-36 w-36 ring-4 ring-canvas md:h-48 md:w-48" />
             </div>
             <div className="fade-up min-w-0 text-center md:text-left" style={{ animationDelay: '60ms' }}>
               <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
@@ -333,8 +333,8 @@ function Verified({ className = '' }: { className?: string }) {
     <div className={`title-shadow flex items-center gap-2 text-[15px] font-bold md:text-base ${className}`}>
       <BadgeCheck
         size={30}
-        className="shrink-0 text-[#0b2a1f] drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
-        fill="#8ef0c9"
+        className="shrink-0 text-on-accent drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+        fill="var(--color-accent)"
         strokeWidth={2}
         aria-hidden
       />
@@ -379,7 +379,7 @@ function AboutDialog({ artist, image, onClose }: { artist: Artist; image?: strin
         aria-modal
         aria-label={`Giới thiệu ${artist.name}`}
         onClick={(e) => e.stopPropagation()}
-        className="scroll-area relative max-h-[88vh] w-full max-w-[760px] overflow-y-auto rounded-3xl bg-[#17171f] shadow-2xl ring-1 ring-white/10"
+        className="scroll-area relative max-h-[88vh] w-full max-w-[760px] overflow-y-auto rounded-3xl bg-popover shadow-2xl ring-1 ring-white/10"
       >
         <button
           aria-label="Đóng"

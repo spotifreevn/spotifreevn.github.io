@@ -62,7 +62,7 @@ function SimpleHeader({
   return (
     <header
       className="grain relative isolate overflow-hidden px-4 pt-20 pb-8 md:rounded-t-[var(--radius-panel)] md:px-7 md:pt-24"
-      style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${color} 70%, #0a0a0f), transparent)` }}
+      style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${color} 70%, var(--color-canvas)), transparent)` }}
     >
       <div className="fade-up flex items-end gap-5">
         <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-black/25 text-white ring-1 ring-white/15 backdrop-blur md:h-24 md:w-24">
@@ -96,7 +96,7 @@ function Card({ title, hint, icon, children }: { title: string; hint?: string; i
 const inputCls =
   'h-11 w-full rounded-xl bg-black/30 px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:ring-white/20 focus:ring-2 focus:ring-accent'
 const primaryBtn =
-  'bg-brand inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 font-bold text-[#04130d] transition enabled:hover:brightness-110 disabled:opacity-50'
+  'bg-brand inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 font-bold text-on-accent transition enabled:hover:brightness-110 disabled:opacity-50'
 const ghostBtn =
   'inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white/[0.08] px-5 font-bold transition hover:bg-white/[0.14]'
 
@@ -557,7 +557,7 @@ export function UpdatesPage() {
                 <span className="rounded-full bg-white/10 px-2 py-0.5 font-bold text-white/85">Phiên bản {u.version}</span>
                 {new Date(u.date).toLocaleDateString('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' })}
                 {i === 0 && (
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-[#04130d] uppercase">Mới nhất</span>
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Mới nhất</span>
                 )}
               </div>
               <h2 className="mt-2 text-xl font-extrabold tracking-tight">{u.title}</h2>

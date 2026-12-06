@@ -55,9 +55,7 @@ export function Shelf({
     <section className="mb-9 md:mb-11">
       <div className="mb-3 flex items-end justify-between gap-4 px-4 md:px-7">
         <div className="min-w-0">
-          {subtitle && (
-            <div className="mb-1 truncate text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">{subtitle}</div>
-          )}
+          {subtitle && <div className="mb-1 truncate text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">{subtitle}</div>}
           <h2 className="truncate text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">
             {to ? (
               <Link to={to} className="transition hover:text-accent">
@@ -142,14 +140,10 @@ export function ContextCard({ item, subtitle }: { item: ResolvedContext; subtitl
         <div className={`pointer-events-none absolute inset-0 ring-1 ring-white/10 ring-inset ${shape}`} />
         <div
           className={`absolute right-2 bottom-2 transition-all duration-300 ${
-            playing
-              ? 'translate-y-0 opacity-100'
-              : 'translate-y-3 opacity-0 group-hover:translate-y-0 group-hover:opacity-100'
+            playing ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0 group-hover:translate-y-0 group-hover:opacity-100'
           }`}
         >
-          {item.ids.length > 0 && (
-            <PlayButton playing={playing} onClick={() => playContextOrToggle(item.ids, item.ctx)} />
-          )}
+          {item.ids.length > 0 && <PlayButton playing={playing} onClick={() => playContextOrToggle(item.ids, item.ctx)} />}
         </div>
       </div>
       <div className={`truncate text-[15px] font-semibold ${item.round ? 'text-center' : ''}`}>{item.title}</div>
@@ -206,7 +200,7 @@ export function HeroBanner({
   return (
     <div
       className="grain relative isolate overflow-hidden rounded-[28px] ring-1 ring-white/[0.07]"
-      style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${color} 75%, #0a0a0f), #0a0a0f 85%)` }}
+      style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${color} 75%, var(--color-canvas)), var(--color-canvas) 85%)` }}
     >
       {cover.image && (
         <>
@@ -246,7 +240,7 @@ export function HeroBanner({
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <button
             onClick={() => playContextOrToggle(item.ids, item.ctx)}
-            className="bg-brand flex items-center gap-2 rounded-full py-3 pr-6 pl-5 text-sm font-bold text-[#04130d] shadow-glow transition hover:scale-[1.04] hover:brightness-110 active:scale-95"
+            className="bg-brand flex items-center gap-2 rounded-full py-3 pr-6 pl-5 text-sm font-bold text-on-accent shadow-glow transition hover:scale-[1.04] hover:brightness-110 active:scale-95"
           >
             {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
             {playing ? 'Tạm dừng' : 'Phát ngay'}
@@ -269,7 +263,7 @@ export function Chip({ to, active, children }: { to: string; active?: boolean; c
     <Link
       to={to}
       className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap transition ${
-        active ? 'bg-brand text-[#04130d]' : 'glass-soft text-white/90 hover:bg-white/[0.1]'
+        active ? 'bg-brand text-on-accent' : 'glass-soft text-white/90 hover:bg-white/[0.1]'
       }`}
     >
       {children}
@@ -297,7 +291,7 @@ export function GenreTile({
     <Link
       to={to}
       className={`group lift relative isolate block overflow-hidden rounded-2xl p-4 ring-1 ring-white/10 ring-inset ${className}`}
-      style={{ background: `linear-gradient(140deg, ${color}, color-mix(in srgb, ${color} 35%, #0a0a0f))` }}
+      style={{ background: `linear-gradient(140deg, ${color}, color-mix(in srgb, ${color} 35%, var(--color-canvas)))` }}
     >
       <div className="relative z-10 text-lg leading-tight font-extrabold tracking-[-0.02em] md:text-xl">{name}</div>
       {count && <div className="relative z-10 mt-1 text-xs font-medium text-white/70">{count}</div>}

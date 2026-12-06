@@ -88,7 +88,7 @@ export function EditPlaylistModal() {
           e.preventDefault()
           save()
         }}
-        className="w-[524px] max-w-[92vw] rounded-3xl bg-[#1d1d27] p-6 shadow-2xl ring-1 ring-white/10"
+        className="w-[524px] max-w-[92vw] rounded-3xl bg-popover p-6 shadow-2xl ring-1 ring-white/10"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-2xl font-bold">Sửa thông tin chi tiết</h2>
@@ -161,10 +161,7 @@ export function EditPlaylistModal() {
           Ảnh được thu nhỏ thành hình vuông và lưu cùng thư viện của bạn (cả trong tài khoản nếu đã đăng nhập).
         </p>
         <div className="mt-5 flex justify-end">
-          <button
-            type="submit"
-            className="rounded-full bg-white px-8 py-3 font-bold text-black transition hover:scale-105"
-          >
+          <button type="submit" className="rounded-full bg-white px-8 py-3 font-bold text-black transition hover:scale-105">
             Lưu
           </button>
         </div>

@@ -8,6 +8,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.17.0',
+    date: '2026-12-06',
+    title: 'Diện mạo mới: Hổ phách & Son',
+    items: [
+      'Bộ nhận diện riêng của Spotifree: màu hổ phách chuyển sang đỏ son trên nền đen ấm, lấy cảm hứng từ tranh sơn mài Việt.',
+      'Logo mới: chữ "S" vẽ bằng một làn sóng âm, có trên web, ứng dụng Windows và iPhone.',
+      'Trình phát nổi bo tròn ở cuối màn hình, thanh tiến trình chạy dọc mép trên.',
+      'Trang chủ và Khám phá thành một nút chuyển hai phần; Studio cũng mang màu mới.',
+      'Tự báo khi có bản Spotifree mới, bấm "Tải lại" là dùng ngay.',
+    ],
+  },
+  {
     version: '0.16.0',
     date: '2026-12-06',
     title: 'Chuyển bài mượt, Tự động phát và nút thông báo',

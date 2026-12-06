@@ -69,7 +69,7 @@ export default function PlaylistPage() {
           <>
             {playlist.description && <div className="mb-1 w-full text-subdued">{playlist.description}</div>}
             <span className="flex items-center gap-2 font-bold text-white">
-              <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-[#04130d] uppercase">
+              <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-on-accent uppercase">
                 {[...(displayName(user) || 'B')][0]}
               </span>
               {displayName(user) || 'Bạn'}

@@ -103,7 +103,7 @@ export function NowPlayingPanel() {
                 <Link to={`/artist/${artist.id}`} className="inline-flex items-center gap-1.5 text-lg font-bold hover:underline">
                   {artist.name}
                   {artist.verified && (
-                    <BadgeCheck size={18} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" aria-label="Đã xác minh" />
+                    <BadgeCheck size={18} className="shrink-0 text-on-accent" fill="var(--color-accent)" aria-label="Đã xác minh" />
                   )}
                 </Link>
                 <div className="mt-1 flex items-center justify-between gap-2">

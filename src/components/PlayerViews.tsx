@@ -97,9 +97,7 @@ export function FullscreenView() {
         />
         <div className="min-w-0 flex-1 pb-2">
           <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
-          <h1 className="mt-3 line-clamp-2 text-5xl leading-tight font-extrabold tracking-tight xl:text-7xl">
-            {track.title}
-          </h1>
+          <h1 className="mt-3 line-clamp-2 text-5xl leading-tight font-extrabold tracking-tight xl:text-7xl">{track.title}</h1>
           <div className="mt-3 text-2xl text-white/80">
             <ArtistLinks track={track} className="hover:text-white hover:underline" />
           </div>
@@ -134,7 +132,11 @@ export function FullscreenView() {
           <button aria-label="Tiếp" onClick={() => next()} className="text-white/90 hover:text-white">
             <SkipForward size={34} fill="currentColor" />
           </button>
-          <button aria-label="Lặp lại" onClick={cycleRepeat} className={repeat !== 'off' ? 'text-accent' : 'text-white/80 hover:text-white'}>
+          <button
+            aria-label="Lặp lại"
+            onClick={cycleRepeat}
+            className={repeat !== 'off' ? 'text-accent' : 'text-white/80 hover:text-white'}
+          >
             {repeat === 'one' ? <Repeat1 size={26} /> : <Repeat size={26} />}
           </button>
         </div>
@@ -196,12 +198,14 @@ function MiniPlayerWindow() {
   const { toggle, next, prev, seek } = usePlayer.getState()
   const color = useCoverColor(track?.cover)
   if (!track) {
-    return <div className="flex h-full items-center justify-center p-6 text-center text-sm text-subdued">Chọn một bài hát trong Spotifree</div>
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-subdued">Chọn một bài hát trong Spotifree</div>
+    )
   }
   return (
     <div
       className="flex h-full flex-col gap-3 p-4 font-sans"
-      style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 70%, #0e0e14), #0e0e14)` }}
+      style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 70%, var(--color-canvas)), var(--color-canvas))` }}
     >
       <Cover spec={track.cover} eager className="mx-auto aspect-square min-h-0 w-full max-w-[260px] flex-1 rounded-lg shadow-xl" />
       <div className="flex items-center justify-between gap-2">

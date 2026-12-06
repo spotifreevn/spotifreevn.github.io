@@ -62,7 +62,10 @@ export function ConfirmHost() {
   const danger = req.danger ?? true
 
   return createPortal(
-    <div className="backdrop-in fixed inset-0 z-[70] flex items-end justify-center bg-black/65 p-3 backdrop-blur-md sm:items-center" onMouseDown={() => answer(false)}>
+    <div
+      className="backdrop-in fixed inset-0 z-[70] flex items-end justify-center bg-black/65 p-3 backdrop-blur-md sm:items-center"
+      onMouseDown={() => answer(false)}
+    >
       <div
         role="alertdialog"
         aria-modal
@@ -81,9 +84,13 @@ export function ConfirmHost() {
         <div className="relative flex flex-col items-center text-center">
           <div className="relative">
             {req.cover ? (
-              <div className="h-24 w-24 overflow-hidden rounded-2xl shadow-[0_18px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10">{req.cover}</div>
+              <div className="h-24 w-24 overflow-hidden rounded-2xl shadow-[0_18px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10">
+                {req.cover}
+              </div>
             ) : (
-              <div className={`flex h-16 w-16 items-center justify-center rounded-2xl ${danger ? 'bg-red-500/15 text-red-300' : 'bg-accent/15 text-accent'}`}>
+              <div
+                className={`flex h-16 w-16 items-center justify-center rounded-2xl ${danger ? 'bg-red-500/15 text-red-300' : 'bg-accent/15 text-accent'}`}
+              >
                 <AlertTriangle size={28} />
               </div>
             )}
@@ -124,7 +131,7 @@ export function ConfirmHost() {
             className={`h-12 rounded-2xl font-bold transition outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-white/70 active:scale-[0.98] ${
               danger
                 ? 'bg-[linear-gradient(135deg,#ff5f6d,#e5484d)] text-white shadow-[0_10px_30px_-8px_rgba(229,72,77,0.7)]'
-                : 'bg-brand text-[#04130d]'
+                : 'bg-brand text-on-accent'
             }`}
           >
             {req.confirmLabel ?? 'Xóa'}

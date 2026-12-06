@@ -194,4 +194,4 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 const inputCls =
   'h-12 w-full rounded-xl bg-elevated px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/35 hover:ring-white/20 focus:ring-2 focus:ring-accent'
 const primaryBtn =
-  'bg-brand flex h-12 items-center justify-center gap-2 rounded-full px-6 font-bold text-[#04130d] transition enabled:hover:brightness-110 hover:brightness-110 disabled:opacity-60'
+  'bg-brand flex h-12 items-center justify-center gap-2 rounded-full px-6 font-bold text-on-accent transition enabled:hover:brightness-110 hover:brightness-110 disabled:opacity-60'

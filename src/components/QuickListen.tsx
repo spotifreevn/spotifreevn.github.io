@@ -36,7 +36,7 @@ export function QuickListenButton({ tracks, context, title }: { tracks: Track[];
         title={`Lướt nghe: ${SNIPPET} giây đoạn hay nhất của từng bài`}
         className="group flex h-10 shrink-0 items-center gap-2 rounded-full bg-white/[0.08] pr-4 pl-1.5 text-sm font-bold ring-1 ring-white/10 transition hover:scale-[1.03] hover:bg-white/[0.14]"
       >
-        <span className="bg-brand flex h-7 w-7 items-center justify-center rounded-full text-[#04130d]">
+        <span className="bg-brand flex h-7 w-7 items-center justify-center rounded-full text-on-accent">
           <AudioLines size={15} strokeWidth={2.5} />
         </span>
         Lướt nghe
@@ -205,7 +205,7 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
         onEnded={() => (index < tracks.length - 1 ? go(index + 1) : setFinished(true))}
       />
 
-      <div className="dialog-in relative flex h-full w-full flex-col overflow-hidden bg-[#0c0c10] md:h-[min(760px,92vh)] md:max-w-[1080px] md:rounded-[32px] md:ring-1 md:ring-white/10">
+      <div className="dialog-in relative flex h-full w-full flex-col overflow-hidden bg-canvas md:h-[min(760px,92vh)] md:max-w-[1080px] md:rounded-[32px] md:ring-1 md:ring-white/10">
         {/* Backdrop: the song's own artwork, blurred, tinted by its colour. */}
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           {track.cover.image && (
@@ -219,13 +219,13 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
           <div
             className="absolute inset-0 transition-[background] duration-700"
             style={{
-              background: `radial-gradient(90% 70% at 70% 40%, color-mix(in srgb, ${color} 55%, transparent), transparent 70%), linear-gradient(to bottom, rgb(12 12 16 / .3), #0c0c10 92%)`,
+              background: `radial-gradient(90% 70% at 70% 40%, color-mix(in srgb, ${color} 55%, transparent), transparent 70%), linear-gradient(to bottom, color-mix(in srgb, var(--color-canvas) 30%, transparent), var(--color-canvas) 92%)`,
             }}
           />
         </div>
 
         <header className="relative z-10 flex shrink-0 items-center gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-2 md:px-8 md:pt-6">
-          <span className="bg-brand flex h-9 w-9 items-center justify-center rounded-xl text-[#04130d]">
+          <span className="bg-brand flex h-9 w-9 items-center justify-center rounded-xl text-on-accent">
             <AudioLines size={18} strokeWidth={2.5} />
           </span>
           <div className="min-w-0 flex-1">
@@ -326,7 +326,7 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
         )}
 
         {finished && (
-          <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 bg-gradient-to-t from-[#0c0c10] via-[#0c0c10]/95 to-transparent px-6 pt-16 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center">
+          <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-6 pt-16 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center">
             <div className="text-lg font-extrabold">Bạn đã lướt hết {tracks.length} bài</div>
             <div className="flex flex-wrap justify-center gap-2">
               <button
@@ -339,7 +339,7 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
                   )
                   close(false)
                 }}
-                className="bg-brand flex h-11 items-center gap-2 rounded-full px-6 font-extrabold text-[#04130d] transition hover:scale-[1.03]"
+                className="bg-brand flex h-11 items-center gap-2 rounded-full px-6 font-extrabold text-on-accent transition hover:scale-[1.03]"
               >
                 <Play size={17} fill="currentColor" /> Phát toàn bộ
               </button>
@@ -396,7 +396,7 @@ function Card({
           className={`absolute inset-[4%] rounded-full shadow-[0_20px_50px_-10px_rgba(0,0,0,.8)] transition-transform duration-700 ease-out ${active ? 'translate-x-[28%]' : ''}`}
           style={{
             background:
-              'radial-gradient(circle, #0c0c10 0 7%, var(--color-accent) 7.5% 9%, #18181d 9.5% 30%, transparent 30.5%), repeating-radial-gradient(circle, #141418 0 2px, #1d1d23 2px 3px)',
+              'radial-gradient(circle, var(--color-canvas) 0 7%, var(--color-accent) 7.5% 9%, #18181d 9.5% 30%, transparent 30.5%), repeating-radial-gradient(circle, #141418 0 2px, #1d1d23 2px 3px)',
             animation: playing ? 'spin 4s linear infinite' : undefined,
           }}
         />
@@ -445,7 +445,7 @@ function Card({
           <button
             onClick={onPlayFull}
             tabIndex={active ? 0 : -1}
-            className="bg-brand flex h-11 items-center gap-2 rounded-full px-5 text-sm font-extrabold text-[#04130d] shadow-[0_10px_26px_-10px_rgba(46,230,168,.7)] transition hover:scale-[1.03]"
+            className="bg-brand flex h-11 items-center gap-2 rounded-full px-5 text-sm font-extrabold text-on-accent shadow-[0_10px_26px_-10px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] transition hover:scale-[1.03]"
           >
             <Play size={16} fill="currentColor" /> Nghe cả bài
           </button>

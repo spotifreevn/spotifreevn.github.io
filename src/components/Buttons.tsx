@@ -24,22 +24,14 @@ export function PlayButton({
         e.stopPropagation()
         onClick()
       }}
-      className={`bg-brand flex shrink-0 items-center justify-center rounded-full text-[#04130d] shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95 ${dims} ${className}`}
+      className={`bg-brand flex shrink-0 items-center justify-center rounded-full text-on-accent shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95 ${dims} ${className}`}
     >
       {playing ? <Pause size={icon} fill="currentColor" /> : <Play size={icon} fill="currentColor" className="ml-0.5" />}
     </button>
   )
 }
 
-export function LikeButton({
-  trackId,
-  size = 16,
-  hideUntilHover = false,
-}: {
-  trackId: string
-  size?: number
-  hideUntilHover?: boolean
-}) {
+export function LikeButton({ trackId, size = 16, hideUntilHover = false }: { trackId: string; size?: number; hideUntilHover?: boolean }) {
   const liked = useLibrary((s) => s.liked.some((l) => l.id === trackId))
   const toggleLike = useLibrary((s) => s.toggleLike)
   return (

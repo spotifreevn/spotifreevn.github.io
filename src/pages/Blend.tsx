@@ -64,9 +64,7 @@ function BlendView({ blend }: { blend: Blend }) {
                 <Avatar key={m.userId} name={m.name} index={i} />
               ))}
             </span>
-            <span className="ml-1 font-semibold">
-              {blend.members.length} thành viên
-            </span>
+            <span className="ml-1 font-semibold">{blend.members.length} thành viên</span>
             {match !== null && (
               <>
                 <Dot />
@@ -125,8 +123,7 @@ function BlendView({ blend }: { blend: Blend }) {
         <div className="mx-4 rounded-2xl border border-dashed border-white/15 px-6 py-10 text-center md:mx-7">
           <div className="text-lg font-bold">Chưa có bài nào</div>
           <p className="mx-auto mt-1 max-w-md text-sm text-subdued">
-            Giai điệu chung lấy nhạc từ Bài hát đã thích, danh sách phát, nghệ sĩ và album bạn lưu. Thích vài bài hát rồi bấm nút
-            cập nhật.
+            Giai điệu chung lấy nhạc từ Bài hát đã thích, danh sách phát, nghệ sĩ và album bạn lưu. Thích vài bài hát rồi bấm nút cập nhật.
           </p>
         </div>
       )}
@@ -180,7 +177,9 @@ function InvitePanel({ id, highlight }: { id: string; highlight: boolean }) {
   return (
     <div
       className={`mx-4 mb-6 rounded-3xl p-5 ring-1 md:mx-7 md:p-6 ${
-        highlight ? 'bg-[linear-gradient(135deg,rgba(91,43,224,0.35),rgba(255,122,138,0.2))] ring-white/20' : 'bg-white/[0.04] ring-white/10'
+        highlight
+          ? 'bg-[linear-gradient(135deg,rgba(91,43,224,0.35),rgba(255,122,138,0.2))] ring-white/20'
+          : 'bg-white/[0.04] ring-white/10'
       }`}
     >
       <div className="flex items-center gap-2 text-lg font-extrabold">
@@ -255,7 +254,7 @@ function Invite({ id, signedIn }: { id: string; signedIn: boolean }) {
               }
               setBusy(false)
             }}
-            className="bg-brand mt-6 inline-flex items-center gap-2 rounded-full px-8 py-3.5 font-bold text-[#04130d] transition hover:scale-[1.03] disabled:opacity-60"
+            className="bg-brand mt-6 inline-flex items-center gap-2 rounded-full px-8 py-3.5 font-bold text-on-accent transition hover:scale-[1.03] disabled:opacity-60"
           >
             {busy && <Loader2 size={18} className="animate-spin" />} Tham gia
           </button>
@@ -263,7 +262,7 @@ function Invite({ id, signedIn }: { id: string; signedIn: boolean }) {
           <div className="mt-6 flex flex-col items-center gap-3">
             <button
               onClick={() => navigate('/signup', { state: { from: pathname } })}
-              className="bg-brand rounded-full px-8 py-3.5 font-bold text-[#04130d] transition hover:scale-[1.03]"
+              className="bg-brand rounded-full px-8 py-3.5 font-bold text-on-accent transition hover:scale-[1.03]"
             >
               Đăng ký miễn phí để tham gia
             </button>
@@ -277,13 +276,13 @@ function Invite({ id, signedIn }: { id: string; signedIn: boolean }) {
   )
 }
 
-const AVATAR_COLORS = ['#2ee6a8', '#f59b23', '#22c3ee', '#ff7a8a', '#b49bff', '#ffd166']
+const AVATAR_COLORS = ['#ffb547', '#5fd4c4', '#ff6a3d', '#f0709b', '#b49bff', '#ffd166']
 
 function Avatar({ name, index, big = false }: { name: string; index: number; big?: boolean }) {
   return (
     <span
       title={name}
-      className={`flex shrink-0 items-center justify-center rounded-full font-bold text-[#0b0b10] ring-2 ring-[#1a1424] ${
+      className={`flex shrink-0 items-center justify-center rounded-full font-bold text-on-accent ring-2 ring-canvas ${
         big ? 'h-11 w-11 text-base' : 'h-7 w-7 text-xs'
       }`}
       style={{ background: AVATAR_COLORS[index % AVATAR_COLORS.length] }}

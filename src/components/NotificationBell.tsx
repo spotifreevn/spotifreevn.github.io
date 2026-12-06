@@ -22,7 +22,7 @@ export function NotificationBell() {
     >
       <Bell size={19} fill={here ? 'currentColor' : 'none'} className={unread && !here ? 'bell-ring' : ''} />
       {unread > 0 && !here && (
-        <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-black text-[#04130d] ring-2 ring-canvas">
+        <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-black text-on-accent ring-2 ring-canvas">
           {unread > 9 ? '9+' : unread}
         </span>
       )}

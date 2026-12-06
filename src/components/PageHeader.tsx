@@ -33,7 +33,9 @@ export function PageHeader({
   return (
     <header
       className="grain relative isolate overflow-hidden transition-colors duration-700 md:rounded-t-[var(--radius-panel)]"
-      style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${color} 85%, #0a0a0f), color-mix(in srgb, ${color} 30%, transparent))` }}
+      style={{
+        background: `linear-gradient(180deg, color-mix(in srgb, ${color} 85%, var(--color-canvas)), color-mix(in srgb, ${color} 30%, transparent))`,
+      }}
     >
       {backdrop && (
         <img
@@ -52,12 +54,12 @@ export function PageHeader({
             {kind}
           </span>
           {titleNode ?? (
-          <h1
-            onClick={onTitleClick}
-            className={`my-3 line-clamp-2 leading-[1.02] font-black tracking-[-0.04em] title-shadow ${size} ${onTitleClick ? 'cursor-pointer' : ''}`}
-          >
-            {title}
-          </h1>
+            <h1
+              onClick={onTitleClick}
+              className={`my-3 line-clamp-2 leading-[1.02] font-black tracking-[-0.04em] title-shadow ${size} ${onTitleClick ? 'cursor-pointer' : ''}`}
+            >
+              {title}
+            </h1>
           )}
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-white/85">{meta}</div>
         </div>

@@ -22,7 +22,19 @@ export type MenuItem =
  * computers (submenus open to the side), a bottom sheet on phones (submenus
  * replace the list, with a back button).
  */
-export function ContextMenu({ x, y, items, title, onClose }: { x: number; y: number; items: MenuItem[]; title?: string; onClose: () => void }) {
+export function ContextMenu({
+  x,
+  y,
+  items,
+  title,
+  onClose,
+}: {
+  x: number
+  y: number
+  items: MenuItem[]
+  title?: string
+  onClose: () => void
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const mobile = useIsMobile()
   const [pos, setPos] = useState({ left: x, top: y })
@@ -78,8 +90,8 @@ export function ContextMenu({ x, y, items, title, onClose }: { x: number; y: num
         onKeyDown={(e) => moveFocus(e, ref.current)}
         className={
           mobile
-            ? 'fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-[#1d1d27] p-2 pb-[calc(env(safe-area-inset-bottom)+8px)] shadow-2xl'
-            : 'fixed z-50 w-[300px] rounded-2xl bg-[#1d1d27]/95 p-1.5 text-[14px] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl'
+            ? 'fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-popover p-2 pb-[calc(env(safe-area-inset-bottom)+8px)] shadow-2xl'
+            : 'fixed z-50 w-[300px] rounded-2xl bg-popover/95 p-1.5 text-[14px] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl'
         }
       >
         {mobile && (title || sheet) && (
@@ -120,12 +132,7 @@ function Items({
         }`
         if ('submenu' in item) {
           return (
-            <div
-              key={i}
-              className="relative"
-              onMouseEnter={() => !mobile && setOpen(i)}
-              onMouseLeave={() => !mobile && setOpen(null)}
-            >
+            <div key={i} className="relative" onMouseEnter={() => !mobile && setOpen(i)} onMouseLeave={() => !mobile && setOpen(null)}>
               <button
                 role="menuitem"
                 aria-haspopup="menu"
@@ -183,7 +190,7 @@ function SideMenu({ items, onClose }: { items: MenuItem[]; onClose: () => void }
       ref={ref}
       role="menu"
       style={style}
-      className="scroll-area absolute z-10 max-h-[60vh] w-[260px] overflow-y-auto rounded-2xl bg-[#1d1d27] p-1.5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/10"
+      className="scroll-area absolute z-10 max-h-[60vh] w-[260px] overflow-y-auto rounded-2xl bg-popover p-1.5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/10"
     >
       <Items items={items} mobile={false} onClose={onClose} openSheet={() => {}} />
     </div>

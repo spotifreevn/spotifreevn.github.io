@@ -132,7 +132,7 @@ function ReleaseRow({ n, unread }: { n: Notification; unread: boolean }) {
           toast(now ? 'Đã lưu vào thư viện' : 'Đã bỏ khỏi thư viện')
         }}
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 transition hover:scale-105 ${
-          saved ? 'bg-accent text-[#04130d] ring-accent' : 'text-subdued ring-white/30 hover:text-white hover:ring-white'
+          saved ? 'bg-accent text-on-accent ring-accent' : 'text-subdued ring-white/30 hover:text-white hover:ring-white'
         }`}
       >
         {saved ? <Check size={18} strokeWidth={3} /> : <Plus size={18} />}
@@ -145,7 +145,7 @@ function ReleaseRow({ n, unread }: { n: Notification; unread: boolean }) {
 function AppRow({ n, unread }: { n: Notification; unread: boolean }) {
   return (
     <Link to="/updates" className="flex items-center gap-4 rounded-xl py-4 transition hover:bg-white/[0.03]">
-      <span className="bg-brand relative flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-[#04130d] shadow-lg md:h-24 md:w-24">
+      <span className="bg-brand relative flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-on-accent shadow-lg md:h-24 md:w-24">
         <Megaphone size={32} />
         {unread && <span className="absolute -top-1 -left-1 h-3.5 w-3.5 rounded-full bg-accent ring-[3px] ring-canvas" aria-label="Mới" />}
       </span>

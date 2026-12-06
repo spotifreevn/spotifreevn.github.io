@@ -20,7 +20,7 @@ export function GuestBar() {
             <div className="text-sm font-bold">Nghe nhạc miễn phí</div>
             <div className="text-xs text-subdued">Đăng ký để bắt đầu nghe</div>
           </div>
-          <Link to="/signup" state={state} className="bg-brand shrink-0 rounded-full px-4 py-2 text-sm font-bold text-[#04130d]">
+          <Link to="/signup" state={state} className="bg-brand shrink-0 rounded-full px-4 py-2 text-sm font-bold text-on-accent">
             Đăng ký
           </Link>
         </div>
@@ -37,7 +37,7 @@ export function GuestBar() {
         }}
         aria-hidden
       />
-      <span className="bg-brand relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[#04130d] shadow-[0_8px_24px_-6px_rgba(46,230,168,0.6)]">
+      <span className="bg-brand relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-on-accent shadow-[0_8px_24px_-6px_color-mix(in_srgb,var(--color-accent)_60%,transparent)]">
         <Headphones size={24} />
       </span>
       <div className="relative min-w-0 flex-1">
@@ -57,7 +57,7 @@ export function GuestBar() {
         <Link
           to="/signup"
           state={state}
-          className="bg-brand rounded-full px-6 py-3 text-sm font-extrabold text-[#04130d] shadow-[0_8px_24px_-8px_rgba(46,230,168,0.6)] transition hover:scale-[1.03] hover:brightness-110"
+          className="bg-brand rounded-full px-6 py-3 text-sm font-extrabold text-on-accent shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] transition hover:scale-[1.03] hover:brightness-110"
         >
           Đăng ký miễn phí
         </Link>

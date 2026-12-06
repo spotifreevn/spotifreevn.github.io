@@ -55,9 +55,11 @@ export function Sidebar() {
           <Logo withText={wide} />
         </Link>
 
-        <nav className="space-y-1 px-3">
-          <NavItem to="/" icon={<House size={20} />} label="Trang chủ" wide={wide} />
-          <NavItem to="/search" icon={<Compass size={20} />} label="Khám phá" wide={wide} />
+        <nav
+          className={wide ? 'mx-3 grid grid-cols-2 gap-1 rounded-[20px] bg-white/[0.04] p-1 ring-1 ring-white/[0.05]' : 'space-y-1 px-3'}
+        >
+          <NavItem to="/" icon={<House size={19} />} label="Trang chủ" wide={wide} />
+          <NavItem to="/search" icon={<Compass size={19} />} label="Khám phá" wide={wide} />
         </nav>
 
         <div className="mx-5 my-4 h-px bg-white/[0.07]" />
@@ -90,18 +92,13 @@ function NavItem({ to, icon, label, wide }: { to: string; icon: ReactNode; label
       end
       title={label}
       className={({ isActive }) =>
-        `group relative flex items-center gap-4 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition ${
-          isActive ? 'bg-white/[0.08] text-white' : 'text-subdued hover:bg-white/[0.04] hover:text-white'
+        `group relative flex items-center rounded-2xl py-2.5 text-[14.5px] font-bold transition ${wide ? 'justify-center gap-2 px-2' : 'justify-center px-3'} ${
+          isActive ? 'bg-brand text-on-accent shadow-glow' : 'text-subdued hover:bg-white/[0.06] hover:text-white'
         }`
       }
     >
-      {({ isActive }) => (
-        <>
-          {isActive && <span className="bg-brand absolute top-2 bottom-2 left-0 w-[3px] rounded-full" />}
-          <span className={isActive ? 'text-accent' : ''}>{icon}</span>
-          {wide && <span>{label}</span>}
-        </>
-      )}
+      <span>{icon}</span>
+      {wide && <span>{label}</span>}
     </NavLink>
   )
 }
@@ -160,7 +157,7 @@ function CreateButton({ compact }: { compact: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute top-11 left-0 z-40 w-[300px] rounded-2xl bg-[#1d1d27]/95 p-2 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl"
+          className="absolute top-11 left-0 z-40 w-[300px] rounded-2xl bg-popover/95 p-2 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl"
         >
           <CreateItem
             icon={<ListMusic size={22} />}
@@ -499,7 +496,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
               <div className="fixed inset-0 z-30" onClick={() => setSortOpen(false)} />
               <div
                 role="menu"
-                className="absolute top-9 right-0 z-40 w-52 rounded-xl bg-[#1d1d27] p-1.5 text-[13px] shadow-2xl ring-1 ring-white/10"
+                className="absolute top-9 right-0 z-40 w-52 rounded-xl bg-popover p-1.5 text-[13px] shadow-2xl ring-1 ring-white/10"
               >
                 <div className="px-3 pt-1.5 pb-1 text-[11px] font-bold text-subdued">Sắp xếp theo</div>
                 {SORTS.map(([k, label]) => (
@@ -542,7 +539,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           onClick={() => toast('Đang tải bộ cài Spotifree cho Windows…')}
           className={`glass-soft group m-3 mt-1 items-center gap-3 rounded-2xl p-3 transition hover:bg-white/[0.08] ${flexCls}`}
         >
-          <span className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#04130d]">
+          <span className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-on-accent">
             <Download size={18} />
           </span>
           <span className="min-w-0">
