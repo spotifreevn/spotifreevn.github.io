@@ -1,4 +1,19 @@
-import { ArrowDownUp, Check, Compass, Download, Folder, FolderPlus, House, Library, ListMusic, Pin, Plus, Search, Volume2, X } from 'lucide-react'
+import {
+  ArrowDownUp,
+  Check,
+  Compass,
+  Download,
+  Folder,
+  FolderPlus,
+  House,
+  Library,
+  ListMusic,
+  Pin,
+  Plus,
+  Search,
+  Volume2,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { albumById, artistById } from '../data/catalog'
@@ -7,6 +22,7 @@ import { normalize } from '../lib/format'
 import { isElectron } from '../lib/platform'
 import { useAuth } from '../store/auth'
 import { blendName, createBlend, useBlends } from '../store/blends'
+import { resizeSidebar, SIDEBAR, toggleSidebar, useLargeScreen, useLayout, useSidebarWide } from '../store/layout'
 import { useLibrary } from '../store/library'
 import { useContextState } from '../store/player'
 import { getTrack, useTrackStore } from '../store/tracks'
@@ -16,6 +32,7 @@ import { BlendCover } from './BlendCover'
 import { Cover, LikedCover, LocalCover, PlaylistCover } from './Cover'
 import { useLibraryMenu } from './LibraryMenu'
 import { Logo } from './Logo'
+import { ResizeHandle } from './ResizeHandle'
 
 type Filter = 'all' | 'playlist' | 'album' | 'artist'
 type Sort = 'recent' | 'added' | 'alpha'
@@ -26,32 +43,47 @@ const SORTS: [Sort, string][] = [
   ['alpha', 'Thứ tự chữ cái'],
 ]
 
-
 /** Desktop navigation: one glass column with the logo, main links and the library. */
 export function Sidebar() {
+  const large = useLargeScreen()
+  const wide = useSidebarWide()
+  const width = useLayout((s) => s.sidebarWidth)
   return (
-    <aside aria-label="Điều hướng và thư viện" className="glass hidden w-[76px] shrink-0 flex-col rounded-[var(--radius-panel)] md:flex lg:w-[300px]">
-      <Link to="/" aria-label="Spotifree — Trang chủ" className="mx-4 mt-5 mb-6 block w-fit lg:mx-5">
-        <span className="hidden lg:block">
-          <Logo />
-        </span>
-        <span className="lg:hidden">
-          <Logo withText={false} />
-        </span>
-      </Link>
+    <div className="relative hidden shrink-0 md:flex" style={{ width: wide ? width : SIDEBAR.collapsed }}>
+      <aside aria-label="Điều hướng và thư viện" className="glass flex w-full min-w-0 flex-col rounded-[var(--radius-panel)]">
+        <Link to="/" aria-label="Spotifree — Trang chủ" className={`mt-5 mb-6 block w-fit ${wide ? 'mx-5' : 'mx-4'}`}>
+          <Logo withText={wide} />
+        </Link>
 
-      <nav className="space-y-1 px-3">
-        <NavItem to="/" icon={<House size={20} />} label="Trang chủ" />
-        <NavItem to="/search" icon={<Compass size={20} />} label="Khám phá" />
-      </nav>
+        <nav className="space-y-1 px-3">
+          <NavItem to="/" icon={<House size={20} />} label="Trang chủ" wide={wide} />
+          <NavItem to="/search" icon={<Compass size={20} />} label="Khám phá" wide={wide} />
+        </nav>
 
-      <div className="mx-5 my-4 h-px bg-white/[0.07]" />
-      <LibraryList />
-    </aside>
+        <div className="mx-5 my-4 h-px bg-white/[0.07]" />
+        <LibraryList />
+      </aside>
+      {large && (
+        <ResizeHandle
+          edge="right"
+          width={wide ? width : SIDEBAR.collapsed}
+          min={SIDEBAR.collapsed}
+          max={SIDEBAR.max}
+          label="Đổi độ rộng Thư viện"
+          onResize={resizeSidebar}
+          onReset={() =>
+            useLayout.setState({
+              sidebarCollapsed: false,
+              sidebarWidth: SIDEBAR.def,
+            })
+          }
+        />
+      )}
+    </div>
   )
 }
 
-function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+function NavItem({ to, icon, label, wide }: { to: string; icon: ReactNode; label: string; wide: boolean }) {
   return (
     <NavLink
       to={to}
@@ -67,7 +99,7 @@ function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: stri
         <>
           {isActive && <span className="bg-brand absolute top-2 bottom-2 left-0 w-[3px] rounded-full" />}
           <span className={isActive ? 'text-accent' : ''}>{icon}</span>
-          <span className="hidden lg:inline">{label}</span>
+          {wide && <span>{label}</span>}
         </>
       )}
     </NavLink>
@@ -147,7 +179,11 @@ function CreateButton({ compact }: { compact: boolean }) {
             icon={<FolderPlus size={22} />}
             title="Thư mục"
             text="Sắp xếp các danh sách phát của bạn"
-            onClick={choose(() => navigate(`/folder/${useLibrary.getState().createFolder()}`, { state: { rename: true } }))}
+            onClick={choose(() =>
+              navigate(`/folder/${useLibrary.getState().createFolder()}`, {
+                state: { rename: true },
+              }),
+            )}
           />
         </div>
       )}
@@ -167,7 +203,11 @@ function BlendIcon() {
 
 function CreateItem({ icon, title, text, onClick }: { icon: ReactNode; title: string; text: string; onClick: () => void }) {
   return (
-    <button role="menuitem" onClick={onClick} className="flex w-full items-center gap-4 rounded-xl p-3 text-left transition hover:bg-white/[0.07]">
+    <button
+      role="menuitem"
+      onClick={onClick}
+      className="flex w-full items-center gap-4 rounded-xl p-3 text-left transition hover:bg-white/[0.07]"
+    >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white">{icon}</span>
       <span className="min-w-0">
         <span className="block font-bold">{title}</span>
@@ -225,8 +265,11 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
   const localCount = useTrackStore((s) => s.local.length)
   const blends = useBlends((s) => s.list)
 
-  const textCls = expanded ? 'block' : 'hidden lg:block'
-  const flexCls = expanded ? 'flex' : 'hidden lg:flex'
+  const sidebarWide = useSidebarWide()
+  const large = useLargeScreen()
+  const wide = expanded || sidebarWide
+  const textCls = wide ? 'block' : 'hidden'
+  const flexCls = wide ? 'flex' : 'hidden'
 
   const setSort = (s: Sort) => {
     setSortState(s)
@@ -365,19 +408,25 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2 px-4 pb-1 lg:px-5">
-        <span className="flex items-center gap-2 text-[15px] font-bold text-white/90">
-          <Library size={20} className={expanded ? 'hidden' : 'lg:hidden'} />
-          <span className={textCls}>Thư viện</span>
-        </span>
-        <span className={flexCls}>
-          <CreateButton compact={false} />
-        </span>
-        {!expanded && (
-          <span className="lg:hidden">
-            <CreateButton compact />
+      <div className={`flex items-center justify-between gap-2 pb-1 ${wide ? 'px-5' : 'flex-col px-4'}`}>
+        {!expanded && large ? (
+          // Like Spotify: the library title folds the column to icons, or opens it again.
+          <button
+            onClick={toggleSidebar}
+            title={wide ? 'Thu gọn Thư viện' : 'Mở rộng Thư viện'}
+            aria-label={wide ? 'Thu gọn Thư viện' : 'Mở rộng Thư viện'}
+            className="-ml-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1 text-[15px] font-bold text-white/90 transition hover:text-white"
+          >
+            <Library size={20} className={wide ? 'hidden' : ''} />
+            <span className={textCls}>Thư viện</span>
+          </button>
+        ) : (
+          <span className="flex items-center gap-2 text-[15px] font-bold text-white/90">
+            <Library size={20} className={wide ? 'hidden' : ''} />
+            <span className={textCls}>Thư viện</span>
           </span>
         )}
+        <CreateButton compact={!wide} />
       </div>
 
       <div className={`no-scrollbar gap-1.5 overflow-x-auto px-4 py-2 ${flexCls}`}>
@@ -448,7 +497,10 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           {sortOpen && (
             <>
               <div className="fixed inset-0 z-30" onClick={() => setSortOpen(false)} />
-              <div role="menu" className="absolute top-9 right-0 z-40 w-52 rounded-xl bg-[#1d1d27] p-1.5 text-[13px] shadow-2xl ring-1 ring-white/10">
+              <div
+                role="menu"
+                className="absolute top-9 right-0 z-40 w-52 rounded-xl bg-[#1d1d27] p-1.5 text-[13px] shadow-2xl ring-1 ring-white/10"
+              >
                 <div className="px-3 pt-1.5 pb-1 text-[11px] font-bold text-subdued">Sắp xếp theo</div>
                 {SORTS.map(([k, label]) => (
                   <button

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { artistById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { formatPlays } from '../lib/plays'
+import { clampPanel, PANEL, useLayout } from '../store/layout'
 import { useLibrary } from '../store/library'
 import { usePlayer, useProgress, useUpNext } from '../store/player'
 import { useTrack } from '../store/tracks'
@@ -10,6 +11,7 @@ import { useUi } from '../store/ui'
 import { ArtistLinks } from './ArtistLinks'
 import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
+import { ResizeHandle } from './ResizeHandle'
 import { VideoSlot } from './Video'
 
 export function NowPlayingPanel() {
@@ -21,164 +23,188 @@ export function NowPlayingPanel() {
   const following = useLibrary((s) => (artist ? s.followedArtists.includes(artist.id) : false))
   const color = useCoverColor(track?.cover)
   const source = useProgress((s) => s.source)
+  const width = useLayout((s) => s.panelWidth)
 
   if (!track) return null
 
   return (
-    <aside
-      className="scroll-area glass hidden w-[316px] shrink-0 overflow-y-auto rounded-[var(--radius-panel)] xl:block 2xl:w-[352px]"
-      style={{ backgroundImage: `linear-gradient(to bottom, color-mix(in srgb, ${color} 45%, transparent), transparent 440px)` }}
-    >
-      <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 backdrop-blur-xl">
-        <div className="min-w-0">
-          <div className="text-[10px] font-bold tracking-[0.18em] text-white/55 uppercase">Đang phát từ</div>
-          <div className="truncate text-sm font-bold">{context?.name ?? 'Spotifree'}</div>
-        </div>
-        <button
-          aria-label="Đóng"
-          onClick={() => useUi.setState({ showNowPlaying: false })}
-          className="rounded-full p-1.5 text-subdued hover:bg-white/10 hover:text-white"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="px-5 pb-5">
-        <Cover spec={track.cover} eager className="aspect-square w-full rounded-2xl shadow-[0_24px_50px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/10" />
-        <div className="mt-5 flex items-center justify-between gap-3">
+    <div className="relative hidden shrink-0 xl:flex" style={{ width }}>
+      <ResizeHandle
+        edge="left"
+        width={width}
+        min={PANEL.min}
+        max={PANEL.max}
+        label="Đổi độ rộng khung Đang phát"
+        onResize={(w) => useLayout.setState({ panelWidth: clampPanel(w) })}
+        onReset={() => useLayout.setState({ panelWidth: PANEL.def })}
+      />
+      <aside
+        className="scroll-area glass w-full min-w-0 overflow-y-auto rounded-[var(--radius-panel)]"
+        style={{
+          backgroundImage: `linear-gradient(to bottom, color-mix(in srgb, ${color} 45%, transparent), transparent 440px)`,
+        }}
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 backdrop-blur-xl">
           <div className="min-w-0">
-            {track.albumId ? (
-              <Link to={`/album/${track.albumId}`} className="block truncate text-2xl font-black tracking-[-0.03em] hover:underline">
-                {track.title}
-              </Link>
-            ) : (
-              <div className="truncate text-2xl font-black tracking-[-0.03em]">{track.title}</div>
-            )}
-            <div className="truncate text-subdued">
-              <ArtistLinks track={track} />
-            </div>
+            <div className="text-[10px] font-bold tracking-[0.18em] text-white/55 uppercase">Đang phát từ</div>
+            <div className="truncate text-sm font-bold">{context?.name ?? 'Spotifree'}</div>
           </div>
-          <LikeButton trackId={track.id} size={22} />
+          <button
+            aria-label="Đóng"
+            onClick={() => useUi.setState({ showNowPlaying: false })}
+            className="rounded-full p-1.5 text-subdued hover:bg-white/10 hover:text-white"
+          >
+            <X size={18} />
+          </button>
         </div>
 
-        {track.youtubeId && source === 'youtube' && (
-          // YouTube requires its player to stay visible (at least 200×200), so it sits here, small.
-          <div className="mt-5 flex flex-col items-center gap-2 glass-soft rounded-2xl p-3">
-            <VideoSlot className="h-[200px] w-[200px] rounded-lg" />
-            <div className="text-center text-xs text-subdued">Phát từ MV chính thức trên YouTube • bật CC để xem lời</div>
-          </div>
-        )}
-
-        {artist && (
-          <div className="mt-6 overflow-hidden glass-soft rounded-2xl">
-            <Link to={`/artist/${artist.id}`} className="relative block">
-              <Cover spec={artist.banner ? { ...artist.cover, image: artist.banner } : artist.cover} eager className="h-48 w-full rounded-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
-              <div className="absolute top-3 left-4 text-sm font-bold">Giới thiệu về nghệ sĩ</div>
-            </Link>
-            <div className="p-4">
-              <Link to={`/artist/${artist.id}`} className="inline-flex items-center gap-1.5 text-lg font-bold hover:underline">
-                {artist.name}
-                {artist.verified && <BadgeCheck size={18} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" aria-label="Đã xác minh" />}
-              </Link>
-              <div className="mt-1 flex items-center justify-between gap-2">
-                <span className="text-sm text-subdued">
-                  {artist.monthlyListeners
-                    ? `${formatPlays(artist.monthlyListeners)} người nghe hằng tháng`
-                    : `${tracksByArtist(artist.id).length} bài hát trên Spotifree`}
-                </span>
-                <OutlineButton onClick={() => useLibrary.getState().toggleFollow(artist.id)}>
-                  {following ? 'Đang theo dõi' : 'Theo dõi'}
-                </OutlineButton>
+        <div className="px-5 pb-5">
+          <Cover
+            spec={track.cover}
+            eager
+            className="aspect-square w-full rounded-2xl shadow-[0_24px_50px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/10"
+          />
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              {track.albumId ? (
+                <Link to={`/album/${track.albumId}`} className="block truncate text-2xl font-black tracking-[-0.03em] hover:underline">
+                  {track.title}
+                </Link>
+              ) : (
+                <div className="truncate text-2xl font-black tracking-[-0.03em]">{track.title}</div>
+              )}
+              <div className="truncate text-subdued">
+                <ArtistLinks track={track} />
               </div>
-              {artist.bio && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-subdued">{artist.bio}</p>}
             </div>
+            <LikeButton trackId={track.id} size={22} />
           </div>
-        )}
 
-        {track.youtubeId && (
-          <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
-            <div className="mb-2 font-bold">Nguồn</div>
-            <div className="text-subdued">
-              {source === 'preview'
-                ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
-                : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
+          {track.youtubeId && source === 'youtube' && (
+            // YouTube requires its player to stay visible (at least 200×200), so it sits here, small.
+            <div className="mt-5 flex flex-col items-center gap-2 glass-soft rounded-2xl p-3">
+              <VideoSlot className="h-[200px] w-[200px] rounded-lg" />
+              <div className="text-center text-xs text-subdued">Phát từ MV chính thức trên YouTube • bật CC để xem lời</div>
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-              <a
-                href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-              >
-                <ExternalLink size={14} /> Xem trên YouTube
-              </a>
-              {track.appleUrl && (
+          )}
+
+          {artist && (
+            <div className="mt-6 overflow-hidden glass-soft rounded-2xl">
+              <Link to={`/artist/${artist.id}`} className="relative block">
+                <Cover
+                  spec={artist.banner ? { ...artist.cover, image: artist.banner } : artist.cover}
+                  eager
+                  className="h-48 w-full rounded-none"
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
+                <div className="absolute top-3 left-4 text-sm font-bold">Giới thiệu về nghệ sĩ</div>
+              </Link>
+              <div className="p-4">
+                <Link to={`/artist/${artist.id}`} className="inline-flex items-center gap-1.5 text-lg font-bold hover:underline">
+                  {artist.name}
+                  {artist.verified && (
+                    <BadgeCheck size={18} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" aria-label="Đã xác minh" />
+                  )}
+                </Link>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <span className="text-sm text-subdued">
+                    {artist.monthlyListeners
+                      ? `${formatPlays(artist.monthlyListeners)} người nghe hằng tháng`
+                      : `${tracksByArtist(artist.id).length} bài hát trên Spotifree`}
+                  </span>
+                  <OutlineButton onClick={() => useLibrary.getState().toggleFollow(artist.id)}>
+                    {following ? 'Đang theo dõi' : 'Theo dõi'}
+                  </OutlineButton>
+                </div>
+                {artist.bio && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-subdued">{artist.bio}</p>}
+              </div>
+            </div>
+          )}
+
+          {track.youtubeId && (
+            <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
+              <div className="mb-2 font-bold">Nguồn</div>
+              <div className="text-subdued">
+                {source === 'preview'
+                  ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
+                  : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
                 <a
-                  href={track.appleUrl}
+                  href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
                 >
-                  <ExternalLink size={14} /> Apple Music
+                  <ExternalLink size={14} /> Xem trên YouTube
+                </a>
+                {track.appleUrl && (
+                  <a
+                    href={track.appleUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
+                  >
+                    <ExternalLink size={14} /> Apple Music
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {(track.license || track.sourceUrl) && (
+            <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
+              <div className="mb-2 font-bold">Ghi công</div>
+              <div className="text-subdued">
+                "{track.title}" của <span className="text-white">{track.artistName}</span>
+                {track.license && (
+                  <>
+                    {' '}
+                    • giấy phép{' '}
+                    {track.licenseUrl ? (
+                      <a href={track.licenseUrl} target="_blank" rel="noreferrer" className="text-white underline">
+                        {track.license}
+                      </a>
+                    ) : (
+                      track.license
+                    )}
+                  </>
+                )}
+              </div>
+              {track.sourceUrl && (
+                <a
+                  href={track.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
+                >
+                  <ExternalLink size={14} /> Nghe trên Jamendo
                 </a>
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {(track.license || track.sourceUrl) && (
-          <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
-            <div className="mb-2 font-bold">Ghi công</div>
-            <div className="text-subdued">
-              "{track.title}" của <span className="text-white">{track.artistName}</span>
-              {track.license && (
-                <>
-                  {' '}
-                  • giấy phép{' '}
-                  {track.licenseUrl ? (
-                    <a href={track.licenseUrl} target="_blank" rel="noreferrer" className="text-white underline">
-                      {track.license}
-                    </a>
-                  ) : (
-                    track.license
-                  )}
-                </>
-              )}
+          <div className="mt-4 glass-soft rounded-2xl p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="font-bold">Tiếp theo</span>
+              <Link to="/queue" className="text-sm text-subdued hover:text-white hover:underline">
+                Mở danh sách chờ
+              </Link>
             </div>
-            {track.sourceUrl && (
-              <a
-                href={track.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-              >
-                <ExternalLink size={14} /> Nghe trên Jamendo
-              </a>
+            {upNext ? (
+              <div className="flex items-center gap-3">
+                <Cover spec={upNext.cover} className="h-12 w-12" />
+                <div className="min-w-0">
+                  <div className="truncate">{upNext.title}</div>
+                  <div className="truncate text-sm text-subdued">{upNext.artistName}</div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-sm text-subdued">Không còn bài nào trong danh sách chờ</div>
             )}
           </div>
-        )}
-
-        <div className="mt-4 glass-soft rounded-2xl p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="font-bold">Tiếp theo</span>
-            <Link to="/queue" className="text-sm text-subdued hover:text-white hover:underline">
-              Mở danh sách chờ
-            </Link>
-          </div>
-          {upNext ? (
-            <div className="flex items-center gap-3">
-              <Cover spec={upNext.cover} className="h-12 w-12" />
-              <div className="min-w-0">
-                <div className="truncate">{upNext.title}</div>
-                <div className="truncate text-sm text-subdued">{upNext.artistName}</div>
-              </div>
-            </div>
-          ) : (
-            <div className="text-sm text-subdued">Không còn bài nào trong danh sách chờ</div>
-          )}
         </div>
-      </div>
-    </aside>
+      </aside>
+    </div>
   )
 }
