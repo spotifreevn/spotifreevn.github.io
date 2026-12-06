@@ -130,7 +130,7 @@ export default function PlaylistPage() {
         </button>
       </div>
 
-      {rows.length > 0 && <TrackList rows={rows} context={context} showAddedAt playlistId={id} />}
+      {rows.length > 0 && <TrackList rows={rows} context={context} playlistId={id} />}
 
       <PlaylistAdder playlist={playlist} startOpen={rows.length === 0} openSignal={adderOpen} />
       {menu}
