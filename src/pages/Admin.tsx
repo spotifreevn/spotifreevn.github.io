@@ -1,6 +1,27 @@
 import type { Session } from '@supabase/supabase-js'
-import { BadgeCheck, Check, Disc3, ImagePlus, Loader2, LogOut, Mic2, Music2, Pencil, Trash2, Upload, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  CalendarDays,
+  Check,
+  Clock3,
+  Disc3,
+  Headphones,
+  ImagePlus,
+  Loader2,
+  LogOut,
+  Mic2,
+  Music2,
+  Pencil,
+  RefreshCw,
+  Search,
+  Tag,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
 import { Logo } from '../components/Logo'
@@ -106,27 +127,45 @@ export default function AdminPage() {
   }, [session])
 
   return (
-    <div className="scroll-area h-full overflow-y-auto bg-canvas">
+    <div className="admin-bg scroll-area h-full overflow-y-auto bg-canvas">
       <ConfirmHost />
-      <div className="mx-auto max-w-5xl px-4 py-6 md:px-8">
-        <header className="mb-8 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-canvas/75 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 md:px-8">
           <Link to="/" aria-label="Về trang chủ Spotifree" className="flex items-center gap-3">
             <Logo />
-            <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold tracking-wider uppercase">Quản trị</span>
+            <span className="rounded-md bg-gradient-to-r from-accent/20 to-accent-2/20 px-2 py-1 text-[11px] font-extrabold tracking-[0.12em] text-accent uppercase ring-1 ring-accent/30">
+              Studio
+            </span>
           </Link>
           {session && (
-            <div className="flex items-center gap-3">
-              <span className="hidden truncate text-sm text-subdued sm:block">{session.user.email}</span>
-              <button
-                onClick={() => supabase!.auth.signOut()}
-                className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15"
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                to="/"
+                className="hidden items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white md:flex"
               >
-                <LogOut size={16} /> Đăng xuất
-              </button>
+                Mở trang nghe nhạc <ArrowUpRight size={15} />
+              </Link>
+              <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
+                <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-[#04130d] uppercase">
+                  {session.user.email?.[0] ?? 'A'}
+                </span>
+                <span className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block" title={session.user.email}>
+                  {session.user.email}
+                </span>
+                <button
+                  onClick={() => supabase!.auth.signOut()}
+                  aria-label="Đăng xuất"
+                  title="Đăng xuất"
+                  className="flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white"
+                >
+                  <LogOut size={15} /> <span className="hidden lg:inline">Đăng xuất</span>
+                </button>
+              </div>
             </div>
           )}
-        </header>
-
+        </div>
+      </header>
+      <div className="mx-auto max-w-[1400px] px-4 pt-8 pb-16 md:px-8">
         {!supabase ? (
           <Notice title="Chưa kết nối Supabase">
             Trang quản trị cần một dự án Supabase để lưu tài khoản, bài hát và file nhạc. Làm theo hướng dẫn trong{' '}
@@ -172,7 +211,14 @@ function LoginForm() {
       <h1 className="text-2xl font-black tracking-tight">Đăng nhập quản trị</h1>
       <p className="mt-1 mb-6 text-sm text-subdued">Chỉ dành cho quản trị viên Spotifree.</p>
       <Field label="Email">
-        <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+        <input
+          type="email"
+          required
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className={inputCls}
+        />
       </Field>
       <Field label="Mật khẩu">
         <input
@@ -204,13 +250,15 @@ interface Lists {
 function Dashboard() {
   const [tab, setTab] = useState<'song' | 'album' | 'artist'>('song')
   const [lists, setLists] = useState<Lists>({ artists: [], albums: [], songs: [], links: [] })
+  const [loaded, setLoaded] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
 
   const refresh = useCallback(async () => {
     const db = supabase!
     const [a, al, s, sa] = await Promise.all([
       db.from('artists').select('*').order('name'),
       db.from('albums').select('*').order('created_at', { ascending: false }),
-      db.from('songs').select('*').order('created_at', { ascending: false }).limit(50),
+      db.from('songs').select('*').order('created_at', { ascending: false }).limit(2000),
       db.from('song_artists').select('*'),
     ])
     const artists = (a.data ?? []) as DbArtist[]
@@ -228,20 +276,91 @@ function Dashboard() {
   }, [])
 
   useEffect(() => {
-    void refresh()
+    void refresh().finally(() => setLoaded(true))
   }, [refresh])
+
+  const reload = async () => {
+    setRefreshing(true)
+    await refresh()
+    setRefreshing(false)
+  }
+  const plays = lists.songs.reduce((n, s) => n + (s.plays ?? 0), 0)
+  const stats: { key: typeof tab | null; label: string; value: number; icon: ReactNode; tint: string }[] = [
+    { key: 'song', label: 'Bài hát', value: lists.songs.length, icon: <Music2 size={20} />, tint: '#2ee6a8' },
+    { key: 'album', label: 'Album', value: lists.albums.length, icon: <Disc3 size={20} />, tint: '#22c3ee' },
+    { key: 'artist', label: 'Nghệ sĩ', value: lists.artists.length, icon: <Mic2 size={20} />, tint: '#8b7bff' },
+    { key: null, label: 'Lượt nghe', value: plays, icon: <Headphones size={20} />, tint: '#f5a524' },
+  ]
 
   return (
     <>
-      <div role="tablist" className="mb-6 flex gap-1.5 rounded-2xl bg-surface p-1.5 ring-1 ring-white/10 sm:w-fit sm:gap-2">
-        <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={18} />}>
-          Thêm bài hát
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold tracking-[0.14em] text-accent uppercase">Spotifree Studio</p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight md:text-4xl">Quản lý thư viện nhạc</h1>
+          <p className="mt-1.5 text-sm text-subdued">
+            Thêm, sửa và xóa bài hát, album, nghệ sĩ. Thay đổi hiện trên trang nghe nhạc sau khi tải lại (F5).
+          </p>
+        </div>
+        <button
+          onClick={reload}
+          disabled={refreshing}
+          className="flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2.5 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/10 disabled:opacity-60"
+        >
+          <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> Làm mới
+        </button>
+      </div>
+
+      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {stats.map((s) => {
+          const body = (
+            <>
+              <span
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+                style={{ background: `color-mix(in srgb, ${s.tint} 16%, transparent)`, color: s.tint }}
+              >
+                {s.icon}
+              </span>
+              <span className="min-w-0 text-left">
+                <span className="block text-[13px] font-medium text-subdued">{s.label}</span>
+                <span className="block text-2xl font-black tracking-tight tabular-nums">
+                  {loaded ? (
+                    s.value.toLocaleString('vi-VN')
+                  ) : (
+                    <span className="inline-block h-6 w-12 animate-pulse rounded-md bg-white/10 align-middle" />
+                  )}
+                </span>
+              </span>
+            </>
+          )
+          const cls = 'relative flex items-center gap-3.5 overflow-hidden rounded-2xl bg-surface/80 p-4 ring-1 ring-white/[0.08] transition'
+          return s.key ? (
+            <button
+              key={s.label}
+              onClick={() => setTab(s.key!)}
+              className={`${cls} hover:bg-elevated hover:ring-white/15 ${tab === s.key ? 'ring-white/25' : ''}`}
+              aria-label={`${s.label}: ${s.value}. Mở mục ${s.label}`}
+            >
+              {tab === s.key && <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: s.tint }} />}
+              {body}
+            </button>
+          ) : (
+            <div key={s.label} className={cls}>
+              {body}
+            </div>
+          )
+        })}
+      </div>
+
+      <div role="tablist" className="mb-6 flex gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:w-fit">
+        <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
+          Bài hát
         </TabButton>
-        <TabButton active={tab === 'album'} onClick={() => setTab('album')} icon={<Disc3 size={18} />}>
-          Thêm album
+        <TabButton active={tab === 'album'} onClick={() => setTab('album')} icon={<Disc3 size={17} />} count={lists.albums.length}>
+          Album
         </TabButton>
-        <TabButton active={tab === 'artist'} onClick={() => setTab('artist')} icon={<Mic2 size={18} />}>
-          Thêm nghệ sĩ
+        <TabButton active={tab === 'artist'} onClick={() => setTab('artist')} icon={<Mic2 size={17} />} count={lists.artists.length}>
+          Nghệ sĩ
         </TabButton>
       </div>
       {tab === 'song' ? (
@@ -251,12 +370,12 @@ function Dashboard() {
       ) : (
         <ArtistForm lists={lists} onSaved={refresh} />
       )}
-      <p className="mt-6 text-sm text-subdued">
-        Bài hát, album và nghệ sĩ mới hiện trên trang nghe nhạc khi tải lại trang (F5).
-      </p>
     </>
   )
 }
+
+/** Form on the left, the list of what's been added on the right (stays in view while scrolling). */
+const workspaceCls = 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
 
 // ---------- add a song ----------
 
@@ -287,7 +406,13 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
   const pickAudio = async (f: File | null) => {
     setAudio(f)
     setDuration(f ? await audioDuration(f) : null)
-    if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim())
+    if (f && !title)
+      setTitle(
+        f.name
+          .replace(/\.[^.]+$/, '')
+          .replace(/[_-]+/g, ' ')
+          .trim(),
+      )
   }
 
   const reset = () => {
@@ -403,11 +528,17 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className={workspaceCls}>
       <form key={formKey} onSubmit={submit} className="space-y-6">
         <Section title="Bài hát">
           <Field label="Tên bài hát" required>
-            <input required value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="Ví dụ: Em Của Ngày Hôm Qua" />
+            <input
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className={inputCls}
+              placeholder="Ví dụ: Em Của Ngày Hôm Qua"
+            />
           </Field>
           <FilePick
             label="File nhạc"
@@ -418,10 +549,26 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
             hint={audio ? `${fmtSize(audio.size)}${duration ? ` • ${fmtTime(duration)}` : ''}` : 'MP3, tối đa 50 MB'}
             onPick={pickAudio}
           />
-          <FilePick label="Hình bài hát" accept="image/*" image icon={<ImagePlus size={20} />} file={cover} hint="JPG / PNG / WebP, hình vuông đẹp nhất" onPick={setCover} />
+          <FilePick
+            label="Hình bài hát"
+            accept="image/*"
+            image
+            icon={<ImagePlus size={20} />}
+            file={cover}
+            hint="JPG / PNG / WebP, hình vuông đẹp nhất"
+            onPick={setCover}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Năm phát hành">
-              <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} placeholder="2024" />
+              <input
+                type="number"
+                min={1900}
+                max={2100}
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+                className={inputCls}
+                placeholder="2024"
+              />
             </Field>
             <Field label="Thể loại">
               <GenreSelect value={genre} onChange={setGenre} />
@@ -493,9 +640,25 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
                   ))}
                 </select>
               </Field>
-              <FilePick label="Hình album" accept="image/*" image icon={<ImagePlus size={20} />} file={newAlbumCover} hint="Bỏ trống thì dùng hình bài hát" onPick={setNewAlbumCover} />
+              <FilePick
+                label="Hình album"
+                accept="image/*"
+                image
+                icon={<ImagePlus size={20} />}
+                file={newAlbumCover}
+                hint="Bỏ trống thì dùng hình bài hát"
+                onPick={setNewAlbumCover}
+              />
               <Field label="Năm phát hành album">
-                <input type="number" min={1900} max={2100} value={newAlbumYear} onChange={(e) => setNewAlbumYear(e.target.value)} className={inputCls} placeholder={year || '2024'} />
+                <input
+                  type="number"
+                  min={1900}
+                  max={2100}
+                  value={newAlbumYear}
+                  onChange={(e) => setNewAlbumYear(e.target.value)}
+                  className={inputCls}
+                  placeholder={year || '2024'}
+                />
               </Field>
             </>
           )}
@@ -555,7 +718,7 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className={workspaceCls}>
       <form key={formKey} onSubmit={submit} className="space-y-6">
         <Section title="Album">
           <Field label="Tên album" required>
@@ -573,10 +736,27 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
           <Field label="Loại bản phát hành" hint="Hiện trong mục Danh sách đĩa nhạc của nghệ sĩ.">
             <ReleaseTypeSelect value={type} onChange={setType} />
           </Field>
-          <FilePick label="Hình album" required accept="image/*" image icon={<ImagePlus size={20} />} file={cover} hint="JPG / PNG / WebP, hình vuông đẹp nhất" onPick={setCover} />
+          <FilePick
+            label="Hình album"
+            required
+            accept="image/*"
+            image
+            icon={<ImagePlus size={20} />}
+            file={cover}
+            hint="JPG / PNG / WebP, hình vuông đẹp nhất"
+            onPick={setCover}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Năm phát hành">
-              <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} placeholder="2024" />
+              <input
+                type="number"
+                min={1900}
+                max={2100}
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+                className={inputCls}
+                placeholder="2024"
+              />
             </Field>
             <Field label="Thể loại">
               <GenreSelect value={genre} onChange={setGenre} />
@@ -607,7 +787,8 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
     e.preventDefault()
     const n = name.trim()
     if (!image && !existing) return setStatus({ busy: false, msg: 'Chọn hình nghệ sĩ.', ok: false })
-    if ([image, banner].some((x) => x && x.size > 10 * 1024 * 1024)) return setStatus({ busy: false, msg: 'Hình lớn hơn 10 MB.', ok: false })
+    if ([image, banner].some((x) => x && x.size > 10 * 1024 * 1024))
+      return setStatus({ busy: false, msg: 'Hình lớn hơn 10 MB.', ok: false })
     const db = supabase!
     const up = uploads()
     try {
@@ -652,7 +833,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className={workspaceCls}>
       <form key={formKey} onSubmit={submit} className="space-y-6">
         <Section title="Nghệ sĩ" hint="Ca sĩ, nhóm nhạc hay ban nhạc đều thêm ở đây.">
           <ArtistInput
@@ -731,45 +912,73 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
     await onDeleted()
   }
 
+  const [query, setQuery] = useState('')
+  const shown = lists.artists.filter((a) => matches(query, a.name))
+
   return (
-    <Section title={`Nghệ sĩ (${lists.artists.length})`}>
-      {!lists.artists.length && <p className="text-sm text-subdued">Chưa có nghệ sĩ nào.</p>}
-      <ul className="space-y-1">
-        {lists.artists.map((a) => {
-          const songs = songCount.get(a.id) ?? 0
-          const albums = albumCount.get(a.id) ?? 0
-          const pic = a.image_url ?? albumCover.get(a.id)
-          const used = songs + albums > 0
-          return (
-            <li key={a.id} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5">
-              {pic ? (
-                <img src={pic} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
-              ) : (
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-subdued">
-                  <Mic2 size={18} />
-                </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 truncate text-sm font-semibold">
-                  {a.name}
-                  {a.verified && <BadgeCheck size={15} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" aria-label="Đã xác minh" />}
-                </span>
-                <span className="block truncate text-xs text-subdued">
-                  {songs} bài hát • {albums} album{!a.image_url && (pic ? ' • dùng hình album' : ' • chưa có hình')}
-                </span>
-              </span>
-              <EditButton label={`Sửa ${a.name}`} onClick={() => setEditing(a)} />
-              <DeleteButton
-                label={used ? `Xóa bài hát và album của ${a.name} trước` : `Xóa ${a.name}`}
-                disabled={used}
-                onClick={() => remove(a)}
-              />
-            </li>
-          )
-        })}
-      </ul>
-      {editing && <EditArtist artist={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
-    </Section>
+    <ListPanel
+      title="Nghệ sĩ"
+      icon={<Mic2 size={18} />}
+      total={lists.artists.length}
+      shown={shown.length}
+      query={query}
+      onQuery={setQuery}
+      placeholder="Tìm nghệ sĩ…"
+      empty="Chưa có nghệ sĩ nào."
+      modal={editing && <EditArtist artist={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
+    >
+      {shown.map((a) => {
+        const songs = songCount.get(a.id) ?? 0
+        const albums = albumCount.get(a.id) ?? 0
+        const pic = a.image_url ?? albumCover.get(a.id)
+        const used = songs + albums > 0
+        return (
+          <ItemRow
+            key={a.id}
+            cover={pic}
+            round
+            fallback={<Mic2 size={20} />}
+            title={
+              <>
+                {a.name}
+                {a.verified && (
+                  <BadgeCheck
+                    size={16}
+                    className="ml-1 inline-block shrink-0 align-[-2px] text-[#07130f]"
+                    fill="var(--color-accent-2)"
+                    aria-label="Đã xác minh"
+                  />
+                )}
+              </>
+            }
+            chips={[
+              <Chip key="s" icon={<Music2 size={12} />}>
+                {songs} bài hát
+              </Chip>,
+              <Chip key="a" icon={<Disc3 size={12} />}>
+                {albums} album
+              </Chip>,
+              !a.image_url && (
+                <Chip key="p" tone="warn">
+                  {pic ? 'Dùng hình album' : 'Chưa có hình'}
+                </Chip>
+              ),
+              a.banner_url && <Chip key="b">Có ảnh bìa</Chip>,
+            ]}
+            actions={
+              <>
+                <EditButton label={`Sửa ${a.name}`} onClick={() => setEditing(a)} />
+                <DeleteButton
+                  label={used ? `Xóa bài hát và album của ${a.name} trước` : `Xóa ${a.name}`}
+                  disabled={used}
+                  onClick={() => remove(a)}
+                />
+              </>
+            }
+          />
+        )
+      })}
+    </ListPanel>
   )
 }
 
@@ -809,7 +1018,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -833,7 +1042,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -969,12 +1179,28 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
             </select>
           </Field>
           <Field label="Thứ tự">
-            <input type="number" min={1} max={999} value={trackNo} onChange={(e) => setTrackNo(e.target.value)} className={inputCls} placeholder="1" />
+            <input
+              type="number"
+              min={1}
+              max={999}
+              value={trackNo}
+              onChange={(e) => setTrackNo(e.target.value)}
+              className={inputCls}
+              placeholder="1"
+            />
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Năm phát hành">
-            <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} placeholder="2024" />
+            <input
+              type="number"
+              min={1900}
+              max={2100}
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              className={inputCls}
+              placeholder="2024"
+            />
           </Field>
           <Field label="Thể loại">
             <GenreSelect value={genre} onChange={setGenre} />
@@ -1006,7 +1232,11 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           accept="audio/*,.mp3"
           icon={<Upload size={20} />}
           file={audio}
-          hint={audio ? `${fmtSize(audio.size)} • thay file hiện tại` : `Giữ file hiện tại${song.duration ? ` (${fmtTime(song.duration)})` : ''}. Bấm để thay.`}
+          hint={
+            audio
+              ? `${fmtSize(audio.size)} • thay file hiện tại`
+              : `Giữ file hiện tại${song.duration ? ` (${fmtTime(song.duration)})` : ''}. Bấm để thay.`
+          }
           onPick={setAudio}
         />
         <ModalActions status={status} onClose={onClose} />
@@ -1015,7 +1245,17 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
   )
 }
 
-function EditAlbum({ album, lists, onClose, onSaved }: { album: DbAlbum; lists: Lists; onClose: () => void; onSaved: () => Promise<void> }) {
+function EditAlbum({
+  album,
+  lists,
+  onClose,
+  onSaved,
+}: {
+  album: DbAlbum
+  lists: Lists
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) {
   const [title, setTitle] = useState(album.title)
   const [owner, setOwner] = useState(lists.artists.find((a) => a.id === album.artist_id)?.name ?? '')
   const [year, setYear] = useState(album.year?.toString() ?? '')
@@ -1065,7 +1305,15 @@ function EditAlbum({ album, lists, onClose, onSaved }: { album: DbAlbum; lists: 
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Năm phát hành">
-            <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} placeholder="2024" />
+            <input
+              type="number"
+              min={1900}
+              max={2100}
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              className={inputCls}
+              placeholder="2024"
+            />
           </Field>
           <Field label="Thể loại">
             <GenreSelect value={genre} onChange={setGenre} />
@@ -1087,7 +1335,17 @@ function EditAlbum({ album, lists, onClose, onSaved }: { album: DbAlbum; lists: 
   )
 }
 
-function EditArtist({ artist, lists, onClose, onSaved }: { artist: DbArtist; lists: Lists; onClose: () => void; onSaved: () => Promise<void> }) {
+function EditArtist({
+  artist,
+  lists,
+  onClose,
+  onSaved,
+}: {
+  artist: DbArtist
+  lists: Lists
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) {
   const [name, setName] = useState(artist.name)
   const [image, setImage] = useState<File | null>(null)
   const [dropImage, setDropImage] = useState(false)
@@ -1225,35 +1483,63 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
     await db.from('songs').delete().eq('id', s.id)
     await onDeleted()
   }
+  const [query, setQuery] = useState('')
+  const shown = songs.filter((s) => matches(query, s.title, s.performers, s.album_id && albumTitle.get(s.album_id)))
+
   return (
-    <Section title={`Bài hát đã thêm (${songs.length})`}>
-      {!songs.length && <p className="text-sm text-subdued">Chưa có bài hát nào.</p>}
-      <ul className="space-y-1">
-        {songs.map((s) => (
-          <li key={s.id} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5">
-            {s.cover_url || (s.album_id && albumCover.get(s.album_id)) ? (
-              <img src={s.cover_url || albumCover.get(s.album_id!)!} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
-            ) : (
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-elevated text-subdued">
-                <Music2 size={18} />
-              </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{s.title}</span>
-              <span className="block truncate text-xs text-subdued">
-                {s.performers}
-                {s.album_id && ` • ${albumTitle.get(s.album_id) ?? ''}`}
-                {s.year && ` • ${s.year}`}
-                {` • ${(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe`}
-              </span>
-            </span>
-            <EditButton label={`Sửa ${s.title}`} onClick={() => setEditing(s)} />
-            <DeleteButton label={`Xóa ${s.title}`} onClick={() => remove(s)} />
-          </li>
-        ))}
-      </ul>
-      {editing && <EditSong song={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
-    </Section>
+    <ListPanel
+      title="Bài hát đã thêm"
+      icon={<Music2 size={18} />}
+      total={songs.length}
+      shown={shown.length}
+      query={query}
+      onQuery={setQuery}
+      placeholder="Tìm theo tên bài, nghệ sĩ, album…"
+      empty="Chưa có bài hát nào."
+      modal={editing && <EditSong song={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
+    >
+      {shown.map((s) => (
+        <ItemRow
+          key={s.id}
+          cover={s.cover_url || (s.album_id && albumCover.get(s.album_id)) || null}
+          fallback={<Music2 size={20} />}
+          title={s.title}
+          subtitle={s.performers || 'Chưa có nghệ sĩ'}
+          chips={[
+            s.album_id && albumTitle.get(s.album_id) && (
+              <Chip key="al" icon={<Disc3 size={12} />}>
+                {albumTitle.get(s.album_id)}
+              </Chip>
+            ),
+            !s.album_id && <Chip key="single">Đĩa đơn</Chip>,
+            s.year && (
+              <Chip key="y" icon={<CalendarDays size={12} />}>
+                {s.year}
+              </Chip>
+            ),
+            s.duration ? (
+              <Chip key="d" icon={<Clock3 size={12} />}>
+                {fmtTime(Math.round(s.duration))}
+              </Chip>
+            ) : null,
+            s.genre && genreName.get(s.genre) && (
+              <Chip key="g" icon={<Tag size={12} />}>
+                {genreName.get(s.genre)}
+              </Chip>
+            ),
+            <Chip key="p" icon={<Headphones size={12} />} tone="accent">
+              {(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe
+            </Chip>,
+          ]}
+          actions={
+            <>
+              <EditButton label={`Sửa ${s.title}`} onClick={() => setEditing(s)} />
+              <DeleteButton label={`Xóa ${s.title}`} onClick={() => remove(s)} />
+            </>
+          }
+        />
+      ))}
+    </ListPanel>
   )
 }
 
@@ -1277,54 +1563,194 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
     await supabase!.from('albums').delete().eq('id', a.id)
     await onDeleted()
   }
+  const trackCount = new Map<string, number>()
+  for (const s of lists.songs) if (s.album_id) trackCount.set(s.album_id, (trackCount.get(s.album_id) ?? 0) + 1)
+  const [query, setQuery] = useState('')
+  const shown = albums.filter((a) => matches(query, a.title, owner.get(a.artist_id)?.name))
+
   return (
-    <Section title={`Album đã thêm (${albums.length})`}>
-      {!albums.length && <p className="text-sm text-subdued">Chưa có album nào.</p>}
-      <ul className="space-y-1">
-        {albums.map((a) => {
-          const o = owner.get(a.artist_id)
-          return (
-            <li key={a.id} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5">
-              {a.cover_url ? (
-                <img src={a.cover_url} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
-              ) : (
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-elevated text-subdued">
-                  <Disc3 size={18} />
-                </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{a.title}</span>
-                <span className="block truncate text-xs text-subdued">
-                  {o?.name ?? ''}
-                  {` • ${asReleaseType(a.type)}`}
-                  {a.year && ` • ${a.year}`}
-                </span>
-              </span>
+    <ListPanel
+      title="Album đã thêm"
+      icon={<Disc3 size={18} />}
+      total={albums.length}
+      shown={shown.length}
+      query={query}
+      onQuery={setQuery}
+      placeholder="Tìm theo tên album, nghệ sĩ…"
+      empty="Chưa có album nào."
+      modal={editing && <EditAlbum album={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
+    >
+      {shown.map((a) => (
+        <ItemRow
+          key={a.id}
+          cover={a.cover_url}
+          fallback={<Disc3 size={20} />}
+          title={a.title}
+          subtitle={owner.get(a.artist_id)?.name ?? 'Không rõ nghệ sĩ'}
+          chips={[
+            <Chip key="t" tone="accent">
+              {asReleaseType(a.type)}
+            </Chip>,
+            a.year && (
+              <Chip key="y" icon={<CalendarDays size={12} />}>
+                {a.year}
+              </Chip>
+            ),
+            <Chip key="n" icon={<Music2 size={12} />}>
+              {trackCount.get(a.id) ?? 0} bài hát
+            </Chip>,
+            a.genre && genreName.get(a.genre) && (
+              <Chip key="g" icon={<Tag size={12} />}>
+                {genreName.get(a.genre)}
+              </Chip>
+            ),
+          ]}
+          actions={
+            <>
               <EditButton label={`Sửa album ${a.title}`} onClick={() => setEditing(a)} />
               <DeleteButton label={`Xóa album ${a.title}`} onClick={() => remove(a)} />
-            </li>
-          )
-        })}
-      </ul>
-      {editing && <EditAlbum album={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
-    </Section>
+            </>
+          }
+        />
+      ))}
+    </ListPanel>
   )
 }
 
 // ---------- small pieces ----------
 
 const inputCls =
-  'h-11 w-full rounded-xl bg-elevated px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/35 hover:ring-white/20 focus:ring-2 focus:ring-accent disabled:opacity-50'
+  'h-11 w-full rounded-xl bg-white/[0.04] px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:bg-white/[0.06] hover:ring-white/20 focus:bg-white/[0.06] focus:ring-2 focus:ring-accent/80 disabled:opacity-50'
 const primaryBtn =
-  'bg-brand flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold text-[#04130d] transition enabled:hover:brightness-110 disabled:opacity-60'
+  'bg-brand flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold text-[#04130d] shadow-[0_8px_24px_-8px_rgba(46,230,168,0.55)] transition enabled:hover:brightness-110 enabled:active:scale-[0.98] disabled:opacity-60'
+
+/** Genre id → name, for the lists. */
+const genreName = new Map(VN_GENRES.map((g) => [g.id, g.name]))
+
+/** Search ignoring capitals and Vietnamese accents ("son tung" finds "Sơn Tùng"). */
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+function matches(query: string, ...fields: (string | null | undefined | false | 0)[]) {
+  const q = fold(query.trim())
+  return !q || fields.some((f) => f && fold(f).includes(q))
+}
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="rounded-3xl bg-surface p-5 ring-1 ring-white/10 md:p-6">
+    <section className="rounded-3xl bg-surface/80 p-5 ring-1 ring-white/[0.08] md:p-6">
       <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
-      {hint && <p className="mt-0.5 text-sm text-subdued">{hint}</p>}
-      <div className="mt-4 space-y-4">{children}</div>
+      {hint && <p className="mt-0.5 text-sm leading-relaxed text-subdued">{hint}</p>}
+      <div className="mt-5 space-y-5">{children}</div>
     </section>
+  )
+}
+
+/** The list of everything added, with search; stays in view beside the form on wide screens. */
+function ListPanel({
+  title,
+  icon,
+  total,
+  shown,
+  query,
+  onQuery,
+  placeholder,
+  empty,
+  modal,
+  children,
+}: {
+  title: string
+  icon: ReactNode
+  total: number
+  shown: number
+  query: string
+  onQuery: (q: string) => void
+  placeholder: string
+  empty: string
+  modal?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="flex flex-col overflow-hidden rounded-3xl bg-surface/80 ring-1 ring-white/[0.08] xl:sticky xl:top-24 xl:max-h-[calc(100vh-7.5rem)]">
+      <div className="border-b border-white/[0.07] p-5 pb-4 md:px-6">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent">{icon}</span>
+          <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
+          <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-xs font-bold tabular-nums text-subdued">
+            {query ? `${shown}/${total}` : total}
+          </span>
+        </div>
+        {total > 0 && (
+          <label className="relative mt-4 block">
+            <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-subdued" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              className={`${inputCls} h-10 rounded-full pl-10 text-sm`}
+            />
+          </label>
+        )}
+      </div>
+      <ul className="scroll-area min-h-0 flex-1 space-y-1 overflow-y-auto p-2.5 md:p-3">
+        {children}
+        {!total ? (
+          <li className="px-3 py-10 text-center text-sm text-subdued">{empty}</li>
+        ) : (
+          !shown && <li className="px-3 py-10 text-center text-sm text-subdued">Không tìm thấy “{query}”.</li>
+        )}
+      </ul>
+      {modal}
+    </section>
+  )
+}
+
+/** One row of a list. The whole title and every detail are shown (wrapped, never cut off). */
+function ItemRow({
+  cover,
+  round,
+  fallback,
+  title,
+  subtitle,
+  chips,
+  actions,
+}: {
+  cover?: string | null
+  round?: boolean
+  fallback: ReactNode
+  title: ReactNode
+  subtitle?: ReactNode
+  chips: ReactNode[]
+  actions: ReactNode
+}) {
+  const shape = round ? 'rounded-full' : 'rounded-xl'
+  return (
+    <li className="group flex items-start gap-3.5 rounded-2xl p-2.5 transition hover:bg-white/[0.045]">
+      {cover ? (
+        <img src={cover} alt="" loading="lazy" className={`h-14 w-14 shrink-0 object-cover shadow-md ring-1 ring-white/10 ${shape}`} />
+      ) : (
+        <span className={`flex h-14 w-14 shrink-0 items-center justify-center bg-elevated text-subdued ring-1 ring-white/10 ${shape}`}>
+          {fallback}
+        </span>
+      )}
+      <div className="min-w-0 flex-1 pt-0.5">
+        <p className="text-[15px] leading-snug font-bold break-words">{title}</p>
+        {subtitle && <p className="mt-0.5 text-sm leading-snug break-words text-subdued">{subtitle}</p>}
+        <div className="mt-2 flex flex-wrap gap-1.5">{chips}</div>
+      </div>
+      <div className="flex shrink-0 gap-0.5 opacity-70 transition group-hover:opacity-100 focus-within:opacity-100">{actions}</div>
+    </li>
+  )
+}
+
+function Chip({ icon, tone, children }: { icon?: ReactNode; tone?: 'accent' | 'warn'; children: ReactNode }) {
+  const color =
+    tone === 'accent' ? 'bg-accent/12 text-accent' : tone === 'warn' ? 'bg-amber-400/12 text-amber-200' : 'bg-white/[0.07] text-white/75'
+  return (
+    <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${color}`}>
+      {icon && <span className="shrink-0 opacity-80">{icon}</span>}
+      <span className="break-words">{children}</span>
+    </span>
   )
 }
 
@@ -1363,7 +1789,14 @@ function ArtistInput({
 }) {
   return (
     <Field label={label} hint={hint} required={required}>
-      <input list="artist-names" required={required} value={value} onChange={(e) => onChange(e.target.value)} className={inputCls} placeholder={placeholder} />
+      <input
+        list="artist-names"
+        required={required}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={inputCls}
+        placeholder={placeholder}
+      />
       <datalist id="artist-names">
         {artists.map((a) => (
           <option key={a.id} value={a.name} />
@@ -1427,7 +1860,12 @@ function BioInput({ value, onChange }: { value: string; onChange: (v: string) =>
 function VerifiedToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-elevated p-3 ring-1 ring-white/10 transition hover:ring-white/20">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-5 w-5 accent-[var(--color-accent)]"
+      />
       <BadgeCheck size={22} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">Nghệ sĩ đã xác minh</span>
@@ -1477,12 +1915,16 @@ function FilePick({
         {label}
         {required && <span className="text-accent"> *</span>}
       </span>
-      <label className="flex cursor-pointer items-center gap-4 rounded-2xl bg-elevated p-3 ring-1 ring-white/10 ring-dashed transition hover:ring-accent/60 focus-within:ring-2 focus-within:ring-accent">
+      <label className="group/pick flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.025] p-3 transition hover:border-accent/60 hover:bg-accent/[0.04] focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40">
         {preview ? (
-          <img src={preview} alt="" className={`h-16 shrink-0 object-cover ${wide ? 'w-32' : 'w-16'} ${round ? 'rounded-full' : 'rounded-xl'}`} />
+          <img
+            src={preview}
+            alt=""
+            className={`h-16 shrink-0 object-cover ${wide ? 'w-32' : 'w-16'} ${round ? 'rounded-full' : 'rounded-xl'}`}
+          />
         ) : (
           <span
-            className={`flex h-16 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-accent ${wide ? 'w-32' : 'w-16'}`}
+            className={`flex h-16 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent transition group-hover/pick:bg-accent/20 ${wide ? 'w-32' : 'w-16'}`}
           >
             {icon}
           </span>
@@ -1519,15 +1961,12 @@ function FilePick({
 
 function SubmitBar({ status, label }: { status: { busy: boolean; msg: string; ok?: boolean }; label: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-4">
+    <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-4 rounded-2xl bg-elevated/85 p-3 pr-5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10 backdrop-blur-xl">
       <button disabled={status.busy} className={primaryBtn}>
         {status.busy ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />} {label}
       </button>
       {status.msg && (
-        <p
-          role="status"
-          className={`text-sm ${status.busy ? 'text-subdued' : status.ok ? 'text-accent' : 'text-red-300'}`}
-        >
+        <p role="status" className={`text-sm ${status.busy ? 'text-subdued' : status.ok ? 'text-accent' : 'text-red-300'}`}>
           {status.msg}
         </p>
       )}
@@ -1535,18 +1974,35 @@ function SubmitBar({ status, label }: { status: { busy: boolean; msg: string; ok
   )
 }
 
-function TabButton({ active, onClick, icon, children }: { active: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
+function TabButton({
+  active,
+  onClick,
+  icon,
+  count,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  icon: ReactNode
+  count: number
+  children: ReactNode
+}) {
   return (
     <button
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[13px] font-bold transition sm:flex-none sm:gap-2 sm:px-5 sm:text-sm ${
-        active ? 'bg-white text-black' : 'text-white/80 hover:bg-white/10'
+      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 whitespace-nowrap sm:px-3 text-[13px] font-bold transition sm:flex-none sm:gap-2 sm:px-5 sm:text-sm ${
+        active ? 'bg-white text-black shadow-lg' : 'text-white/75 hover:bg-white/[0.07] hover:text-white'
       }`}
     >
       {icon}
       {children}
+      <span
+        className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${active ? 'bg-black/10 text-black/70' : 'bg-white/10 text-white/60'}`}
+      >
+        {count}
+      </span>
     </button>
   )
 }
