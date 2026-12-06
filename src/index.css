@@ -358,15 +358,23 @@ input:focus-visible {
   outline: none;
 }
 
-/* Text size setting (Cài đặt hiển thị): the whole interface scales. */
-html[data-text-size='small'] body {
-  zoom: 0.92;
+/* Text size setting (Cài đặt hiển thị): the whole interface scales.
+   Inside a zoomed body, vh units still measure the unzoomed screen, so anything sized to the screen
+   divides by --zoom, e.g. max-h-[calc(80dvh/var(--zoom))]. */
+:root {
+  --zoom: 1;
 }
-html[data-text-size='large'] body {
-  zoom: 1.12;
+html[data-text-size='small'] {
+  --zoom: 0.92;
 }
-html[data-text-size='xlarge'] body {
-  zoom: 1.25;
+html[data-text-size='large'] {
+  --zoom: 1.12;
+}
+html[data-text-size='xlarge'] {
+  --zoom: 1.25;
+}
+body {
+  zoom: var(--zoom);
 }
 
 /* High contrast setting: brighter secondary text and stronger outlines. */

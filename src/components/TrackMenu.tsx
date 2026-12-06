@@ -77,8 +77,8 @@ export function TrackMenu({ menu, playlistId, onClose }: { menu: MenuState; play
         style={mobile ? undefined : pos}
         className={
           mobile
-            ? 'fixed inset-x-0 bottom-0 z-50 max-h-[75vh] overflow-y-auto rounded-t-2xl bg-popover p-2 pb-[calc(env(safe-area-inset-bottom)+8px)] text-base shadow-2xl'
-            : 'fixed z-50 max-h-[70vh] min-w-56 overflow-y-auto rounded-xl bg-popover p-1.5 text-sm shadow-2xl shadow-black/60 ring-1 ring-white/10'
+            ? 'fixed inset-x-0 bottom-0 z-50 max-h-[calc(75dvh/var(--zoom))] overflow-y-auto rounded-t-2xl bg-popover p-2 pb-[calc(env(safe-area-inset-bottom)+8px)] text-base shadow-2xl'
+            : 'fixed z-50 max-h-[calc(70dvh/var(--zoom))] min-w-56 overflow-y-auto rounded-xl bg-popover p-1.5 text-sm shadow-2xl shadow-black/60 ring-1 ring-white/10'
         }
         onContextMenu={(e) => e.preventDefault()}
       >

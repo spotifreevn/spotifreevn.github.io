@@ -101,7 +101,7 @@ function AccountMenu() {
         <div
           role="menu"
           aria-label="Tài khoản"
-          className="dialog-in fixed top-16 right-3 z-50 flex max-h-[calc(100dvh-5rem)] w-[min(300px,calc(100vw-1.5rem))] scroll-area flex-col overflow-y-auto overscroll-contain rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] md:absolute md:top-12 md:right-0 md:max-h-[calc(100dvh-13rem)]"
+          className="dialog-in fixed top-16 right-3 z-50 flex max-h-[calc(100dvh/var(--zoom)-5rem)] w-[min(300px,calc(100vw-1.5rem))] scroll-area flex-col overflow-y-auto overscroll-contain rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] md:absolute md:top-12 md:right-0 md:max-h-[calc(100dvh/var(--zoom)-13rem)]"
         >
           <div className="shrink-0">
             <Row to="/account" label="Tài khoản" onClick={close} />
@@ -134,7 +134,7 @@ function AccountMenu() {
 
           <div className="mx-3 my-1 h-px shrink-0 bg-white/[0.08]" />
 
-          <div className="flex shrink-0 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col">
             <Link
               to="/updates"
               onClick={close}
@@ -142,10 +142,14 @@ function AccountMenu() {
             >
               Tin cập nhật
               {fresh && <span className="h-2 w-2 rounded-full bg-accent" aria-label="Có tin mới" />}
+              <span className="ml-auto text-xs font-semibold text-subdued">Xem tất cả</span>
             </Link>
-            <ul className="pb-1">
+            {/* Column + wrap + overflow-hidden: an update that doesn't fit whole wraps into a hidden second
+                column, so the list never shows one cut in half. The empty first item lets even the newest one go. */}
+            <ul className="flex min-h-0 flex-1 flex-col flex-wrap overflow-hidden pb-1">
+              <li aria-hidden className="h-0 w-full" />
               {UPDATES.slice(0, 3).map((u, i) => (
-                <li key={u.version}>
+                <li key={u.version} className="w-full">
                   <Link
                     to="/updates"
                     onClick={close}

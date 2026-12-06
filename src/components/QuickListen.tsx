@@ -205,7 +205,7 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
         onEnded={() => (index < tracks.length - 1 ? go(index + 1) : setFinished(true))}
       />
 
-      <div className="dialog-in relative flex h-full w-full flex-col overflow-hidden bg-canvas md:h-[min(760px,92vh)] md:max-w-[1080px] md:rounded-[32px] md:ring-1 md:ring-white/10">
+      <div className="dialog-in relative flex h-full w-full flex-col overflow-hidden bg-canvas md:h-[min(760px,calc(92dvh/var(--zoom)))] md:max-w-[1080px] md:rounded-[32px] md:ring-1 md:ring-white/10">
         {/* Backdrop: the song's own artwork, blurred, tinted by its colour. */}
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           {track.cover.image && (
