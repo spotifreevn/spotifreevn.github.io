@@ -28,6 +28,18 @@ catalogReady.finally(initBlends)
 // Play counts for uploaded songs.
 initPlayCounts()
 
+// Pages scroll inside their own panels; the window itself never should. Focusing a
+// hidden field (file pickers…) can still push it, leaving the page shifted with a
+// black strip, so put it back right away.
+window.addEventListener('scroll', () => {
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0)
+})
+for (const el of [document.documentElement, document.body, document.getElementById('root')!]) {
+  el.addEventListener('scroll', () => {
+    if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0)
+  })
+}
+
 // The Windows app loads from file://, where only hash URLs work.
 const isFile = location.protocol === 'file:'
 // Web builds may live in a sub-folder (GitHub Pages: /spotifree/).

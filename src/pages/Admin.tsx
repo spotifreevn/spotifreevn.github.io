@@ -1950,7 +1950,7 @@ function FilePick({
         {label}
         {required && <span className="text-accent"> *</span>}
       </span>
-      <label className="group/pick flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.025] p-3 transition hover:border-accent/60 hover:bg-accent/[0.04] focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40">
+      <label className="group/pick relative flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.025] p-3 transition hover:border-accent/60 hover:bg-accent/[0.04] focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40">
         {preview ? (
           <img
             src={preview}
