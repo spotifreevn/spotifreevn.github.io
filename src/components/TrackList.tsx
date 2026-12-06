@@ -2,6 +2,7 @@ import { Clock3, Ellipsis, Pause, Play } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { formatDate, formatTime } from '../lib/format'
+import { formatPlays, usePlaysAdded } from '../lib/plays'
 import { useIsMobile } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
 import { ensureDurations, useDuration } from '../store/tracks'
@@ -26,6 +27,8 @@ interface Props {
   showAddedAt?: boolean
   showHeader?: boolean
   showArtist?: boolean
+  /** "Lượt nghe" column (uploaded songs). */
+  showPlays?: boolean
   playlistId?: string
 }
 
@@ -47,6 +50,7 @@ export function TrackList({
   showAddedAt = false,
   showHeader = true,
   showArtist = true,
+  showPlays = false,
   playlistId,
 }: Props) {
   const currentId = usePlayer((s) => s.currentId)
@@ -72,6 +76,7 @@ export function TrackList({
     '24px',
     'minmax(0,4fr)',
     showAlbum && 'minmax(0,3fr)',
+    showPlays && 'minmax(0,2fr)',
     showAddedAt && 'minmax(0,2fr)',
     '128px',
   ]
@@ -109,6 +114,7 @@ export function TrackList({
           <div className="text-right">#</div>
           <div>Tiêu đề</div>
           {showAlbum && <div>Album</div>}
+          {showPlays && <div className="text-right">Lượt nghe</div>}
           {showAddedAt && <div>Ngày thêm</div>}
           <div className="flex justify-end pr-8">
             <Clock3 size={16} />
@@ -127,6 +133,7 @@ export function TrackList({
           showCover={showCover}
           showAddedAt={showAddedAt}
           showArtist={showArtist}
+          showPlays={showPlays}
           onPlay={playAt}
           onMenu={(x, y) => setMenu({ x, y, track: row.track, playlistIndex: row.playlistIndex ?? i })}
         />
@@ -188,6 +195,7 @@ const Row = memo(function Row({
   showCover,
   showAddedAt,
   showArtist,
+  showPlays,
   onPlay,
   onMenu,
 }: {
@@ -200,11 +208,13 @@ const Row = memo(function Row({
   showCover: boolean
   showAddedAt: boolean
   showArtist: boolean
+  showPlays: boolean
   onPlay: (i: number) => void
   onMenu: (x: number, y: number) => void
 }) {
   const t = row.track
   const duration = useDuration(t.id)
+  const added = usePlaysAdded((s) => s[t.id] ?? 0)
 
   return (
     <div
@@ -251,6 +261,12 @@ const Row = memo(function Row({
           ) : t.local ? (
             'Tệp cục bộ'
           ) : null}
+        </div>
+      )}
+
+      {showPlays && (
+        <div className="truncate text-right text-sm text-subdued tabular-nums">
+          {t.plays !== undefined ? formatPlays(t.plays + added) : ''}
         </div>
       )}
 

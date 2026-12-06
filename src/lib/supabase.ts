@@ -34,6 +34,8 @@ export interface DbSong {
   year: number | null
   genre: string | null
   track_number: number | null
+  /** Play count ("lượt nghe"); missing before the column was added. */
+  plays?: number
   created_at: string
 }
 export interface DbSongArtist {

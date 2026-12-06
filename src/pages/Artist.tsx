@@ -21,7 +21,12 @@ export default function ArtistPage() {
   const { playing } = useContextState('artist', id)
   const resolve = useResolveContext()
   const [expanded, setExpanded] = useState(false)
-  const all = useMemo(() => tracksByArtist(id), [id])
+  // Most played first, like Spotify's "Phổ biến".
+  const all = useMemo(
+    () => tracksByArtist(id).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)),
+    [id],
+  )
+  const hasPlays = all.some((t) => t.plays !== undefined)
   const rows = useMemo(() => all.slice(0, expanded ? 50 : 5).map((track) => ({ track })), [all, expanded])
   const color = useCoverColor(artist?.cover)
   useHeaderColor(color)
@@ -103,7 +108,7 @@ export default function ArtistPage() {
       </ActionBar>
 
       <h2 className="mb-2 px-4 text-[22px] font-extrabold tracking-[-0.02em] md:px-7 md:text-[26px]">Phổ biến</h2>
-      <TrackList rows={rows} context={context} showHeader={false} />
+      <TrackList rows={rows} context={context} showHeader={false} showAlbum={!hasPlays} showPlays={hasPlays} />
       {all.length > 5 && (
         <button
           onClick={() => setExpanded(!expanded)}

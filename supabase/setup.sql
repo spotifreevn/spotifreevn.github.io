@@ -58,8 +58,10 @@ create table if not exists public.songs (
   year int,
   genre text,
   track_number int,
+  plays bigint not null default 0,
   created_at timestamptz not null default now()
 );
+alter table public.songs add column if not exists plays bigint not null default 0;
 
 -- Who performs a song (one or more artists / groups / bands), in order.
 create table if not exists public.song_artists (
@@ -92,6 +94,15 @@ grant select on public.artists, public.albums, public.songs, public.song_artists
 grant insert, update, delete on public.artists, public.albums, public.songs, public.song_artists to authenticated;
 grant select on public.admins to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
+
+-- Play counts ("lượt nghe"): the app adds one after 30 seconds of listening.
+-- Listeners can only add 1 to a song this way, never change anything else.
+create or replace function public.count_play(song uuid) returns void
+language sql security definer set search_path = public as $
+  update public.songs set plays = plays + 1 where id = song
+$;
+revoke all on function public.count_play(uuid) from public;
+grant execute on function public.count_play(uuid) to anon, authenticated;
 
 -- ---------- Members' libraries ----------
 -- One row per member: liked songs, playlists, saved albums, followed artists.

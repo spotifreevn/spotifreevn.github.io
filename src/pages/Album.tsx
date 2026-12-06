@@ -89,12 +89,18 @@ export default function AlbumPage() {
         )}
       </ActionBar>
 
-      <TrackList rows={rows} context={context} showAlbum={false} showCover={false} />
+      <TrackList
+        rows={rows}
+        context={context}
+        showAlbum={false}
+        showCover={false}
+        showPlays={rows.some((r) => r.track.plays !== undefined)}
+      />
 
       <div className="px-4 pt-8 text-xs leading-relaxed text-subdued md:px-7">
         {licenses.length === 0 && (
           <div>
-            {album.year && `${album.year} `}© {artist.name}. Phát trực tiếp từ MV chính thức trên YouTube.
+            {album.year && `${album.year} `}© {artist.name}
           </div>
         )}
         <div className={licenses.length ? '' : 'hidden'}>

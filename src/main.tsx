@@ -12,6 +12,7 @@ import './store/settings'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
+import { initPlayCounts } from './lib/plays'
 import { initAuth } from './store/auth'
 import { initAudio } from './store/player'
 
@@ -21,6 +22,8 @@ const catalogReady = loadRemoteCatalog().catch(() => {})
 Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
 // Member sign-in and syncing their library.
 initAuth()
+// Play counts for uploaded songs.
+initPlayCounts()
 
 // The Windows app loads from file://, where only hash URLs work.
 const isFile = location.protocol === 'file:'

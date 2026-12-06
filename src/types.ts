@@ -14,6 +14,8 @@ export interface Track {
   artistName: string
   /** Every performer (uploaded songs can have several artists, groups or bands). */
   artistIds?: string[]
+  /** Play count ("lượt nghe"), for uploaded songs. */
+  plays?: number
   albumId?: string
   albumTitle?: string
   src: string

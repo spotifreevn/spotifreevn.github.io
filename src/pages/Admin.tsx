@@ -1121,6 +1121,7 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
                 {s.performers}
                 {s.album_id && ` • ${albumTitle.get(s.album_id) ?? ''}`}
                 {s.year && ` • ${s.year}`}
+                {` • ${(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe`}
               </span>
             </span>
             <EditButton label={`Sửa ${s.title}`} onClick={() => setEditing(s)} />
