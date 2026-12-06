@@ -498,17 +498,3 @@ input::-ms-reveal,
 input::-ms-clear {
   display: none;
 }
-
-/* Song wave in the player: the bars just behind the playhead bounce while the song plays. */
-@keyframes wave-live {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.55);
-  }
-}
-.wave-live {
-  animation: wave-live 0.85s ease-in-out infinite;
-}
