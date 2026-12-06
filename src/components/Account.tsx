@@ -6,11 +6,9 @@ import {
   Heart,
   History,
   LifeBuoy,
-  ListMusic,
   Loader2,
   LogOut,
   Megaphone,
-  Mic2,
   Settings,
   ShieldCheck,
   UserRound,
@@ -21,7 +19,6 @@ import { Link, useLocation } from 'react-router'
 import { markUpdatesSeen, UPDATES, updatesSeen } from '../data/updates'
 import { supabase } from '../lib/supabase'
 import { displayName, signOut, useAuth } from '../store/auth'
-import { useLibrary } from '../store/library'
 import { useSettings } from '../store/settings'
 import { toast } from '../store/ui'
 
@@ -58,9 +55,6 @@ function AccountMenu() {
   const { user, isAdmin, sync } = useAuth()
   const privateSession = useSettings((s) => s.privateSession)
   const setSettings = useSettings((s) => s.set)
-  const liked = useLibrary((s) => s.liked.length)
-  const playlists = useLibrary((s) => s.playlists.length)
-  const artists = useLibrary((s) => s.followedArtists.length)
   const [open, setOpen] = useState(false)
   const [fresh, setFresh] = useState(() => !updatesSeen())
   const ref = useRef<HTMLDivElement>(null)
@@ -69,14 +63,14 @@ function AccountMenu() {
   const { pathname } = useLocation()
   // Another page opened (link, back button…): the menu closes.
   useEffect(() => setOpen(false), [pathname])
-  const seen = () => {
-    markUpdatesSeen()
-    setFresh(false)
-    close()
-  }
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      // The news was shown while the menu was open: no more "Mới" after closing it.
+      if (fresh && updatesSeen()) setFresh(false)
+      return
+    }
+    markUpdatesSeen()
     const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
@@ -87,7 +81,7 @@ function AccountMenu() {
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, fresh])
 
   const togglePrivate = () => {
     const on = !privateSession
@@ -104,8 +98,8 @@ function AccountMenu() {
         aria-haspopup="menu"
         onClick={() => setOpen(!open)}
         className={`relative flex h-10 w-10 items-center justify-center rounded-full p-1 transition hover:scale-105 ${
-          privateSession ? 'bg-violet/40 ring-2 ring-violet' : 'bg-black/40 hover:bg-black/60'
-        }`}
+          open ? 'bg-white/20' : privateSession ? 'bg-violet/40' : 'bg-black/40 hover:bg-black/60'
+        } ${privateSession ? 'ring-2 ring-violet' : ''}`}
       >
         <Avatar name={name} />
         {privateSession ? (
@@ -121,103 +115,108 @@ function AccountMenu() {
         <div
           role="menu"
           aria-label="Tài khoản"
-          className="dialog-in scroll-area fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-[26px] bg-elevated/95 p-2 shadow-[0_30px_80px_-12px_rgba(0,0,0,0.9)] ring-1 ring-white/10 backdrop-blur-2xl md:absolute md:inset-x-auto md:top-12 md:right-0 md:w-[348px]"
+          className="dialog-in fixed inset-x-3 top-16 z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-[22px] md:max-h-[calc(100dvh-13rem)] bg-[#1c1c22]/95 shadow-[0_30px_80px_-12px_rgba(0,0,0,0.9)] ring-1 ring-white/[0.09] backdrop-blur-2xl md:absolute md:inset-x-auto md:top-12 md:right-0 md:w-[330px]"
         >
-          {/* Who's signed in */}
+          {/* Who's signed in: small and quiet, the list is what matters */}
           <Link
             to="/user/me"
-            onClick={close}
             role="menuitem"
-            className="group relative block overflow-hidden rounded-[20px] p-4"
-            style={{
-              background:
-                'radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--color-accent) 28%, transparent), transparent 60%), radial-gradient(100% 120% at 100% 100%, color-mix(in srgb, var(--color-violet) 26%, transparent), transparent 60%), rgb(255 255 255 / 0.04)',
-            }}
+            onClick={close}
+            className="group mx-1.5 mt-1.5 flex items-center gap-3 rounded-2xl p-2.5 transition hover:bg-white/[0.07]"
           >
-            <div className="flex items-center gap-3.5">
-              <div className="h-14 w-14 shrink-0 rounded-full shadow-[0_8px_24px_-6px_rgba(46,230,168,0.5)]">
-                <Avatar name={name} large />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-lg leading-tight font-extrabold">{name}</div>
-                <div className="truncate text-sm text-white/65">{user?.email}</div>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <SyncPill sync={sync} />
-                  {privateSession && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-violet/25 px-2 py-0.5 text-[11px] font-bold text-[#c9c1ff]">
-                      <EyeOff size={11} /> Riêng tư
-                    </span>
-                  )}
-                </div>
-              </div>
-              <ChevronRight size={18} className="shrink-0 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white" />
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-1.5">
-              <Stat icon={<Heart size={14} />} value={liked} label="Đã thích" />
-              <Stat icon={<ListMusic size={14} />} value={playlists} label="Danh sách" />
-              <Stat icon={<Mic2 size={14} />} value={artists} label="Nghệ sĩ" />
-            </div>
+            <span className="h-11 w-11 shrink-0">
+              <Avatar name={name} large />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <span className="truncate font-bold">{name}</span>
+                {sync === 'error' ? (
+                  <CloudOff size={13} className="shrink-0 text-red-300" aria-label="Chưa đồng bộ được thư viện" />
+                ) : sync === 'syncing' ? (
+                  <Loader2 size={13} className="shrink-0 animate-spin text-subdued" aria-label="Đang đồng bộ" />
+                ) : (
+                  <Check size={13} strokeWidth={3} className="shrink-0 text-accent" aria-label="Thư viện đã đồng bộ" />
+                )}
+              </span>
+              <span className="block truncate text-[13px] text-subdued">{user?.email}</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-white/[0.08] px-2.5 py-1 text-xs font-bold text-white/80 transition group-hover:bg-white group-hover:text-black">
+              Xem hồ sơ
+            </span>
           </Link>
 
-          <div className="mt-1.5 space-y-0.5">
-            <Item to="/user/me" icon={<UserRound size={18} />} label="Hồ sơ" hint="Trang cá nhân của bạn" onClick={close} />
-            <Item to="/account" icon={<UserRoundCog size={18} />} label="Tài khoản" hint="Tên hiển thị, mật khẩu" onClick={close} />
-            <Item to="/recent" icon={<History size={18} />} label="Gần đây" hint="Những gì bạn vừa nghe" onClick={close} />
+          <div className="mx-4 my-1.5 h-px bg-white/[0.08]" />
+
+          <div className="px-1.5">
+            <Row to="/account" label="Tài khoản" icon={<UserRoundCog size={18} />} onClick={close} />
+            <Row to="/user/me" label="Hồ sơ" icon={<UserRound size={18} />} onClick={close} />
+            <Row to="/recent" label="Gần đây" icon={<History size={18} />} onClick={close} />
+            <Row to="/help" label="Hỗ trợ" icon={<LifeBuoy size={18} />} onClick={close} />
             <button
               role="menuitemcheckbox"
               aria-checked={privateSession}
               onClick={togglePrivate}
-              className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition hover:bg-white/[0.07]"
+              className="flex h-11 w-full items-center gap-3.5 rounded-xl px-3 text-left text-[15px] font-semibold transition hover:bg-white/[0.07]"
             >
-              <IconTile tone={privateSession ? 'violet' : undefined}>
-                <EyeOff size={18} />
-              </IconTile>
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Chế độ nghe riêng tư</span>
-                <span className="block text-xs text-subdued">
-                  {privateSession ? 'Đang bật • không lưu lịch sử' : 'Nghe mà không lưu lịch sử'}
-                </span>
-              </span>
+              <EyeOff size={18} className={privateSession ? 'text-[#b9adff]' : 'text-white/55'} />
+              <span className="flex-1">Chế độ nghe riêng tư</span>
               <Switch on={privateSession} />
             </button>
-            <Item to="/settings" icon={<Settings size={18} />} label="Cài đặt" hint="Hiển thị, quyền riêng tư, phím tắt" onClick={close} />
-            <Item to="/help" icon={<LifeBuoy size={18} />} label="Hỗ trợ" hint="Câu hỏi thường gặp, góp ý" onClick={close} />
+            <Row to="/settings" label="Cài đặt" icon={<Settings size={18} />} onClick={close} />
             {isAdmin && (
-              <Item
+              <Row
                 to="/admin"
-                icon={<ShieldCheck size={18} />}
-                tone="accent"
                 label="Spotifree Studio"
-                hint="Quản lý bài hát, album, nghệ sĩ"
+                icon={<ShieldCheck size={18} className="text-accent" />}
+                badge={<span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">Quản trị</span>}
                 onClick={close}
               />
             )}
+            <button
+              role="menuitem"
+              onClick={async () => {
+                close()
+                await signOut()
+                toast('Đã đăng xuất')
+              }}
+              className="group flex h-11 w-full items-center gap-3.5 rounded-xl px-3 text-left text-[15px] font-semibold transition hover:bg-red-500/10 hover:text-red-200"
+            >
+              <LogOut size={18} className="text-white/55 group-hover:text-red-200" />
+              Đăng xuất
+            </button>
           </div>
 
-          {/* What's new */}
-          <div className="mx-1 mt-2 rounded-[20px] bg-black/25 p-3 ring-1 ring-white/[0.06]">
-            <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className="flex items-center gap-2 text-sm font-extrabold">
-                <Megaphone size={15} className="text-accent" /> Tin cập nhật
+          <div className="mx-4 mt-1.5 h-px bg-white/[0.08]" />
+
+          {/* Tin cập nhật */}
+          <div className="flex min-h-0 flex-col">
+            <div className="flex items-center justify-between px-5 pt-4 pb-2">
+              <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+                Tin cập nhật
                 {fresh && <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-black text-[#04130d] uppercase">Mới</span>}
               </span>
-              <Link to="/updates" onClick={seen} className="text-xs font-bold text-subdued hover:text-white hover:underline">
+              <Link to="/updates" onClick={close} className="text-[13px] font-bold text-subdued hover:text-white hover:underline">
                 Xem tất cả
               </Link>
             </div>
-            <ul className="space-y-0.5">
-              {UPDATES.slice(0, 2).map((u, i) => (
+            <ul className="scroll-area max-h-[236px] min-h-[120px] space-y-0.5 overflow-y-auto px-1.5 pb-1.5">
+              {UPDATES.map((u, i) => (
                 <li key={u.version}>
-                  <Link to="/updates" onClick={seen} className="flex gap-3 rounded-xl p-2 transition hover:bg-white/[0.06]">
+                  <Link to="/updates" onClick={close} className="flex gap-3.5 rounded-xl p-2.5 transition hover:bg-white/[0.06]">
                     <span
-                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${i === 0 && fresh ? 'bg-accent shadow-[0_0_10px_var(--color-accent)]' : 'bg-white/20'}`}
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{u.title}</span>
-                      <span className="line-clamp-2 text-xs leading-snug text-subdued">{u.items[0]}</span>
-                      <span className="mt-0.5 block text-[11px] text-white/40">
-                        Phiên bản {u.version} • {new Date(u.date).toLocaleDateString('vi-VN')}
-                      </span>
+                      className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl ${
+                        i === 0 ? 'bg-brand text-[#04130d]' : 'bg-white/[0.07] text-white/80'
+                      }`}
+                    >
+                      <Megaphone size={24} />
+                      {i === 0 && fresh && (
+                        <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-accent ring-2 ring-[#1c1c22]" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm leading-snug font-bold">{u.title}</span>
+                      <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-subdued">{u.items.join(' ')}</span>
+                      <span className="mt-1 block text-xs text-white/40">{ago(u.date)}</span>
                     </span>
                   </Link>
                 </li>
@@ -225,22 +224,7 @@ function AccountMenu() {
             </ul>
           </div>
 
-          <button
-            role="menuitem"
-            onClick={async () => {
-              close()
-              await signOut()
-              toast('Đã đăng xuất')
-            }}
-            className="mt-1.5 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left font-semibold transition hover:bg-red-500/10 hover:text-red-200"
-          >
-            <IconTile>
-              <LogOut size={18} />
-            </IconTile>
-            Đăng xuất
-          </button>
-
-          <p className="px-3 pt-2 pb-1.5 text-center text-[11px] text-white/40">
+          <p className="border-t border-white/[0.06] px-4 py-2.5 text-center text-[11px] text-white/40">
             <Heart size={10} className="mr-1 inline-block align-[-1px] text-accent" fill="currentColor" />
             Spotifree miễn phí mãi mãi • Dự án phi lợi nhuận
           </p>
@@ -250,78 +234,36 @@ function AccountMenu() {
   )
 }
 
-function Item({
-  to,
-  icon,
-  label,
-  hint,
-  tone,
-  onClick,
-}: {
-  to: string
-  icon: ReactNode
-  label: string
-  hint: string
-  tone?: 'accent'
-  onClick: () => void
-}) {
+/** "Hôm nay", "Hôm qua", "3 ngày trước", "2 tháng trước". */
+function ago(date: string) {
+  const days = Math.floor((Date.now() - Date.parse(date)) / 864e5)
+  if (days <= 0) return 'Hôm nay'
+  const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' })
+  if (days < 30) return rtf.format(-days, 'day')
+  if (days < 365) return rtf.format(-Math.floor(days / 30), 'month')
+  return rtf.format(-Math.floor(days / 365), 'year')
+}
+
+function Row({ to, label, icon, badge, onClick }: { to: string; label: string; icon: ReactNode; badge?: ReactNode; onClick: () => void }) {
   return (
     <Link
       role="menuitem"
       to={to}
       onClick={onClick}
-      className="group flex items-center gap-3 rounded-2xl px-2.5 py-2 transition hover:bg-white/[0.07]"
+      className="group flex h-11 items-center gap-3.5 rounded-xl px-3 text-[15px] font-semibold transition hover:bg-white/[0.07]"
     >
-      <IconTile tone={tone}>{icon}</IconTile>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{label}</span>
-        <span className="block truncate text-xs text-subdued">{hint}</span>
-      </span>
-      <ChevronRight size={16} className="shrink-0 text-white/25 transition group-hover:translate-x-0.5 group-hover:text-white/70" />
+      <span className="text-white/55 transition group-hover:text-white">{icon}</span>
+      <span className="flex-1">{label}</span>
+      {badge}
+      <ChevronRight size={16} className="text-white/0 transition group-hover:translate-x-0.5 group-hover:text-white/50" />
     </Link>
   )
-}
-
-export function IconTile({ tone, children }: { tone?: 'accent' | 'violet'; children: ReactNode }) {
-  const color =
-    tone === 'accent' ? 'bg-accent/15 text-accent' : tone === 'violet' ? 'bg-violet/25 text-[#c9c1ff]' : 'bg-white/[0.07] text-white/80'
-  return <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}>{children}</span>
 }
 
 export function Switch({ on }: { on: boolean }) {
   return (
     <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-violet' : 'bg-white/20'}`}>
       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
-    </span>
-  )
-}
-
-function Stat({ icon, value, label }: { icon: ReactNode; value: number; label: string }) {
-  return (
-    <span className="rounded-xl bg-black/25 px-2 py-2 text-center">
-      <span className="flex items-center justify-center gap-1 text-white/55">{icon}</span>
-      <span className="mt-0.5 block text-base leading-tight font-extrabold tabular-nums">{value.toLocaleString('vi-VN')}</span>
-      <span className="block text-[11px] text-white/55">{label}</span>
-    </span>
-  )
-}
-
-function SyncPill({ sync }: { sync: string }) {
-  if (sync === 'error')
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-[11px] font-bold text-red-200">
-        <CloudOff size={11} /> Chưa đồng bộ
-      </span>
-    )
-  if (sync === 'syncing')
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white/75">
-        <Loader2 size={11} className="animate-spin" /> Đang đồng bộ
-      </span>
-    )
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">
-      <Check size={11} strokeWidth={3} /> Đã đồng bộ
     </span>
   )
 }
