@@ -374,7 +374,7 @@ function Dashboard() {
   const stats: { key: typeof tab | null; label: string; value: number; icon: ReactNode; tint: string }[] = [
     { key: 'song', label: 'Bài hát', value: lists.songs.length, icon: <Music2 size={20} />, tint: '#2ee6a8' },
     { key: 'album', label: 'Album', value: lists.albums.length, icon: <Disc3 size={20} />, tint: '#22c3ee' },
-    { key: 'artist', label: 'Nghệ sĩ', value: lists.artists.length, icon: <Mic2 size={20} />, tint: '#8b7bff' },
+    { key: 'artist', label: 'Nghệ sĩ', value: realArtists(lists).length, icon: <Mic2 size={20} />, tint: '#8b7bff' },
     { key: null, label: 'Lượt nghe', value: plays, icon: <Headphones size={20} />, tint: '#f5a524' },
   ]
 
@@ -445,7 +445,7 @@ function Dashboard() {
         <TabButton active={tab === 'album'} onClick={() => setTab('album')} icon={<Disc3 size={17} />} count={lists.albums.length}>
           Album
         </TabButton>
-        <TabButton active={tab === 'artist'} onClick={() => setTab('artist')} icon={<Mic2 size={17} />} count={lists.artists.length}>
+        <TabButton active={tab === 'artist'} onClick={() => setTab('artist')} icon={<Mic2 size={17} />} count={realArtists(lists).length}>
           Nghệ sĩ
         </TabButton>
       </div>

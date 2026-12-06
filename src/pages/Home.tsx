@@ -97,7 +97,7 @@ export default function Home() {
               <HeroBanner
                 item={heroItem}
                 cover={hero.cover}
-                eyebrow="Nghệ sĩ nổi bật hôm nay"
+                eyebrow="Nghệ sĩ nổi bật"
                 description={`${genreById[hero.genre]?.name} • ${tracksByArtist(hero.id).length} bài hát`}
                 moreLabel="Xem nghệ sĩ"
               />

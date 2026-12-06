@@ -24,6 +24,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return
   if (req.headers.has('range') || req.destination === 'audio') return
+  // "Is there a newer version?" checks must reach the network, and aren't worth keeping.
+  if (req.cache === 'no-store') return
 
   // Pages: network first so updates show up, fall back to the cached shell offline.
   if (req.mode === 'navigate') {
