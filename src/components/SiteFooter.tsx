@@ -14,6 +14,7 @@ export function SiteFooter() {
         { label: 'Trang chủ', to: '/' },
         { label: 'Khám phá', to: '/search' },
         { label: 'Thư viện', to: '/library' },
+        { label: 'Bản quyền & gỡ bỏ', to: '/copyright' },
       ],
     },
     {
@@ -68,7 +69,12 @@ export function SiteFooter() {
         )}
       </div>
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-sm text-subdued">
-        <span>Nhạc Việt do quản trị viên đăng tải • Nhạc miễn phí theo giấy phép Creative Commons từ Jamendo</span>
+        <span>
+          Dự án phi lợi nhuận • Bản quyền bài hát thuộc về tác giả và đơn vị phát hành •{' '}
+          <Link to="/copyright" className="underline hover:text-white">
+            Yêu cầu gỡ bỏ
+          </Link>
+        </span>
         <span>© {new Date().getFullYear()} Spotifree</span>
       </div>
     </footer>

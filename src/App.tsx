@@ -30,11 +30,12 @@ import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
 import Search from './pages/Search'
 import NotificationsPage from './pages/Notifications'
-import { AccountPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
+import { AccountPage, CopyrightPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
 import { currentDuration, currentTime, usePlayer } from './store/player'
 import { VideoDock } from './components/Video'
 import { FullscreenView } from './components/PlayerViews'
 import { useUi } from './store/ui'
+import { WelcomeNotice } from './components/WelcomeNotice'
 
 // Loaded only when /admin is opened, so listeners never download it.
 const AdminPage = lazy(() => import('./pages/Admin'))
@@ -120,6 +121,7 @@ export default function App() {
               <Route path="/recent" element={<RecentPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/help" element={<HelpPage />} />
+              <Route path="/copyright" element={<CopyrightPage />} />
               <Route path="/updates" element={<UpdatesPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="*" element={<NotFound />} />
@@ -144,6 +146,7 @@ export default function App() {
       <FullscreenView />
       <Toast />
       <ConfirmHost />
+      <WelcomeNotice />
       <EditPlaylistModal />
     </div>
   )

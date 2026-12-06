@@ -1,10 +1,13 @@
 import {
   Check,
+  Copyright,
   ChevronDown,
   Eraser,
   ExternalLink,
+  Flag,
   EyeOff,
   Heart,
+  HeartHandshake,
   History,
   KeyRound,
   LifeBuoy,
@@ -16,6 +19,7 @@ import {
   Pencil,
   Radio,
   Settings,
+  ShieldCheck,
   Sparkles,
   UserRoundCog,
 } from 'lucide-react'
@@ -486,9 +490,95 @@ const FAQ: [string, ReactNode][] = [
   ],
   [
     'Bài hát vi phạm bản quyền?',
-    'Spotifree chỉ đăng nhạc được phép chia sẻ. Nếu bạn là chủ sở hữu và muốn gỡ một bài, hãy gửi yêu cầu qua mục Góp ý, bài sẽ được gỡ sớm nhất có thể.',
+    <>
+      Bản quyền thuộc về tác giả và đơn vị phát hành. Nếu bạn là chủ sở hữu và muốn gỡ một bài, xem cách gửi yêu cầu ở trang{' '}
+      <Link to="/copyright" className="font-semibold text-white underline">
+        Bản quyền & gỡ bỏ
+      </Link>
+      , bài sẽ được gỡ sớm nhất có thể.
+    </>,
   ],
 ]
+
+// ---------- Bản quyền & gỡ bỏ ----------
+
+export function CopyrightPage() {
+  return (
+    <div>
+      <SimpleHeader
+        icon={<Copyright size={40} />}
+        kind="Bản quyền"
+        title="Bản quyền & gỡ bỏ"
+        subtitle="Spotifree tôn trọng quyền của tác giả và nghệ sĩ"
+        color="#b5562b"
+      />
+      <div className="grid max-w-5xl gap-4 px-4 py-6 md:px-7 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-4">
+          <Card title="Dự án phi lợi nhuận" icon={<HeartHandshake size={17} />}>
+            <p className="text-sm leading-relaxed text-subdued">
+              Spotifree là dự án nghe nhạc miễn phí, làm vì yêu âm nhạc Việt. Spotifree không thu phí người nghe, không có gói trả phí,
+              không bán dữ liệu và không kiếm tiền từ bất kỳ bài hát nào.
+            </p>
+          </Card>
+          <Card title="Quyền sở hữu nội dung" icon={<Copyright size={17} />}>
+            <p className="text-sm leading-relaxed text-subdued">
+              Mọi bài hát, bản thu, lời bài hát, ảnh bìa và tên nghệ sĩ trên Spotifree thuộc quyền sở hữu của tác giả, nghệ sĩ và đơn vị
+              phát hành tương ứng. Spotifree không nhận quyền sở hữu với bất kỳ nội dung nào. Nhạc miễn phí từ Jamendo được phát theo giấy
+              phép Creative Commons của từng bài.
+            </p>
+          </Card>
+          <Card
+            title="Yêu cầu gỡ bỏ"
+            hint="Dành cho tác giả, nghệ sĩ, đơn vị phát hành hoặc người được ủy quyền."
+            icon={<Flag size={17} />}
+          >
+            <ol className="space-y-3 text-sm leading-relaxed text-subdued">
+              {[
+                'Gửi yêu cầu qua nút bên dưới (mở trang góp ý của Spotifree trên GitHub).',
+                'Ghi tên bài hát, tên nghệ sĩ, hoặc dán đường dẫn của bài trên Spotifree.',
+                'Cho biết bạn là chủ sở hữu hoặc người được ủy quyền, kèm thông tin giúp xác minh (ví dụ kênh phát hành chính thức).',
+              ].map((step, i) => (
+                <li key={step} className="flex gap-3">
+                  <span className="bg-brand flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black text-on-accent">
+                    {i + 1}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 text-sm leading-relaxed text-subdued">
+              Bài hát sẽ được gỡ khỏi Spotifree <b className="text-white">sớm nhất có thể</b>, không cần thủ tục phức tạp.
+            </p>
+            <a
+              href={`${REPO}/issues/new?title=${encodeURIComponent('Yêu cầu gỡ bỏ: ')}`}
+              target="_blank"
+              rel="noreferrer"
+              className={`${primaryBtn} mt-5`}
+            >
+              Gửi yêu cầu gỡ bỏ <ExternalLink size={16} />
+            </a>
+            <p className="mt-3 text-xs text-white/45">
+              Trang góp ý trên GitHub là công khai: đừng ghi số điện thoại, mật khẩu hay giấy tờ cá nhân.
+            </p>
+          </Card>
+        </div>
+        <div className="space-y-4">
+          <Card title="Khi tải nhạc lên" icon={<ShieldCheck size={17} />}>
+            <p className="text-sm leading-relaxed text-subdued">
+              Quản trị viên chỉ tải lên bài hát và hình ảnh mà mình có quyền chia sẻ, hoặc đã được tác giả cho phép.
+            </p>
+          </Card>
+          <Card title="Không liên kết" icon={<Heart size={17} />}>
+            <p className="text-sm leading-relaxed text-subdued">
+              Spotifree là dự án độc lập, không liên kết, không được tài trợ hay xác nhận bởi Spotify hoặc bất kỳ nền tảng âm nhạc nào. Hãy
+              ủng hộ nghệ sĩ bằng cách nghe và mua nhạc trên các kênh chính thức của họ.
+            </p>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export function HelpPage() {
   return (
