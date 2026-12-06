@@ -68,6 +68,24 @@ body,
   height: 100%;
 }
 
+/* Native pop-ups (select lists, date pickers…) drawn dark like the rest of the app,
+   so white text never lands on the browser's white list. */
+html {
+  color-scheme: dark;
+}
+select option,
+select optgroup {
+  background-color: #232329;
+  color: #fff;
+}
+select optgroup {
+  color: rgb(255 255 255 / 0.55);
+  font-weight: 700;
+}
+select option:disabled {
+  color: rgb(255 255 255 / 0.4);
+}
+
 body {
   margin: 0;
   background: var(--color-canvas);
