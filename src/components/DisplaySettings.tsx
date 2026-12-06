@@ -22,7 +22,6 @@ const SHORTCUTS: [string, string][] = [
 export function DisplaySettingsButton() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const { textSize, highContrast, reduceMotion, set } = useSettings()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -76,55 +75,16 @@ export function DisplaySettingsButton() {
             </button>
           </div>
 
-          <div className="mb-2 text-sm font-bold">Cỡ chữ</div>
-          <div role="radiogroup" aria-label="Cỡ chữ" className="mb-5 grid grid-cols-4 gap-1.5 rounded-2xl bg-black/30 p-1.5">
-            {SIZES.map((s) => (
-              <button
-                key={s.id}
-                role="radio"
-                aria-checked={textSize === s.id}
-                onClick={() => set({ textSize: s.id })}
-                className={`flex flex-col items-center gap-0.5 rounded-xl py-2 transition ${
-                  textSize === s.id ? 'bg-white text-black' : 'text-white/85 hover:bg-white/10'
-                }`}
-              >
-                <span className={`font-extrabold ${s.sample}`}>Aa</span>
-                <span className="text-[11px] font-semibold">{s.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <Toggle
-            label="Tương phản cao"
-            hint="Chữ phụ sáng hơn, viền rõ hơn"
-            checked={highContrast}
-            onChange={(v) => set({ highContrast: v })}
-          />
-          <Toggle
-            label="Giảm hiệu ứng chuyển động"
-            hint="Tắt các hiệu ứng trượt, phóng to"
-            checked={reduceMotion}
-            onChange={(v) => set({ reduceMotion: v })}
-          />
-
+          <DisplayControls />
           <div className="mt-5 mb-2 text-sm font-bold">Phím tắt</div>
-          <dl className="space-y-1.5 text-sm">
-            {SHORTCUTS.map(([keys, action]) => (
-              <div key={keys} className="flex items-center justify-between gap-3">
-                <dt className="text-subdued">{action}</dt>
-                <dd>
-                  <kbd className="rounded-md bg-white/10 px-2 py-0.5 font-sans text-xs font-semibold">{keys}</kbd>
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <ShortcutList />
         </div>
       )}
     </div>
   )
 }
 
-function Toggle({
+export function Toggle({
   label,
   hint,
   checked,
@@ -146,10 +106,7 @@ function Toggle({
         <span className="block text-sm font-bold">{label}</span>
         <span className="block text-xs text-subdued">{hint}</span>
       </span>
-      <span
-        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-white/20'}`}
-        aria-hidden
-      >
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-white/20'}`} aria-hidden>
         <span
           className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${
             checked ? 'translate-x-6' : 'translate-x-1'
@@ -157,5 +114,59 @@ function Toggle({
         />
       </span>
     </button>
+  )
+}
+
+/** Text size, contrast and motion: in the top-bar popover and on the Settings page. */
+export function DisplayControls() {
+  const { textSize, highContrast, reduceMotion, set } = useSettings()
+  return (
+    <>
+      <div className="mb-2 text-sm font-bold">Cỡ chữ</div>
+      <div role="radiogroup" aria-label="Cỡ chữ" className="mb-5 grid grid-cols-4 gap-1.5 rounded-2xl bg-black/30 p-1.5">
+        {SIZES.map((s) => (
+          <button
+            key={s.id}
+            role="radio"
+            aria-checked={textSize === s.id}
+            onClick={() => set({ textSize: s.id })}
+            className={`flex flex-col items-center gap-0.5 rounded-xl py-2 transition ${
+              textSize === s.id ? 'bg-white text-black' : 'text-white/85 hover:bg-white/10'
+            }`}
+          >
+            <span className={`font-extrabold ${s.sample}`}>Aa</span>
+            <span className="text-[11px] font-semibold">{s.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <Toggle
+        label="Tương phản cao"
+        hint="Chữ phụ sáng hơn, viền rõ hơn"
+        checked={highContrast}
+        onChange={(v) => set({ highContrast: v })}
+      />
+      <Toggle
+        label="Giảm hiệu ứng chuyển động"
+        hint="Tắt các hiệu ứng trượt, phóng to"
+        checked={reduceMotion}
+        onChange={(v) => set({ reduceMotion: v })}
+      />
+    </>
+  )
+}
+
+export function ShortcutList() {
+  return (
+    <dl className="space-y-1.5 text-sm">
+      {SHORTCUTS.map(([keys, action]) => (
+        <div key={keys} className="flex items-center justify-between gap-3">
+          <dt className="text-subdued">{action}</dt>
+          <dd>
+            <kbd className="rounded-md bg-white/10 px-2 py-0.5 font-sans text-xs font-semibold">{keys}</kbd>
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }

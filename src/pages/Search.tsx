@@ -83,26 +83,28 @@ function Results({ q }: { q: string }) {
 
   return (
     <>
-      <div className="mb-8 grid gap-6 px-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        {top && (
-          <section>
-            <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Kết quả hàng đầu</h2>
-            <TopResult item={top} />
-          </section>
-        )}
-        {foundTracks.length > 0 && (
-          <section className="min-w-0">
-            <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Bài hát</h2>
-            <div className="-mx-2 md:-mx-6">
-              <TrackList
-                rows={foundTracks.slice(0, 4).map((track) => ({ track }))}
-                context={searchContext}
-                showAlbum={false}
-                showHeader={false}
-              />
-            </div>
-          </section>
-        )}
+      <div className="@container mb-8 px-3">
+        <div className="grid gap-6 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          {top && (
+            <section>
+              <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Kết quả hàng đầu</h2>
+              <TopResult item={top} />
+            </section>
+          )}
+          {foundTracks.length > 0 && (
+            <section className={`min-w-0 ${top ? '' : '@3xl:col-span-2'}`}>
+              <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em]">Bài hát</h2>
+              <div className="-mx-2 md:-mx-6">
+                <TrackList
+                  rows={foundTracks.slice(0, 4).map((track) => ({ track }))}
+                  context={searchContext}
+                  showAlbum={false}
+                  showHeader={false}
+                />
+              </div>
+            </section>
+          )}
+        </div>
       </div>
       {artistItems.length > 0 && (
         <Shelf title="Nghệ sĩ">

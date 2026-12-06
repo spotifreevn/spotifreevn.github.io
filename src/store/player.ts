@@ -7,6 +7,7 @@ import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
 import { toast, useUi } from './ui'
 import { useAuth } from './auth'
+import { useSettings } from './settings'
 import { supabase } from '../lib/supabase'
 import { currentPath, navigateTo } from '../lib/nav'
 
@@ -218,7 +219,7 @@ export const usePlayer = create<PlayerState>()(
         const index = shuffle ? 0 : start
         set({ baseQueue: [...ids], queue, index, currentId: queue[index], context })
         load(queue[index], true)
-        if (RECENT_TYPES.includes(context.type)) useLibrary.getState().pushRecent(context)
+        if (RECENT_TYPES.includes(context.type) && !useSettings.getState().privateSession) useLibrary.getState().pushRecent(context)
       },
 
       playContextOrToggle: (ids, context) => {

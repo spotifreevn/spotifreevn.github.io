@@ -10,6 +10,8 @@ interface Settings {
   highContrast: boolean
   /** Turn off animations (also follows the system "reduce motion" setting). */
   reduceMotion: boolean
+  /** Chế độ nghe riêng tư: nothing played is added to "Gần đây" or counted as this listener. */
+  privateSession: boolean
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -19,6 +21,7 @@ export const useSettings = create<Settings>()(
       textSize: 'normal',
       highContrast: false,
       reduceMotion: false,
+      privateSession: false,
       set: (patch) => set(patch),
     }),
     { name: 'spotifree-settings', partialize: ({ set: _set, ...rest }) => rest },

@@ -29,6 +29,7 @@ import NotFound from './pages/NotFound'
 import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
 import Search from './pages/Search'
+import { AccountPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
 import { currentDuration, currentTime, usePlayer } from './store/player'
 import { VideoDock } from './components/Video'
 import { FullscreenView } from './components/PlayerViews'
@@ -113,6 +114,12 @@ export default function App() {
               <Route path="/local" element={<LocalFiles />} />
               <Route path="/queue" element={<Queue />} />
               <Route path="/library" element={<LibraryPage />} />
+              <Route path="/user/me" element={<ProfilePage />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/recent" element={<RecentPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/help" element={<HelpPage />} />
+              <Route path="/updates" element={<UpdatesPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
             <SiteFooter />

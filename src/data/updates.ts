@@ -1,0 +1,62 @@
+/** "Tin cập nhật": what's new in Spotifree, newest first. */
+export interface Update {
+  version: string
+  date: string
+  title: string
+  items: string[]
+}
+
+export const UPDATES: Update[] = [
+  {
+    version: '0.15.0',
+    date: '2026-12-06',
+    title: 'Menu tài khoản mới',
+    items: [
+      'Hồ sơ, Tài khoản, Gần đây, Cài đặt và Hỗ trợ ngay trong menu tài khoản.',
+      'Chế độ nghe riêng tư: nghe mà không lưu vào lịch sử.',
+      'Đổi tên hiển thị và mật khẩu ngay trong app.',
+    ],
+  },
+  {
+    version: '0.14.0',
+    date: '2026-12-06',
+    title: 'Tài khoản thành viên',
+    items: ['Đăng ký miễn phí để nghe nhạc; khách vẫn xem được mọi trang.', 'Đăng xuất thì nhạc dừng ngay.'],
+  },
+  {
+    version: '0.13.3',
+    date: '2026-12-06',
+    title: 'Kéo giãn hai bên',
+    items: ['Kéo cạnh thư viện và bảng Đang phát để đổi độ rộng, bấm đúp để về mặc định.'],
+  },
+  {
+    version: '0.13.0',
+    date: '2026-12-06',
+    title: 'Giai điệu chung',
+    items: ['Mời bạn bè cùng tạo một danh sách phát trộn gu nghe nhạc của mọi người.', 'Xóa danh sách phát có thể hoàn tác.'],
+  },
+  {
+    version: '0.12.0',
+    date: '2026-12-06',
+    title: 'Trang nghệ sĩ mới',
+    items: ['Ảnh bìa, dấu xác minh, người nghe hằng tháng, danh sách đĩa nhạc và mục Giới thiệu.'],
+  },
+]
+
+export const LATEST_UPDATE = UPDATES[0]
+const SEEN_KEY = 'spotifree-updates-seen'
+
+export const updatesSeen = () => {
+  try {
+    return localStorage.getItem(SEEN_KEY) === LATEST_UPDATE.version
+  } catch {
+    return true
+  }
+}
+export const markUpdatesSeen = () => {
+  try {
+    localStorage.setItem(SEEN_KEY, LATEST_UPDATE.version)
+  } catch {
+    /* storage blocked */
+  }
+}

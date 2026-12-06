@@ -1,3 +1,4 @@
+import { useSettings } from '../store/settings'
 import { create } from 'zustand'
 import { useAuth } from '../store/auth'
 import { usePlayer, useProgress } from '../store/player'
@@ -31,7 +32,9 @@ function listenerId() {
   const key = 'spotifree-listener'
   let id = localStorage.getItem(key)
   if (!id || !UUID.test(id)) {
-    id = crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (Math.random() * 16) >> (+c / 4)).toString(16))
+    id =
+      crypto.randomUUID?.() ??
+      '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ ((Math.random() * 16) >> (+c / 4))).toString(16))
     localStorage.setItem(key, id)
   }
   return id
@@ -71,6 +74,11 @@ export function initPlayCounts() {
     counted = true
     const track = id!
     const added = () => usePlaysAdded.setState((p) => ({ ...p, [track]: (p[track] ?? 0) + 1 }))
+    // Private listening: the play counts, but not who listened.
+    if (useSettings.getState().privateSession) {
+      void db.rpc('count_play', { song }).then((r) => !r.error && added())
+      return
+    }
     void db.rpc('count_listen', { song, listener: listenerId() }).then(({ error }) => {
       if (!error) return added()
       // The database doesn't have count_listen yet (setup.sql not run again): count the play only.
