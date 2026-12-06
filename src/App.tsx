@@ -1,7 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties } from 'react'
 import { useCoverColor } from './lib/color'
 import { useTrack } from './store/tracks'
-import { Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { GuestBar } from './components/GuestBar'
+import { setCurrentPath, setNavigator } from './lib/nav'
+import { supabase } from './lib/supabase'
+import { useAuth } from './store/auth'
 import { FullPlayer, MiniPlayer, MobileNav } from './components/Mobile'
 import { NowPlayingPanel } from './components/NowPlayingPanel'
 import { TitleBar } from './components/TitleBar'
@@ -40,6 +44,16 @@ export default function App() {
   const showNowPlaying = useUi((s) => s.showNowPlaying)
   const hasTrack = usePlayer((s) => !!s.currentId)
   const mobile = useIsMobile()
+  const navigate = useNavigate()
+  const user = useAuth((s) => s.user)
+  const ready = useAuth((s) => s.ready)
+  const isAdmin = useAuth((s) => s.isAdmin)
+  const guest = !!supabase && ready && !user
+
+  useEffect(() => {
+    setNavigator((to, options) => void navigate(to, options))
+  }, [navigate])
+  useEffect(() => setCurrentPath(pathname), [pathname])
 
   // Scroll back to the top on navigation, like a real page change.
   useEffect(() => {
@@ -48,6 +62,9 @@ export default function App() {
   }, [pathname])
 
   useKeyboardShortcuts()
+
+  // Admin accounts only use the Studio; the music app is for listeners.
+  if (user && isAdmin && !pathname.startsWith('/admin')) return <Navigate to="/admin" replace />
 
   if (pathname === '/login' || pathname === '/signup') {
     return (
@@ -105,14 +122,16 @@ export default function App() {
             <SiteFooter />
           </div>
         </main>
-        {!mobile && showNowPlaying && hasTrack && <NowPlayingPanel />}
+        {!mobile && !guest && showNowPlaying && hasTrack && <NowPlayingPanel />}
       </div>
       {mobile ? (
         <>
-          <MiniPlayer />
+          {guest ? <GuestBar /> : <MiniPlayer />}
           <MobileNav />
           <FullPlayer />
         </>
+      ) : guest ? (
+        <GuestBar />
       ) : (
         <PlayerBar />
       )}

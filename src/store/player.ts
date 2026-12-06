@@ -6,6 +6,9 @@ import type { Track } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
 import { toast, useUi } from './ui'
+import { useAuth } from './auth'
+import { supabase } from '../lib/supabase'
+import { currentPath, navigateTo } from '../lib/nav'
 
 /** Plays local files, Creative Commons tracks and 30-second previews. */
 export const audio = new Audio()
@@ -175,6 +178,24 @@ function onYouTubeState(state: number) {
   }
 }
 
+/**
+ * Only members listen: a guest who presses play is taken to the sign-up page
+ * (and comes back to the same page afterwards). Browsing stays open to everyone.
+ */
+function canPlay() {
+  if (!supabase) return true
+  const { ready, user } = useAuth.getState()
+  if (user) return true
+  if (ready) askToSignUp()
+  return false
+}
+
+export function askToSignUp() {
+  const from = currentPath()
+  if (from === '/signup' || from === '/login') return
+  navigateTo('/signup', { state: { from, reason: 'play' } })
+}
+
 export const usePlayer = create<PlayerState>()(
   persist(
     (set, get) => ({
@@ -190,7 +211,7 @@ export const usePlayer = create<PlayerState>()(
       muted: false,
 
       playContext: (ids, startIndex, context) => {
-        if (!ids.length) return
+        if (!ids.length || !canPlay()) return
         const { shuffle } = get()
         const start = startIndex ?? (shuffle ? Math.floor(Math.random() * ids.length) : 0)
         const queue = shuffle ? [ids[start], ...shuffled(ids.filter((_, i) => i !== start))] : [...ids]
@@ -209,6 +230,8 @@ export const usePlayer = create<PlayerState>()(
       toggle: () => {
         const { currentId } = get()
         if (!currentId) return
+        // Pausing is always allowed; starting needs an account.
+        if (!useProgress.getState().isPlaying && !useProgress.getState().waitingForYouTube && !canPlay()) return
         if (engine === 'yt') {
           if (!yt.has(getTrack(currentId)?.youtubeId)) return load(currentId, true)
           const st = yt.state()
@@ -227,6 +250,7 @@ export const usePlayer = create<PlayerState>()(
       },
 
       next: (auto = false) => {
+        if (!auto && !canPlay()) return
         const s = get()
         if (auto && s.repeat === 'one') {
           if (engine === 'yt') {
@@ -257,6 +281,7 @@ export const usePlayer = create<PlayerState>()(
       },
 
       prev: () => {
+        if (!canPlay()) return
         const s = get()
         if (currentTime() > 3) {
           get().seek(0)
@@ -318,6 +343,7 @@ export const usePlayer = create<PlayerState>()(
       clearUserQueue: () => set({ userQueue: [] }),
 
       jumpTo: (index) => {
+        if (!canPlay()) return
         const id = get().queue[index]
         if (!id) return
         set({ index, currentId: id })
@@ -325,6 +351,7 @@ export const usePlayer = create<PlayerState>()(
       },
 
       playFromUserQueue: (i) => {
+        if (!canPlay()) return
         const s = get()
         const id = s.userQueue[i]
         if (!id) return
@@ -408,6 +435,14 @@ export function initAudio() {
   audio.addEventListener('ended', () => usePlayer.getState().next(true))
   audio.addEventListener('error', () => {
     if (audio.getAttribute('src')) toast('Không phát được bài hát này. Kiểm tra kết nối mạng.')
+  })
+
+  // Signed out: stop the music on this device.
+  useAuth.subscribe((now, before) => {
+    if (!before.user || now.user) return
+    stopWaiting()
+    audio.pause()
+    if (engine === 'yt') yt.pause()
   })
 
   if ('mediaSession' in navigator) {

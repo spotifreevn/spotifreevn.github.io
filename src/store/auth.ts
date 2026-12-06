@@ -19,10 +19,12 @@ interface AuthState {
   ready: boolean
   user: User | null
   isAdmin: boolean
+  /** The signed-in account has been checked against the admins list. */
+  adminChecked: boolean
   sync: SyncState
 }
 
-export const useAuth = create<AuthState>()(() => ({ ready: !supabase, user: null, isAdmin: false, sync: 'idle' }))
+export const useAuth = create<AuthState>()(() => ({ ready: !supabase, user: null, isAdmin: false, adminChecked: false, sync: 'idle' }))
 
 /** Name shown for a member: the name they signed up with, else the start of their email. */
 export const displayName = (u: User | null) =>
@@ -184,7 +186,7 @@ async function refresh() {
 
 async function checkAdmin(id: string) {
   const { data } = await supabase!.from('admins').select('user_id').eq('user_id', id).maybeSingle()
-  if (id === userId) useAuth.setState({ isAdmin: !!data })
+  if (id === userId) useAuth.setState({ isAdmin: !!data, adminChecked: true })
 }
 
 function onUser(user: User | null) {
@@ -197,11 +199,11 @@ function onUser(user: User | null) {
   clearTimeout(pushTimer)
   pushTimer = undefined
   if (user) {
-    useAuth.setState({ isAdmin: false })
+    useAuth.setState({ isAdmin: false, adminChecked: false })
     void pull(user.id)
     void checkAdmin(user.id)
   } else {
-    useAuth.setState({ isAdmin: false, sync: 'idle' })
+    useAuth.setState({ isAdmin: false, adminChecked: false, sync: 'idle' })
     // Signed out: the library belonged to the account, so take it off this device.
     if (prev || getOwner()) {
       setOwner(null)

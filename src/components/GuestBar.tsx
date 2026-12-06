@@ -1,0 +1,67 @@
+import { Headphones } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import { useIsMobile } from '../lib/platform'
+
+/**
+ * Takes the place of the player for people who aren't signed in:
+ * they can look around, but listening needs a (free) account.
+ */
+export function GuestBar() {
+  const { pathname } = useLocation()
+  const mobile = useIsMobile()
+  const state = { from: pathname, reason: 'play' }
+
+  if (mobile)
+    return (
+      <div className="shrink-0 px-2 pb-1">
+        <div className="relative flex items-center gap-3 overflow-hidden rounded-2xl bg-elevated/90 p-2.5 pl-3.5 ring-1 ring-white/10 backdrop-blur-xl">
+          <span className="bg-brand absolute inset-y-0 left-0 w-1" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold">Nghe nhạc miễn phí</div>
+            <div className="text-xs text-subdued">Đăng ký để bắt đầu nghe</div>
+          </div>
+          <Link to="/signup" state={state} className="bg-brand shrink-0 rounded-full px-4 py-2 text-sm font-bold text-[#04130d]">
+            Đăng ký
+          </Link>
+        </div>
+      </div>
+    )
+
+  return (
+    <div className="glass relative flex h-[88px] shrink-0 items-center gap-5 overflow-hidden rounded-[var(--radius-panel)] px-5">
+      <div
+        className="pointer-events-none absolute inset-0 opacity-70"
+        style={{
+          background:
+            'radial-gradient(60% 140% at 0% 50%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 70%), radial-gradient(50% 140% at 100% 50%, color-mix(in srgb, var(--color-violet) 18%, transparent), transparent 70%)',
+        }}
+        aria-hidden
+      />
+      <span className="bg-brand relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[#04130d] shadow-[0_8px_24px_-6px_rgba(46,230,168,0.6)]">
+        <Headphones size={24} />
+      </span>
+      <div className="relative min-w-0 flex-1">
+        <div className="font-extrabold tracking-tight">Bạn đang xem thử Spotifree</div>
+        <div className="truncate text-sm text-white/75">
+          Tạo tài khoản miễn phí để nghe toàn bộ bài hát, lưu nhạc bạn thích và tạo danh sách phát riêng.
+        </div>
+      </div>
+      <div className="relative flex shrink-0 items-center gap-2">
+        <Link
+          to="/login"
+          state={state}
+          className="rounded-full px-5 py-2.5 text-sm font-bold text-white/80 transition hover:scale-[1.03] hover:text-white"
+        >
+          Đăng nhập
+        </Link>
+        <Link
+          to="/signup"
+          state={state}
+          className="bg-brand rounded-full px-6 py-3 text-sm font-extrabold text-[#04130d] shadow-[0_8px_24px_-8px_rgba(46,230,168,0.6)] transition hover:scale-[1.03] hover:brightness-110"
+        >
+          Đăng ký miễn phí
+        </Link>
+      </div>
+    </div>
+  )
+}

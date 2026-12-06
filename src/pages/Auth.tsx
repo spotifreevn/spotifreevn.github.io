@@ -12,6 +12,8 @@ export default function AuthPage() {
   const signup = pathname.startsWith('/signup')
   const user = useAuth((s) => s.user)
   const back = (state as { from?: string } | null)?.from ?? '/'
+  // Sent here by pressing play while signed out.
+  const toListen = (state as { reason?: string } | null)?.reason === 'play'
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -71,8 +73,8 @@ export default function AuthPage() {
               <MailCheck size={40} className="text-accent" aria-hidden />
               <h1 className="mt-4 text-2xl font-black tracking-tight">Kiểm tra email của bạn</h1>
               <p className="mt-2 text-subdued">
-                Spotifree đã gửi liên kết xác nhận tới <b className="text-white">{email.trim()}</b>. Bấm vào liên kết đó rồi
-                quay lại đăng nhập.
+                Spotifree đã gửi liên kết xác nhận tới <b className="text-white">{email.trim()}</b>. Bấm vào liên kết đó rồi quay lại đăng
+                nhập.
               </p>
               <Link to="/login" state={state} className={primaryBtn + ' mt-6 w-full'}>
                 Tới trang đăng nhập
@@ -81,12 +83,18 @@ export default function AuthPage() {
           ) : (
             <Panel>
               <h1 className="text-[28px] leading-tight font-black tracking-tight md:text-[32px]">
-                {signup ? 'Đăng ký để lưu nhạc bạn thích' : 'Đăng nhập vào Spotifree'}
+                {signup
+                  ? toListen
+                    ? 'Đăng ký miễn phí để bắt đầu nghe'
+                    : 'Đăng ký Spotifree'
+                  : toListen
+                    ? 'Đăng nhập để nghe nhạc'
+                    : 'Đăng nhập vào Spotifree'}
               </h1>
               <p className="mt-2 mb-7 text-subdued">
                 {signup
-                  ? 'Miễn phí. Bài hát đã thích và danh sách phát được lưu vào tài khoản, mở trên máy nào cũng thấy.'
-                  : 'Mở thư viện của bạn trên máy này.'}
+                  ? 'Chỉ thành viên mới nghe được nhạc trên Spotifree. Miễn phí, chỉ mất một phút: bài hát đã thích và danh sách phát được lưu vào tài khoản, mở trên máy nào cũng thấy.'
+                  : 'Nghe nhạc và mở thư viện của bạn trên máy này.'}
               </p>
 
               <form onSubmit={submit}>

@@ -1,6 +1,4 @@
-import type { Session } from '@supabase/supabase-js'
 import {
-  ArrowUpRight,
   BadgeCheck,
   CalendarDays,
   Check,
@@ -15,6 +13,7 @@ import {
   Pencil,
   RefreshCw,
   Search,
+  ShieldCheck,
   Tag,
   Trash2,
   Upload,
@@ -22,10 +21,12 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
 import { Logo } from '../components/Logo'
 import { VN_GENRES } from '../data/catalog'
+import { signIn, signOut, useAuth } from '../store/auth'
+import { toast } from '../store/ui'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 
 // ---------- helpers ----------
@@ -100,67 +101,67 @@ const splitNames = (s: string) => {
 
 // ---------- page ----------
 
-/** Admin page (/admin): sign in, then add songs and albums. */
+/**
+ * Admin page (/admin), the Studio: only for admin accounts, kept apart from the
+ * music app. Listener accounts that open it are sent back to the app.
+ */
 export default function AdminPage() {
-  const [session, setSession] = useState<Session | null>(null)
-  const [checking, setChecking] = useState(true)
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null)
+  const { ready, user, isAdmin, adminChecked } = useAuth()
+  const navigate = useNavigate()
+  /** Signed in with the Studio form (not already signed in as a listener). */
+  const [viaStudio, setViaStudio] = useState(false)
+  const [denied, setDenied] = useState(false)
 
   useEffect(() => {
-    if (!supabase) return setChecking(false)
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setChecking(false)
-    })
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => data.subscription.unsubscribe()
+    if (!user || !adminChecked || isAdmin) return
+    if (viaStudio) {
+      // A listener account tried the Studio sign-in: not allowed here.
+      setViaStudio(false)
+      setDenied(true)
+      void signOut()
+    } else {
+      toast('Trang quản trị chỉ dành cho tài khoản quản trị viên.')
+      navigate('/', { replace: true })
+    }
+  }, [user, adminChecked, isAdmin, viaStudio, navigate])
+
+  useEffect(() => {
+    document.title = 'Spotifree Studio'
+    return () => {
+      document.title = 'Spotifree – Nghe nhạc miễn phí'
+    }
   }, [])
 
-  useEffect(() => {
-    if (!supabase || !session) return setIsAdmin(null)
-    supabase
-      .from('admins')
-      .select('user_id')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-      .then(({ data }) => setIsAdmin(!!data))
-  }, [session])
+  const admin = !!user && adminChecked && isAdmin
 
   return (
     <div className="admin-bg scroll-area h-full overflow-y-auto bg-canvas">
       <ConfirmHost />
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 md:px-8">
-          <Link to="/" aria-label="Về trang chủ Spotifree" className="flex items-center gap-3">
+          <Link to="/admin" aria-label="Spotifree Studio" className="flex items-center gap-3">
             <Logo />
             <span className="rounded-md bg-gradient-to-r from-accent/20 to-accent-2/20 px-2 py-1 text-[11px] font-extrabold tracking-[0.12em] text-accent uppercase ring-1 ring-accent/30">
               Studio
             </span>
           </Link>
-          {session && (
-            <div className="flex min-w-0 items-center gap-2">
-              <Link
-                to="/"
-                className="hidden items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white md:flex"
+          {admin && (
+            <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
+              <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-[#04130d] uppercase">
+                {user.email?.[0] ?? 'A'}
+              </span>
+              <span className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block" title={user.email}>
+                {user.email}
+              </span>
+              <span className="hidden rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent md:block">Quản trị viên</span>
+              <button
+                onClick={() => void signOut()}
+                aria-label="Đăng xuất"
+                title="Đăng xuất"
+                className="flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white"
               >
-                Mở trang nghe nhạc <ArrowUpRight size={15} />
-              </Link>
-              <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
-                <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-[#04130d] uppercase">
-                  {session.user.email?.[0] ?? 'A'}
-                </span>
-                <span className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block" title={session.user.email}>
-                  {session.user.email}
-                </span>
-                <button
-                  onClick={() => supabase!.auth.signOut()}
-                  aria-label="Đăng xuất"
-                  title="Đăng xuất"
-                  className="flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white"
-                >
-                  <LogOut size={15} /> <span className="hidden lg:inline">Đăng xuất</span>
-                </button>
-              </div>
+                <LogOut size={15} /> <span className="hidden lg:inline">Đăng xuất</span>
+              </button>
             </div>
           )}
         </div>
@@ -173,16 +174,18 @@ export default function AdminPage() {
             <code className="rounded bg-white/10 px-1.5 py-0.5">VITE_SUPABASE_URL</code> và{' '}
             <code className="rounded bg-white/10 px-1.5 py-0.5">VITE_SUPABASE_ANON_KEY</code>.
           </Notice>
-        ) : checking ? (
+        ) : !ready ? (
           <Spinner />
-        ) : !session ? (
-          <LoginForm />
-        ) : isAdmin === null ? (
+        ) : !user ? (
+          <LoginForm
+            denied={denied}
+            onAttempt={() => {
+              setDenied(false)
+              setViaStudio(true)
+            }}
+          />
+        ) : !admin ? (
           <Spinner />
-        ) : !isAdmin ? (
-          <Notice title="Tài khoản này không có quyền quản trị">
-            Chỉ tài khoản quản trị mới thêm được bài hát và album. Đăng xuất rồi đăng nhập bằng tài khoản quản trị.
-          </Notice>
         ) : (
           <Dashboard />
         )}
@@ -191,7 +194,7 @@ export default function AdminPage() {
   )
 }
 
-function LoginForm() {
+function LoginForm({ denied, onAttempt }: { denied: boolean; onAttempt: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -201,15 +204,26 @@ function LoginForm() {
     e.preventDefault()
     setBusy(true)
     setError('')
-    const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
-    if (error) setError(error.message === 'Invalid login credentials' ? 'Sai email hoặc mật khẩu.' : error.message)
+    onAttempt()
+    try {
+      await signIn(email, password)
+    } catch (err) {
+      setError((err as Error).message)
+    }
     setBusy(false)
   }
 
+  const message = error || (denied ? 'Tài khoản này là tài khoản nghe nhạc, không có quyền quản trị.' : '')
+
   return (
-    <form onSubmit={submit} className="mx-auto mt-10 max-w-sm rounded-3xl bg-surface p-7 ring-1 ring-white/10">
-      <h1 className="text-2xl font-black tracking-tight">Đăng nhập quản trị</h1>
-      <p className="mt-1 mb-6 text-sm text-subdued">Chỉ dành cho quản trị viên Spotifree.</p>
+    <form onSubmit={submit} className="mx-auto mt-6 max-w-[400px] rounded-[28px] bg-surface/80 p-7 ring-1 ring-white/10 md:mt-12 md:p-9">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+        <ShieldCheck size={24} />
+      </span>
+      <h1 className="mt-5 text-2xl font-black tracking-tight">Đăng nhập Studio</h1>
+      <p className="mt-1 mb-7 text-sm leading-relaxed text-subdued">
+        Khu vực quản lý nhạc, chỉ dành cho quản trị viên Spotifree. Tài khoản nghe nhạc thông thường không đăng nhập được ở đây.
+      </p>
       <Field label="Email">
         <input
           type="email"
@@ -220,6 +234,7 @@ function LoginForm() {
           className={inputCls}
         />
       </Field>
+      <div className="h-4" />
       <Field label="Mật khẩu">
         <input
           type="password"
@@ -230,10 +245,20 @@ function LoginForm() {
           className={inputCls}
         />
       </Field>
-      {error && <p className="mb-4 rounded-xl bg-red-500/15 px-3 py-2 text-sm text-red-200">{error}</p>}
-      <button disabled={busy} className={primaryBtn + ' w-full'}>
+      {message && (
+        <p role="alert" className="mt-4 rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">
+          {message}
+        </p>
+      )}
+      <button disabled={busy} className={primaryBtn + ' mt-6 w-full'}>
         {busy && <Loader2 size={18} className="animate-spin" />} Đăng nhập
       </button>
+      <p className="mt-6 text-center text-sm text-subdued">
+        Bạn muốn nghe nhạc?{' '}
+        <Link to="/" className="font-bold text-white hover:text-accent hover:underline">
+          Về Spotifree
+        </Link>
+      </p>
     </form>
   )
 }
