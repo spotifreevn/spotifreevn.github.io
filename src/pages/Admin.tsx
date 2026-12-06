@@ -18,7 +18,6 @@ import {
   Tag,
   Trash2,
   Upload,
-  Users,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
@@ -81,6 +80,27 @@ function groupSize(lists: Lists, a: DbArtist) {
   const names = splitNames(a.name)
   const known = new Set(lists.artists.filter((x) => x.id !== a.id).map((x) => x.name.trim().toLowerCase()))
   return names.length > 1 && names.every((n) => known.has(n.toLowerCase())) ? names.length : 0
+}
+
+/**
+ * The combined "A, B, C" artist a shared release is saved under. It's only how the
+ * database stores "this release belongs to A, B and C": Studio never lists it.
+ */
+function isStandIn(lists: Lists, a: DbArtist) {
+  return groupSize(lists, a) > 0 && !lists.links.some((l) => l.artist_id === a.id)
+}
+
+/** Artists to show and suggest in Studio: real artists only. */
+const realArtists = (lists: Lists) => lists.artists.filter((a) => !isStandIn(lists, a))
+
+/** The real main artists of a release: its owner, or each artist of a shared release (not "feat." guests). */
+function releaseArtistIds(lists: Lists, album: DbAlbum) {
+  const owner = lists.artists.find((a) => a.id === album.artist_id)
+  if (!owner || !isStandIn(lists, owner)) return [album.artist_id]
+  const idOf = new Map(lists.artists.map((a) => [a.name.trim().toLowerCase(), a.id]))
+  const names = splitNames(owner.name)
+  const main = names.filter((n) => !isFeatured(album.title, n))
+  return (main.length ? main : names).map((n) => idOf.get(n.toLowerCase())).filter((x): x is string => !!x)
 }
 
 /**
@@ -648,7 +668,15 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
         </Section>
 
         <Section title="Nghệ sĩ thể hiện" hint="Ca sĩ, nhóm nhạc hay ban nhạc đều nhập ở đây. Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy.">
-          <CreditsFields title={title} main={names} guests={guests} onMain={setNames} onGuests={setGuests} artists={lists.artists} song />
+          <CreditsFields
+            title={title}
+            main={names}
+            guests={guests}
+            onMain={setNames}
+            onGuests={setGuests}
+            artists={realArtists(lists)}
+            song
+          />
         </Section>
 
         <Section title="Album">
@@ -798,7 +826,7 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
             guests={guests}
             onMain={setOwnerName}
             onGuests={setGuests}
-            artists={lists.artists}
+            artists={realArtists(lists)}
             mainHint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy, ví dụ Wala, Thắng"
           />
           <Field label="Loại bản phát hành" hint="Hiện trong mục Danh sách đĩa nhạc của nghệ sĩ.">
@@ -909,7 +937,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
             hint={existing ? `"${existing.name}" đã có: những gì bạn chọn hoặc nhập sẽ thay cái cũ.` : undefined}
             value={name}
             onChange={setName}
-            artists={lists.artists}
+            artists={realArtists(lists)}
             required
             placeholder="Ví dụ: Sơn Tùng M-TP, Da LAB, Bức Tường"
           />
@@ -953,10 +981,14 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
   for (const l of lists.links) songCount.set(l.artist_id, (songCount.get(l.artist_id) ?? 0) + 1)
   const albumCount = new Map<string, number>()
   const albumCover = new Map<string, string>()
-  for (const a of lists.albums) {
-    albumCount.set(a.artist_id, (albumCount.get(a.artist_id) ?? 0) + 1)
-    if (a.cover_url && !albumCover.has(a.artist_id)) albumCover.set(a.artist_id, a.cover_url)
+  const shared = lists.albums.map((a) => ({ a, ids: releaseArtistIds(lists, a) }))
+  for (const { a, ids } of [...shared].sort((x, y) => x.ids.length - y.ids.length)) {
+    for (const id of ids) {
+      albumCount.set(id, (albumCount.get(id) ?? 0) + 1)
+      if (a.cover_url && !albumCover.has(id)) albumCover.set(id, a.cover_url)
+    }
   }
+  const artists = realArtists(lists)
 
   const remove = async (a: DbArtist) => {
     const ok = await confirmDialog({
@@ -981,13 +1013,13 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
   }
 
   const [query, setQuery] = useState('')
-  const shown = lists.artists.filter((a) => matches(query, a.name))
+  const shown = artists.filter((a) => matches(query, a.name))
 
   return (
     <ListPanel
       title="Nghệ sĩ"
       icon={<Mic2 size={18} />}
-      total={lists.artists.length}
+      total={artists.length}
       shown={shown.length}
       query={query}
       onQuery={setQuery}
@@ -1000,7 +1032,6 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
         const albums = albumCount.get(a.id) ?? 0
         const pic = a.image_url ?? albumCover.get(a.id)
         const used = songs + albums > 0
-        const group = groupSize(lists, a)
         return (
           <ItemRow
             key={a.id}
@@ -1027,12 +1058,7 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
               <Chip key="a" icon={<Disc3 size={12} />}>
                 {albums} album
               </Chip>,
-              group > 0 && (
-                <Chip key="g" tone="accent" icon={<Users size={12} />}>
-                  Phát hành chung • {group} nghệ sĩ
-                </Chip>
-              ),
-              !a.image_url && !group && (
+              !a.image_url && (
                 <Chip key="p" tone="warn">
                   {pic ? 'Dùng hình album' : 'Chưa có hình'}
                 </Chip>
@@ -1246,7 +1272,15 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
         <Field label="Tên bài hát" required>
           <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
         </Field>
-        <CreditsFields title={title} main={names} guests={guests} onMain={setNames} onGuests={setGuests} artists={lists.artists} song />
+        <CreditsFields
+          title={title}
+          main={names}
+          guests={guests}
+          onMain={setNames}
+          onGuests={setGuests}
+          artists={realArtists(lists)}
+          song
+        />
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
           <Field label="Album">
             <select value={albumId} onChange={(e) => setAlbumId(e.target.value)} className={inputCls}>
@@ -1397,7 +1431,7 @@ function EditAlbum({
           guests={guests}
           onMain={setOwner}
           onGuests={setGuests}
-          artists={lists.artists}
+          artists={realArtists(lists)}
           mainHint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy"
         />
         <Field label="Loại bản phát hành">
@@ -1792,6 +1826,7 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
     if (!ok) return
     if (a.cover_path) await supabase!.storage.from('images').remove([a.cover_path])
     await supabase!.from('albums').delete().eq('id', a.id)
+    await dropUnusedStandIn(lists, a.artist_id, a.id)
     await onDeleted()
   }
   const trackCount = new Map<string, number>()
@@ -1817,7 +1852,12 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
           cover={a.cover_url}
           fallback={<Disc3 size={20} />}
           title={a.title}
-          subtitle={owner.get(a.artist_id)?.name ?? 'Không rõ nghệ sĩ'}
+          subtitle={
+            releaseArtistIds(lists, a)
+              .map((id) => owner.get(id)?.name)
+              .filter(Boolean)
+              .join(', ') || 'Không rõ nghệ sĩ'
+          }
           chips={[
             <Chip key="t" tone="accent">
               {asReleaseType(a.type)}
