@@ -10,6 +10,7 @@ import { useAuth } from './auth'
 import { useSettings } from './settings'
 import { supabase } from '../lib/supabase'
 import { currentPath, navigateTo } from '../lib/nav'
+import { canSetVolume } from '../lib/platform'
 import { albumById, tracks as catalogTracks } from '../data/catalog'
 
 /** Plays local files, Creative Commons tracks and 30-second previews. */
@@ -107,6 +108,10 @@ function shuffled<T>(arr: T[]) {
 function load(id: string, autoplay: boolean) {
   const t = getTrack(id)
   if (!t) return
+  const fadeIn = handingOver
+  handingOver = false
+  fadedFrom = ''
+  if (!fadeIn || t.youtubeId) stopFade()
   useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
   if (t.youtubeId) {
     if (audio.getAttribute('src')) {
@@ -125,9 +130,101 @@ function load(id: string, autoplay: boolean) {
     engine = 'audio'
     useProgress.setState({ source: 'audio' })
     audio.src = t.src
+    if (fadeIn) startFadeIn()
     if (autoplay) audio.play().catch(() => {})
   }
   updateMediaSession(id)
+}
+
+// ---------- Chuyển bài mượt (crossfade) ----------
+// A few seconds before a song ends, its last seconds move to a second, temporary
+// audio element that fades out, while the main element starts the next song and
+// fades it in. The main element stays the one the rest of the app follows.
+
+/** The old song fading out, while a crossfade is under way. */
+let tail: HTMLAudioElement | null = null
+let fadeTimer: ReturnType<typeof setInterval> | undefined
+/** The next load() comes from a crossfade and should fade in. */
+let handingOver = false
+/** The song a crossfade started from, so it starts only once per song. */
+let fadedFrom = ''
+
+const userVolume = () => usePlayer.getState().volume
+
+/** End any crossfade at once: the old song stops, the new one plays at full volume. */
+function stopFade() {
+  clearInterval(fadeTimer)
+  fadeTimer = undefined
+  if (tail) {
+    tail.pause()
+    tail.removeAttribute('src')
+    tail.load()
+    tail = null
+  }
+  if (canSetVolume) audio.volume = userVolume()
+}
+
+function startFadeIn() {
+  const seconds = Math.max(1, useSettings.getState().crossfade)
+  const start = performance.now()
+  audio.volume = 0
+  clearInterval(fadeTimer)
+  fadeTimer = setInterval(() => {
+    const p = Math.min(1, (performance.now() - start) / (seconds * 1000))
+    const v = userVolume()
+    // Equal-power curves: the overall loudness stays even through the overlap.
+    audio.volume = v * Math.sin((p * Math.PI) / 2)
+    if (tail) {
+      tail.muted = audio.muted
+      tail.volume = v * Math.cos((p * Math.PI) / 2)
+    }
+    if (p >= 1) stopFade()
+  }, 50)
+}
+
+/** Whether, after this song, something will play on its own (and isn't this same song again). */
+function continuesAfter() {
+  const s = usePlayer.getState()
+  if (s.repeat === 'one') return false
+  return s.userQueue.length > 0 || s.index + 1 < s.queue.length || s.repeat === 'all' || useSettings.getState().autoplay
+}
+
+/** Called as the song plays: start the crossfade when it's this close to the end. */
+function maybeCrossfade() {
+  const seconds = useSettings.getState().crossfade
+  if (!seconds || !canSetVolume || engine !== 'audio' || audio.paused || tail) return
+  if (useProgress.getState().source !== 'audio') return
+  const d = audio.duration
+  if (!isFinite(d) || d < seconds * 2 + 2 || d - audio.currentTime > seconds) return
+  const from = audio.currentSrc || audio.src
+  if (fadedFrom === from || !continuesAfter()) return
+  fadedFrom = from
+
+  const old = new Audio(from)
+  old.preload = 'auto'
+  old.muted = audio.muted
+  old.volume = audio.volume
+  old.currentTime = audio.currentTime
+  tail = old
+  let done = false
+  const handOver = () => {
+    if (done) return
+    done = true
+    // Already moved on (the song ended first, or the listener skipped): just drop the copy.
+    if (tail !== old || (audio.currentSrc || audio.src) !== from || audio.paused) {
+      if (tail === old) stopFade()
+      return
+    }
+    old.currentTime = audio.currentTime
+    handingOver = true
+    usePlayer.getState().next(true)
+    handingOver = false
+    // Nothing new was loaded after all: don't leave the copy playing.
+    if (!fadeTimer) stopFade()
+  }
+  old.addEventListener('playing', handOver, { once: true })
+  setTimeout(handOver, 1500)
+  old.play().catch(handOver)
 }
 
 /** The video can't play here (embedding turned off, blocked network…): play the 30-second preview instead. */
@@ -478,7 +575,10 @@ export function initAudio() {
     usePlayer.setState({ currentId: null })
   }
 
-  audio.addEventListener('timeupdate', () => useProgress.setState({ currentTime: audio.currentTime }))
+  audio.addEventListener('timeupdate', () => {
+    useProgress.setState({ currentTime: audio.currentTime })
+    maybeCrossfade()
+  })
   audio.addEventListener('loadedmetadata', () => {
     if (!isFinite(audio.duration)) return
     useProgress.setState({ duration: audio.duration })
@@ -486,7 +586,11 @@ export function initAudio() {
     if (id && useProgress.getState().source === 'audio') useTrackStore.getState().setDuration(id, audio.duration)
   })
   audio.addEventListener('play', () => useProgress.setState({ isPlaying: true }))
-  audio.addEventListener('pause', () => useProgress.setState({ isPlaying: false }))
+  audio.addEventListener('pause', () => {
+    useProgress.setState({ isPlaying: false })
+    // Paused in the middle of a crossfade: the fading song stops too.
+    if (audio.paused && tail) stopFade()
+  })
   audio.addEventListener('ended', () => usePlayer.getState().next(true))
   audio.addEventListener('error', () => {
     if (audio.getAttribute('src')) toast('Không phát được bài hát này. Kiểm tra kết nối mạng.')

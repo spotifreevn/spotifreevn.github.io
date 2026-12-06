@@ -10,8 +10,9 @@ export const UPDATES: Update[] = [
   {
     version: '0.16.0',
     date: '2026-12-06',
-    title: 'Nút thông báo và Tự động phát',
+    title: 'Chuyển bài mượt, Tự động phát và nút thông báo',
     items: [
+      'Chuyển bài mượt (crossfade): cuối bài nhỏ dần trong khi bài sau to dần, chỉnh 0–12 giây trong Cài đặt.',
       'Tự động phát: hết danh sách thì nhạc không dừng mà phát tiếp các bài tương tự (tắt được trong Cài đặt).',
       'Sắp xếp danh sách bài hát theo tên A→Z / Z→A, nghệ sĩ, lượt nghe, độ dài…',
       'Chuông ở thanh trên cùng: báo ngay khi nghệ sĩ bạn theo dõi ra bài mới.',

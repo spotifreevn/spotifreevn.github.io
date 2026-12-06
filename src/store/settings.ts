@@ -14,6 +14,8 @@ interface Settings {
   privateSession: boolean
   /** Tự động phát: when a list ends (repeat off), keep going with similar songs. */
   autoplay: boolean
+  /** Chuyển bài mượt (crossfade): seconds the end of a song overlaps the next one; 0 = off. */
+  crossfade: number
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -25,6 +27,7 @@ export const useSettings = create<Settings>()(
       reduceMotion: false,
       privateSession: false,
       autoplay: true,
+      crossfade: 5,
       set: (patch) => set(patch),
     }),
     { name: 'spotifree-settings', partialize: ({ set: _set, ...rest }) => rest },

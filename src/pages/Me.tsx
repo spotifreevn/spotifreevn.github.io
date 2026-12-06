@@ -19,7 +19,7 @@ import {
   Sparkles,
   UserRoundCog,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Avatar } from '../components/Account'
 import { ContextCard, Shelf } from '../components/Card'
@@ -28,6 +28,7 @@ import { LIKED_CONTEXT, useResolveContext, type ResolvedContext } from '../compo
 import { DisplayControls, ShortcutList, Toggle } from '../components/DisplaySettings'
 import { LATEST_UPDATE, markUpdatesSeen, UPDATES } from '../data/updates'
 import { supabase } from '../lib/supabase'
+import { canSetVolume } from '../lib/platform'
 import { authMessage, displayName, signOut, useAuth } from '../store/auth'
 import { useLibrary } from '../store/library'
 import { useSettings } from '../store/settings'
@@ -390,9 +391,47 @@ export function RecentPage() {
 
 // ---------- Cài đặt ----------
 
+/** Chuyển bài mượt: how many seconds songs overlap, 0 = off. */
+function CrossfadeSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const max = 12
+  return (
+    <div className="mt-4 border-t border-white/[0.06] pt-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-bold">Chuyển bài mượt (crossfade)</span>
+        <span
+          className={`shrink-0 text-sm font-bold whitespace-nowrap tabular-nums ${value && canSetVolume ? 'text-accent' : 'text-subdued'}`}
+        >
+          {!canSetVolume ? 'Không hỗ trợ' : value ? `${value} giây` : 'Tắt'}
+        </span>
+      </div>
+      <p className="mt-0.5 text-xs leading-snug text-subdued">
+        {canSetVolume
+          ? 'Cuối bài nhỏ dần trong khi bài sau to dần lên, hai bài nối liền không có khoảng lặng.'
+          : 'iPhone và iPad không cho ứng dụng web chỉnh âm lượng nên chưa dùng được tính năng này.'}
+      </p>
+      <input
+        type="range"
+        aria-label="Thời gian chuyển bài mượt (giây)"
+        min={0}
+        max={max}
+        step={1}
+        value={value}
+        disabled={!canSetVolume}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="range brand mt-3 w-full disabled:opacity-40"
+        style={{ '--val': `${(value / max) * 100}%` } as CSSProperties}
+      />
+      <div className="mt-1 flex justify-between text-[11px] text-subdued tabular-nums">
+        <span>Tắt</span>
+        <span>{max} giây</span>
+      </div>
+    </div>
+  )
+}
+
 export function SettingsPage() {
   const user = useAuth((s) => s.user)
-  const { privateSession, autoplay, set } = useSettings()
+  const { privateSession, autoplay, crossfade, set } = useSettings()
   return (
     <div>
       <SimpleHeader
@@ -414,6 +453,7 @@ export function SettingsPage() {
               checked={autoplay}
               onChange={(v) => set({ autoplay: v })}
             />
+            <CrossfadeSlider value={crossfade} onChange={(v) => set({ crossfade: v })} />
           </Card>
           <Card title="Quyền riêng tư" icon={<EyeOff size={17} />}>
             <Toggle
