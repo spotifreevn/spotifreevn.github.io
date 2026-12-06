@@ -107,7 +107,7 @@ export default function ArtistPage() {
         )}
       </ActionBar>
 
-      <h2 className="mb-2 px-4 text-[22px] font-extrabold tracking-[-0.02em] md:px-7 md:text-[26px]">Phổ biến</h2>
+      <h2 className="mt-3 mb-3 px-4 md:mt-5 md:mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:px-7 md:text-[26px]">Phổ biến</h2>
       <TrackList rows={rows} context={context} showAlbum={!hasPlays} showPlays={hasPlays} />
       {all.length > 5 && (
         <button
