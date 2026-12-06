@@ -413,7 +413,7 @@ function Card({
           {playing && <Equalizer />}
           Bài {n} / {total}
         </div>
-        <h2 className="mt-2 text-[clamp(1.9rem,4.6vw,3.6rem)] leading-[1.02] font-black tracking-[-0.03em] break-words">{track.title}</h2>
+        <h2 className="mt-2 text-[clamp(1.9rem,4.6vw,3.6rem)] leading-[1.12] font-black tracking-[-0.01em] break-words">{track.title}</h2>
         <div className="mt-2 text-lg text-white/75">
           <ArtistLinks track={track} />
         </div>

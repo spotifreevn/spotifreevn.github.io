@@ -67,11 +67,11 @@ export function NowPlayingPanel() {
           <div className="mt-5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               {track.albumId ? (
-                <Link to={`/album/${track.albumId}`} className="block truncate text-2xl font-black tracking-[-0.03em] hover:underline">
+                <Link to={`/album/${track.albumId}`} className="block truncate text-2xl font-black tracking-[-0.01em] hover:underline">
                   {track.title}
                 </Link>
               ) : (
-                <div className="truncate text-2xl font-black tracking-[-0.03em]">{track.title}</div>
+                <div className="truncate text-2xl font-black tracking-[-0.01em]">{track.title}</div>
               )}
               <div className="truncate text-subdued">
                 <ArtistLinks track={track} />

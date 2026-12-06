@@ -74,7 +74,7 @@ function SimpleHeader({
         </span>
         <div className="min-w-0">
           <span className="text-[11px] font-bold tracking-[0.16em] text-white/70 uppercase">{kind}</span>
-          <h1 className="title-shadow mt-1 text-4xl leading-none font-black tracking-[-0.04em] md:text-6xl">{title}</h1>
+          <h1 className="title-shadow mt-1 text-4xl leading-none font-black tracking-[-0.02em] md:text-6xl">{title}</h1>
           <p className="mt-2 text-sm text-white/75 md:text-base">{subtitle}</p>
         </div>
       </div>
@@ -141,7 +141,7 @@ export function ProfilePage() {
             <span className="inline-block rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
               Hồ sơ
             </span>
-            <h1 className="title-shadow my-3 line-clamp-2 text-5xl leading-[1.02] font-black tracking-[-0.04em] md:text-7xl">{name}</h1>
+            <h1 className="title-shadow my-3 line-clamp-2 text-5xl leading-[1.12] font-black tracking-[-0.02em] md:text-7xl">{name}</h1>
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-white/85 md:justify-start">
               <span>{playlists.length} danh sách phát</span>
               <span className="text-white/40">•</span>

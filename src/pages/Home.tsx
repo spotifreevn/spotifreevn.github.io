@@ -77,7 +77,7 @@ export default function Home() {
       <div className="relative px-4 pt-20 md:px-7">
         <header className="fade-up mb-5">
           <div className="text-[13px] font-semibold text-white/60 first-letter:uppercase">{today}</div>
-          <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.04em] md:text-[46px]">{greeting()}</h1>
+          <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.02em] md:text-[46px]">{greeting()}</h1>
         </header>
 
         <div className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
@@ -204,7 +204,7 @@ export default function Home() {
         <div className="glass-soft mx-4 mt-4 mb-9 rounded-[26px] pt-7 md:mx-7">
           <div className="px-6 md:px-7">
             <div className="mb-1 text-[11px] font-bold tracking-[0.16em] text-accent uppercase">Creative Commons</div>
-            <h2 className="text-2xl font-black tracking-[-0.03em] md:text-3xl">Nhạc quốc tế tự do</h2>
+            <h2 className="text-2xl font-black tracking-[-0.01em] md:text-3xl">Nhạc quốc tế tự do</h2>
             <p className="mt-1 mb-6 max-w-xl text-sm text-subdued">
               Nghệ sĩ độc lập khắp thế giới — nghe trọn bài, không quảng cáo, cả khi khóa màn hình.
             </p>

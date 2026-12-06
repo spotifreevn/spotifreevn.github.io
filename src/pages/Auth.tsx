@@ -97,7 +97,7 @@ export default function AuthPage() {
           <main className="mx-auto my-auto w-full max-w-[400px] py-10">
             {!supabase ? (
               <>
-                <h1 className="text-[28px] leading-tight font-black tracking-[-0.03em]">Chưa mở tài khoản</h1>
+                <h1 className="text-[28px] leading-tight font-black tracking-[-0.01em]">Chưa mở tài khoản</h1>
                 <p className="mt-2 text-subdued">Spotifree chưa kết nối máy chủ tài khoản. Bạn vẫn nghe nhạc bình thường được.</p>
               </>
             ) : checkEmail ? (
@@ -105,7 +105,7 @@ export default function AuthPage() {
                 <span className="bg-brand mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] text-on-accent shadow-glow">
                   <MailCheck size={30} aria-hidden />
                 </span>
-                <h1 className="mt-6 text-[28px] leading-tight font-black tracking-[-0.03em]">Kiểm tra email của bạn</h1>
+                <h1 className="mt-6 text-[28px] leading-tight font-black tracking-[-0.01em]">Kiểm tra email của bạn</h1>
                 <p className="mt-3 text-[15px] leading-relaxed text-subdued">
                   Spotifree đã gửi liên kết xác nhận tới <b className="text-white">{email.trim()}</b>. Bấm vào liên kết đó rồi quay lại đăng
                   nhập.
@@ -121,7 +121,7 @@ export default function AuthPage() {
                 <ModeSwitch signup={signup} state={state} />
 
                 <div key={signup ? 'up' : 'in'} className="fade-up">
-                  <h1 className="mt-8 text-[30px] leading-[1.1] font-black tracking-[-0.035em] md:text-[34px]">
+                  <h1 className="mt-8 text-[30px] leading-[1.1] font-black tracking-[-0.015em] md:text-[34px]">
                     {signup
                       ? toListen
                         ? 'Đăng ký để bắt đầu nghe'
@@ -315,7 +315,7 @@ function Showcase({ faces, signup }: { faces: Artist[]; signup: boolean }) {
           <Logo />
         </Link>
         <div>
-          <h2 className="text-[44px] leading-[1.02] font-black tracking-[-0.045em] xl:text-[56px]">
+          <h2 className="text-[44px] leading-[1.12] font-black tracking-[-0.025em] xl:text-[56px]">
             {signup ? (
               <>
                 Nhạc Việt hay,
@@ -332,7 +332,7 @@ function Showcase({ faces, signup }: { faces: Artist[]; signup: boolean }) {
           </h2>
           <ul className="mt-7 flex flex-wrap gap-2">
             <Perk icon={<HeartHandshake size={15} />}>Miễn phí, phi lợi nhuận</Perk>
-            <Perk icon={<MonitorSmartphone size={15} />}>Web, điện thoại, Windows</Perk>
+            <Perk icon={<MonitorSmartphone size={15} />}>Web và app Windows</Perk>
           </ul>
         </div>
       </div>

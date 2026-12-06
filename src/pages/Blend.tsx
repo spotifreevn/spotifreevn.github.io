@@ -237,7 +237,7 @@ function Invite({ id, signedIn }: { id: string; signedIn: boolean }) {
       <div className="w-full max-w-md text-center">
         <BlendCover big names={names} className="mx-auto h-52 w-52 rounded-3xl shadow-[0_30px_80px_-20px_rgba(122,59,214,0.7)]" />
         <div className="mt-6 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Giai điệu chung</div>
-        <h1 className="mt-2 text-3xl font-black tracking-[-0.03em]">{who} mời bạn</h1>
+        <h1 className="mt-2 text-3xl font-black tracking-[-0.01em]">{who} mời bạn</h1>
         <p className="mt-2 text-subdued">
           Tham gia để có một danh sách phát trộn gu nhạc của mọi người, tự cập nhật khi ai đó thích bài mới.
         </p>

@@ -151,7 +151,7 @@ export default function ArtistPage() {
                 Nghệ sĩ{genre && ` • ${genre.name}`}
               </span>
               <h1
-                className={`mt-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}
+                className={`mt-3 leading-[1.05] font-black tracking-[-0.025em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}
               >
                 {artist.name}
               </h1>
@@ -315,7 +315,7 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
       <div className="fade-up w-full px-4 pt-28 pb-7 md:px-7 md:pb-8">
         <h1
-          className={`leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}
+          className={`leading-[1.05] font-black tracking-[-0.025em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}
         >
           {artist.name}
         </h1>
@@ -392,7 +392,7 @@ function AboutDialog({ artist, image, onClose }: { artist: Artist; image?: strin
         {image && <img src={image} alt={`Ảnh ${artist.name}`} className="aspect-[16/9] w-full object-cover object-[center_25%]" />}
         <div className="p-6 md:p-8">
           {artist.verified && <Verified className="mb-2" />}
-          <h2 className="text-3xl font-black tracking-[-0.03em]">{artist.name}</h2>
+          <h2 className="text-3xl font-black tracking-[-0.01em]">{artist.name}</h2>
           {!!artist.monthlyListeners && (
             <div className="mt-4">
               <div className="text-3xl font-extrabold">{formatPlays(artist.monthlyListeners)}</div>

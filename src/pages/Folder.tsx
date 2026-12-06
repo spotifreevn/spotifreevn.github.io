@@ -95,7 +95,7 @@ export default function FolderPage() {
                 onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
                 maxLength={100}
                 aria-label="Tên thư mục"
-                className="w-full max-w-[640px] rounded-xl bg-black/30 px-3 py-1 text-4xl font-black tracking-[-0.03em] outline-none ring-2 ring-white/40 focus:ring-accent md:text-6xl"
+                className="w-full max-w-[640px] rounded-xl bg-black/30 px-3 py-1 text-4xl font-black tracking-[-0.01em] outline-none ring-2 ring-white/40 focus:ring-accent md:text-6xl"
               />
             </form>
           ) : undefined

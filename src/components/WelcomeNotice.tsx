@@ -54,7 +54,7 @@ export function WelcomeNotice() {
         {/* The text scrolls on small screens; the buttons stay in view. */}
         <div className="scroll-area relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 sm:px-7 sm:pt-7">
           <LogoMark className="h-12 w-12" />
-          <h2 id="notice-title" className="mt-4 text-[26px] leading-tight font-black tracking-[-0.03em]">
+          <h2 id="notice-title" className="mt-4 text-[26px] leading-tight font-black tracking-[-0.01em]">
             Chào mừng đến với Spotifree
           </h2>
           <p className="mt-2 text-[15px] leading-relaxed text-white/75">
@@ -67,8 +67,7 @@ export function WelcomeNotice() {
               Không thu phí, không gói trả phí, không bán dữ liệu. Spotifree không kiếm tiền từ bất kỳ bài hát nào.
             </Point>
             <Point icon={<MonitorSmartphone size={18} />} title="Nghe ở mọi nơi">
-              Nghe ngay trên web, trên điện thoại hoặc cài app cho Windows. Một tài khoản, bài hát đã thích và danh sách phát có mặt trên
-              mọi máy.
+              Nghe trên web hoặc cài app cho Windows. Bản web chạy tốt trên máy tính, laptop, máy tính bảng, điện thoại và cả màn hình phụ.
             </Point>
             <Point icon={<ListMusic size={18} />} title="Thư viện của riêng bạn">
               Thích bài hát, tạo danh sách phát, theo dõi nghệ sĩ và trộn gu nghe nhạc cùng bạn bè với Giai điệu chung.

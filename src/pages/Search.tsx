@@ -22,7 +22,7 @@ function Browse() {
     <div className="px-3">
       <header className="fade-up mb-7">
         <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Khám phá</div>
-        <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.04em] md:text-[46px]">
+        <h1 className="mt-1 text-[34px] leading-none font-black tracking-[-0.02em] md:text-[46px]">
           Hôm nay nghe <span className="text-brand">gì</span>?
         </h1>
       </header>
@@ -145,7 +145,7 @@ function TopResult({ item }: { item: ResolvedContext }) {
   return (
     <Link to={item.to} className="group glass-soft relative block rounded-2xl p-6 transition hover:bg-white/[0.09]">
       {item.cover(`h-28 w-28 shadow-card ${item.round ? '' : 'rounded-xl'}`)}
-      <div className="mt-5 truncate text-3xl font-black tracking-[-0.03em]">{item.title}</div>
+      <div className="mt-5 truncate text-3xl font-black tracking-[-0.01em]">{item.title}</div>
       <div className="mt-2 text-sm text-subdued">
         <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-white uppercase">{kind}</span>
       </div>
