@@ -1,7 +1,7 @@
 import { addRemoteCatalog, genreById } from '../data/catalog'
 import type { Album, AlbumType, Artist, Track } from '../types'
 import { coverFromString } from './format'
-import { joinNames, splitNames } from './names'
+import { isFeatured, joinNames, splitNames } from './names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from './supabase'
 
 const RELEASE_TYPES: AlbumType[] = ['Album', 'EP', 'Đĩa đơn']
@@ -54,19 +54,30 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
     return parts.length > 1 && ids.every((x) => x && x !== id) ? (ids as string[]) : [id]
   }
   const performing = new Set(links.map((l) => l.artist_id))
+  /**
+   * The main artists of a release: everyone credited except those its title names
+   * as featured ("1baihat (feat. Kế Phúc)"), like Spotify. Featured artists find it
+   * under "Có sự góp mặt" instead of their discography.
+   */
+  const withoutFeatured = (ids: string[], title: string) => {
+    const main = ids.filter((m) => !isFeatured(title, artistName.get(m) ?? ''))
+    return main.length ? main : ids
+  }
+  const releaseArtists = (main: string[]) => ({
+    artistId: `db-ar-${main[0]}`,
+    ...(main.length > 1
+      ? { artistIds: main.map((m) => `db-ar-${m}`), artistName: joinNames(main.map((m) => artistName.get(m) ?? '')) }
+      : {}),
+  })
 
   const albums: Album[] = []
   const albumOf = new Map<string, Album>()
   for (const x of dbAlbums) {
     const songs = dbSongs.filter((s) => s.album_id === x.id)
-    const main = mainArtists(x.artist_id)
     const album: Album = {
       id: `db-al-${x.id}`,
       title: x.title,
-      artistId: `db-ar-${main[0]}`,
-      ...(main.length > 1
-        ? { artistIds: main.map((m) => `db-ar-${m}`), artistName: joinNames(main.map((m) => artistName.get(m) ?? '')) }
-        : {}),
+      ...releaseArtists(withoutFeatured(mainArtists(x.artist_id), x.title)),
       genre: genreOr(x.genre, ...songs.map((s) => s.genre)),
       type: RELEASE_TYPES.includes(x.type as AlbumType) ? (x.type as AlbumType) : 'Album',
       year: x.year ?? undefined,
@@ -89,7 +100,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       album = {
         id: `db-single-${s.id}`,
         title: s.title,
-        artistId: `db-ar-${ids[0]}`,
+        ...releaseArtists(withoutFeatured(ids, s.title)),
         genre: genreOr(s.genre),
         type: 'Đĩa đơn',
         year: s.year ?? undefined,

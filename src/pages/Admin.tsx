@@ -21,7 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
@@ -29,7 +29,7 @@ import { Logo } from '../components/Logo'
 import { VN_GENRES } from '../data/catalog'
 import { signIn, signOut, useAuth } from '../store/auth'
 import { toast } from '../store/ui'
-import { splitNames } from '../lib/names'
+import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 
 // ---------- helpers ----------
@@ -81,6 +81,23 @@ function groupSize(lists: Lists, a: DbArtist) {
   const names = splitNames(a.name)
   const known = new Set(lists.artists.filter((x) => x.id !== a.id).map((x) => x.name.trim().toLowerCase()))
   return names.length > 1 && names.every((n) => known.has(n.toLowerCase())) ? names.length : 0
+}
+
+/**
+ * A combined "A, B" artist left with nothing (its release now belongs to other
+ * artists) is deleted, so it doesn't linger in Studio. Real artists are never touched.
+ */
+async function dropUnusedStandIn(lists: Lists, id: string, movedAlbumId: string) {
+  const a = lists.artists.find((x) => x.id === id)
+  if (!a || !groupSize(lists, a) || a.image_path || a.banner_path) return
+  if (lists.albums.some((al) => al.artist_id === id && al.id !== movedAlbumId) || lists.links.some((l) => l.artist_id === id)) return
+  await supabase!.from('artists').delete().eq('id', id)
+}
+
+/** Featured guests typed in their own field, minus anyone already a main artist. */
+function guestsOf(main: string, guests: string) {
+  const mains = new Set(splitNames(main).map((n) => n.toLowerCase()))
+  return splitNames(guests).filter((n) => !mains.has(n.toLowerCase()))
 }
 
 /** Errors from columns added later (cover photo, bio, release type…) explained. */
@@ -438,6 +455,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
   const [year, setYear] = useState('')
   const [genre, setGenre] = useState('')
   const [names, setNames] = useState('')
+  const [guests, setGuests] = useState('')
   const [albumMode, setAlbumMode] = useState<AlbumMode>('none')
   const [albumId, setAlbumId] = useState('')
   const [newAlbumTitle, setNewAlbumTitle] = useState('')
@@ -447,9 +465,11 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
   const [status, setStatus] = useState<{ busy: boolean; msg: string; ok?: boolean }>({ busy: false, msg: '' })
   const [formKey, setFormKey] = useState(0)
 
-  // Everyone performing the song, in order.
-  const performers = useMemo(() => splitNames(names), [names])
-  const owner = performers.includes(newAlbumOwner) ? newAlbumOwner : (performers[0] ?? '')
+  // Main artists, then featured guests: everyone performing the song, in order.
+  const main = useMemo(() => splitNames(names), [names])
+  const featured = useMemo(() => guestsOf(names, guests), [names, guests])
+  const performers = useMemo(() => [...main, ...featured], [main, featured])
+  const owner = main.includes(newAlbumOwner) ? newAlbumOwner : (main[0] ?? '')
   const artistName = new Map(lists.artists.map((a) => [a.id, a.name]))
 
   const pickAudio = async (f: File | null) => {
@@ -472,6 +492,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
     setYear('')
     setGenre('')
     setNames('')
+    setGuests('')
     setAlbumMode('none')
     setAlbumId('')
     setNewAlbumTitle('')
@@ -484,7 +505,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!audio) return setStatus({ busy: false, msg: 'Chọn file nhạc (MP3).', ok: false })
-    if (!performers.length) return setStatus({ busy: false, msg: 'Nhập ít nhất một nghệ sĩ.', ok: false })
+    if (!main.length) return setStatus({ busy: false, msg: 'Nhập ít nhất một nghệ sĩ chính.', ok: false })
     if (albumMode === 'existing' && !albumId) return setStatus({ busy: false, msg: 'Chọn album.', ok: false })
     if (albumMode === 'new' && !newAlbumTitle.trim()) return setStatus({ busy: false, msg: 'Nhập tên album mới.', ok: false })
     if (audio.size > 50 * 1024 * 1024) return setStatus({ busy: false, msg: 'File nhạc lớn hơn 50 MB.', ok: false })
@@ -499,6 +520,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
     }
     let saved = false
     let newAlbumId: string | null = null
+    const songTitle = featured.length ? withFeat(title, featured) : title.trim()
     try {
       // Artists first: a problem there shouldn't cost a 50 MB upload.
       setStatus({ busy: true, msg: 'Đang kiểm tra nghệ sĩ…' })
@@ -538,7 +560,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
       const song = await db
         .from('songs')
         .insert({
-          title: title.trim(),
+          title: songTitle,
           album_id: album,
           audio_url: audioFile.url,
           audio_path: audioFile.path,
@@ -560,7 +582,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
       }
       saved = true
 
-      setStatus({ busy: false, msg: `Đã thêm "${title.trim()}".`, ok: true })
+      setStatus({ busy: false, msg: `Đã thêm "${songTitle}".`, ok: true })
       reset()
       await onSaved()
     } catch (err) {
@@ -626,14 +648,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
         </Section>
 
         <Section title="Nghệ sĩ thể hiện" hint="Ca sĩ, nhóm nhạc hay ban nhạc đều nhập ở đây. Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy.">
-          <ArtistInput
-            label="Tên nghệ sĩ"
-            value={names}
-            onChange={setNames}
-            artists={lists.artists}
-            required
-            placeholder="Ví dụ: Sơn Tùng M-TP, Da LAB"
-          />
+          <CreditsFields title={title} main={names} guests={guests} onMain={setNames} onGuests={setGuests} artists={lists.artists} song />
         </Section>
 
         <Section title="Album">
@@ -679,10 +694,10 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
               <Field label="Tên album" required>
                 <input value={newAlbumTitle} onChange={(e) => setNewAlbumTitle(e.target.value)} className={inputCls} />
               </Field>
-              <Field label="Album của" hint="Một trong các nghệ sĩ đã nhập ở trên">
-                <select value={owner} onChange={(e) => setNewAlbumOwner(e.target.value)} className={inputCls} disabled={!performers.length}>
-                  {!performers.length && <option value="">— Nhập nghệ sĩ trước —</option>}
-                  {performers.map((name) => (
+              <Field label="Album của" hint="Một trong các nghệ sĩ chính đã nhập ở trên">
+                <select value={owner} onChange={(e) => setNewAlbumOwner(e.target.value)} className={inputCls} disabled={!main.length}>
+                  {!main.length && <option value="">— Nhập nghệ sĩ trước —</option>}
+                  {main.map((name) => (
                     <option key={name} value={name}>
                       {name}
                     </option>
@@ -726,6 +741,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
 function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<void> }) {
   const [title, setTitle] = useState('')
   const [ownerName, setOwnerName] = useState('')
+  const [guests, setGuests] = useState('')
   const [cover, setCover] = useState<File | null>(null)
   const [year, setYear] = useState('')
   const [genre, setGenre] = useState('')
@@ -741,8 +757,10 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
       const img = await uploadFile('images', cover)
       setStatus({ busy: true, msg: 'Đang lưu album…' })
       const artistId = await ensureReleaseOwner(ownerName)
+      const featured = guestsOf(ownerName, guests)
+      const albumTitle = featured.length ? withFeat(title, featured) : title.trim()
       const { error } = await supabase!.from('albums').insert({
-        title: title.trim(),
+        title: albumTitle,
         artist_id: artistId,
         cover_url: img.url,
         cover_path: img.path,
@@ -752,9 +770,10 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
         ...(type !== 'Album' ? { type } : {}),
       })
       if (error) throw new Error(schemaError(error.message))
-      setStatus({ busy: false, msg: `Đã thêm album "${title.trim()}". Giờ có thể chọn album này khi thêm bài hát.`, ok: true })
+      setStatus({ busy: false, msg: `Đã thêm album "${albumTitle}". Giờ có thể chọn album này khi thêm bài hát.`, ok: true })
       setTitle('')
       setOwnerName('')
+      setGuests('')
       setCover(null)
       setYear('')
       setGenre('')
@@ -773,14 +792,14 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
           <Field label="Tên album" required>
             <input required value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="Ví dụ: m-tp M-TP" />
           </Field>
-          <ArtistInput
-            label="Album của nghệ sĩ"
-            hint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy, ví dụ Wala, Thắng"
-            value={ownerName}
-            onChange={setOwnerName}
+          <CreditsFields
+            title={title}
+            main={ownerName}
+            guests={guests}
+            onMain={setOwnerName}
+            onGuests={setGuests}
             artists={lists.artists}
-            required
-            placeholder="Ví dụ: Sơn Tùng M-TP"
+            mainHint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy, ví dụ Wala, Thắng"
           />
           <Field label="Loại bản phát hành" hint="Hiện trong mục Danh sách đĩa nhạc của nghệ sĩ.">
             <ReleaseTypeSelect value={type} onChange={setType} />
@@ -1124,15 +1143,24 @@ function ModalActions({ status, onClose }: { status: Status; onClose: () => void
 
 function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: Lists; onClose: () => void; onSaved: () => Promise<void> }) {
   const nameOf = new Map(lists.artists.map((a) => [a.id, a.name]))
-  const [title, setTitle] = useState(song.title)
-  const [names, setNames] = useState(() =>
-    lists.links
+  // The title without its "(feat. …)" part; the guests named there get their own field.
+  const [initial] = useState(() => {
+    const credited = lists.links
       .filter((l) => l.song_id === song.id)
       .sort((x, y) => x.position - y.position)
       .map((l) => nameOf.get(l.artist_id))
-      .filter(Boolean)
-      .join(', '),
-  )
+      .filter((n): n is string => !!n)
+    const { base, feat } = splitFeat(song.title)
+    const guests = featNames(feat).map((n) => credited.find((c) => c.toLowerCase() === n.toLowerCase()) ?? n)
+    return {
+      title: feat ? base : song.title,
+      names: credited.filter((n) => !isFeatured(song.title, n)).join(', '),
+      guests: guests.join(', '),
+    }
+  })
+  const [title, setTitle] = useState(initial.title)
+  const [names, setNames] = useState(initial.names)
+  const [guests, setGuests] = useState(initial.guests)
   const [albumId, setAlbumId] = useState(song.album_id ?? '')
   const [trackNo, setTrackNo] = useState(song.track_number?.toString() ?? '')
   const [year, setYear] = useState(song.year?.toString() ?? '')
@@ -1144,9 +1172,13 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
-    const performers = splitNames(names)
+    const featured = guestsOf(names, guests)
+    const performers = [...splitNames(names), ...featured]
+    // Untouched title and guests keep the title exactly as it was written.
+    const songTitle =
+      title === initial.title && guests === initial.guests ? song.title : featured.length ? withFeat(title, featured) : title.trim()
     if (!title.trim()) return setStatus({ busy: false, msg: 'Nhập tên bài hát.', ok: false })
-    if (!performers.length) return setStatus({ busy: false, msg: 'Nhập ít nhất một nghệ sĩ.', ok: false })
+    if (!splitNames(names).length) return setStatus({ busy: false, msg: 'Nhập ít nhất một nghệ sĩ chính.', ok: false })
     if (audio && audio.size > 50 * 1024 * 1024) return setStatus({ busy: false, msg: 'File nhạc lớn hơn 50 MB.', ok: false })
     const db = supabase!
     const up = uploads()
@@ -1172,7 +1204,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
       const { error } = await db
         .from('songs')
         .update({
-          title: title.trim(),
+          title: songTitle,
           album_id: albumId || null,
           track_number: Number(trackNo) || null,
           year: Number(year) || null,
@@ -1214,14 +1246,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
         <Field label="Tên bài hát" required>
           <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
         </Field>
-        <ArtistInput
-          label="Nghệ sĩ thể hiện"
-          hint="Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy."
-          value={names}
-          onChange={setNames}
-          artists={lists.artists}
-          required
-        />
+        <CreditsFields title={title} main={names} guests={guests} onMain={setNames} onGuests={setGuests} artists={lists.artists} song />
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
           <Field label="Album">
             <select value={albumId} onChange={(e) => setAlbumId(e.target.value)} className={inputCls}>
@@ -1311,8 +1336,16 @@ function EditAlbum({
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
-  const [title, setTitle] = useState(album.title)
-  const [owner, setOwner] = useState(lists.artists.find((a) => a.id === album.artist_id)?.name ?? '')
+  // Like songs: the title without "(feat. …)", the guests in their own field.
+  const [initial] = useState(() => {
+    const { base, feat } = splitFeat(album.title)
+    const ownerNames = splitNames(lists.artists.find((a) => a.id === album.artist_id)?.name ?? '')
+    const main = ownerNames.filter((n) => !isFeatured(album.title, n))
+    return { title: feat ? base : album.title, owner: (main.length ? main : ownerNames).join(', '), guests: featNames(feat).join(', ') }
+  })
+  const [title, setTitle] = useState(initial.title)
+  const [owner, setOwner] = useState(initial.owner)
+  const [guests, setGuests] = useState(initial.guests)
   const [year, setYear] = useState(album.year?.toString() ?? '')
   const [genre, setGenre] = useState(album.genre ?? '')
   const [type, setType] = useState<ReleaseType>(asReleaseType(album.type))
@@ -1326,11 +1359,14 @@ function EditAlbum({
     try {
       setStatus({ busy: true, msg: 'Đang lưu…' })
       const artistId = await ensureReleaseOwner(owner)
+      const featured = guestsOf(owner, guests)
+      const albumTitle =
+        title === initial.title && guests === initial.guests ? album.title : featured.length ? withFeat(title, featured) : title.trim()
       const img = cover ? await up.put('images', cover) : null
       const { error } = await supabase!
         .from('albums')
         .update({
-          title: title.trim(),
+          title: albumTitle,
           artist_id: artistId,
           year: Number(year) || null,
           genre: genre || null,
@@ -1340,6 +1376,7 @@ function EditAlbum({
         .eq('id', album.id)
       if (error) throw new Error(schemaError(error.message))
       if (img) await removeFiles([{ bucket: 'images', path: album.cover_path }])
+      if (artistId !== album.artist_id) await dropUnusedStandIn(lists, album.artist_id, album.id)
       await onSaved()
       onClose()
     } catch (err) {
@@ -1354,13 +1391,14 @@ function EditAlbum({
         <Field label="Tên album" required>
           <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
         </Field>
-        <ArtistInput
-          label="Album của nghệ sĩ"
-          hint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy"
-          value={owner}
-          onChange={setOwner}
+        <CreditsFields
+          title={title}
+          main={owner}
+          guests={guests}
+          onMain={setOwner}
+          onGuests={setGuests}
           artists={lists.artists}
-          required
+          mainHint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy"
         />
         <Field label="Loại bản phát hành">
           <ReleaseTypeSelect value={type} onChange={setType} />
@@ -1963,6 +2001,64 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
 }
 
 /** Artist name box that suggests the artists already added. */
+/**
+ * Main artists and featured guests ("feat."), like on Spotify, with a preview of
+ * how the release will read. Guests go into the title as "(feat. …)" and the
+ * release shows under "Có sự góp mặt" on their page, not in their discography.
+ */
+function CreditsFields({
+  title,
+  main,
+  guests,
+  onMain,
+  onGuests,
+  artists,
+  mainHint = 'Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy.',
+  song,
+}: {
+  title: string
+  main: string
+  guests: string
+  onMain: (v: string) => void
+  onGuests: (v: string) => void
+  artists: DbArtist[]
+  mainHint?: string
+  /** A song credits everyone (main artists and guests); a release only its main artists. */
+  song?: boolean
+}) {
+  const mains = splitNames(main)
+  const featured = guestsOf(main, guests)
+  const shownTitle = featured.length ? withFeat(title, featured) : title.trim()
+  return (
+    <>
+      <ArtistInput
+        label="Nghệ sĩ chính"
+        hint={mainHint}
+        value={main}
+        onChange={onMain}
+        artists={artists}
+        required
+        placeholder="Ví dụ: Wala, Thắng"
+      />
+      <ArtistInput
+        label="Khách mời (feat.)"
+        hint="Không bắt buộc. Tên sẽ có thêm “(feat. …)” và bài nằm ở mục “Có sự góp mặt” của khách mời."
+        value={guests}
+        onChange={onGuests}
+        artists={artists}
+        placeholder="Ví dụ: Kế Phúc"
+      />
+      {shownTitle && mains.length > 0 && (
+        <div className="rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-sm ring-1 ring-white/[0.06]">
+          <div className="text-[11px] font-semibold tracking-wide text-subdued uppercase">Sẽ hiện là</div>
+          <div className="mt-0.5 font-bold break-words">{shownTitle}</div>
+          <div className="text-subdued">{song ? [...mains, ...featured].join(', ') : joinNames(mains)}</div>
+        </div>
+      )}
+    </>
+  )
+}
+
 function ArtistInput({
   label,
   hint,
@@ -1980,17 +2076,18 @@ function ArtistInput({
   placeholder?: string
   required?: boolean
 }) {
+  const listId = useId()
   return (
     <Field label={label} hint={hint} required={required}>
       <input
-        list="artist-names"
+        list={listId}
         required={required}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={inputCls}
         placeholder={placeholder}
       />
-      <datalist id="artist-names">
+      <datalist id={listId}>
         {artists.map((a) => (
           <option key={a.id} value={a.name} />
         ))}

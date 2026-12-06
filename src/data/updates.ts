@@ -16,6 +16,7 @@ export const UPDATES: Update[] = [
       'Chuyển tiếp bài hát: bài sau được tải sẵn rồi hòa trộn với bài trước (1–12 giây), hoặc vào ngay không khoảng lặng (phát liền mạch).',
       'Tự động phát: hết danh sách thì nhạc không dừng mà phát tiếp các bài tương tự (tắt được trong Cài đặt).',
       'Sắp xếp danh sách bài hát theo tên A→Z / Z→A, nghệ sĩ, lượt nghe, độ dài…',
+      'Bản phát hành chung và khách mời (feat.): đĩa đơn của nhiều nghệ sĩ hiện trong danh sách đĩa nhạc của từng người, khách mời thấy bài ở mục Có sự góp mặt.',
       'Chuông ở thanh trên cùng: báo ngay khi nghệ sĩ bạn theo dõi ra bài mới.',
       'Trang Có gì mới: nhạc mới trên Spotifree và tin cập nhật của ứng dụng, lưu hoặc phát ngay.',
     ],
