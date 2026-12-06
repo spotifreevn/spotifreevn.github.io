@@ -1,0 +1,162 @@
+import { Bell, BellOff, Check, Megaphone, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { PlayButton } from '../components/Buttons'
+import { Cover } from '../components/Cover'
+import { artistById } from '../data/catalog'
+import { timeAgo } from '../lib/format'
+import { markNotificationsSeen, useNotifications, type Notification } from '../lib/notifications'
+import { useLibrary } from '../store/library'
+import { useContextState, usePlayer } from '../store/player'
+import { toast, useHeaderColor } from '../store/ui'
+
+type Filter = 'all' | 'music' | 'app'
+
+/** /notifications ("Có gì mới"): opened from the bell in the top bar. */
+export default function NotificationsPage() {
+  const { items, seenAt } = useNotifications()
+  // What was unread when the page opened stays marked "Mới" while it's open.
+  const [since] = useState(seenAt)
+  const [filter, setFilter] = useState<Filter>('all')
+  const followed = useLibrary((s) => s.followedArtists.length)
+  useHeaderColor('#1b3a5c')
+  useEffect(() => {
+    markNotificationsSeen()
+  }, [])
+
+  const shown = items.filter((n) => (filter === 'all' ? true : filter === 'app' ? n.kind === 'app' : n.kind !== 'app'))
+  const fromFollowed = shown.filter((n) => n.kind === 'release')
+  const others = shown.filter((n) => n.kind !== 'release')
+
+  return (
+    <div className="px-4 pt-20 pb-10 md:px-7">
+      <h1 className="text-4xl font-black tracking-[-0.04em] md:text-5xl">Có gì mới</h1>
+      <p className="mt-2 text-subdued">Bản phát hành mới từ nghệ sĩ bạn theo dõi, nhạc mới trên Spotifree và tin cập nhật của ứng dụng.</p>
+
+      <div role="tablist" className="mt-6 flex gap-2">
+        {(
+          [
+            ['all', 'Tất cả'],
+            ['music', 'Âm nhạc'],
+            ['app', 'Spotifree'],
+          ] as [Filter, string][]
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={filter === id}
+            onClick={() => setFilter(id)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              filter === id ? 'bg-white text-black' : 'bg-white/[0.08] hover:bg-white/[0.14]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {filter !== 'app' && followed === 0 && (
+        <div className="mt-6 flex items-center gap-4 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/[0.07]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+            <Bell size={20} />
+          </span>
+          <p className="min-w-0 flex-1 text-sm text-subdued">
+            <b className="text-white">Theo dõi nghệ sĩ</b> bạn thích để được báo ngay khi họ ra bài mới.
+          </p>
+          <Link to="/search" className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-black hover:scale-[1.03]">
+            Tìm nghệ sĩ
+          </Link>
+        </div>
+      )}
+
+      {!shown.length && (
+        <div className="mt-16 flex flex-col items-center text-center text-subdued">
+          <BellOff size={40} />
+          <p className="mt-3 font-semibold text-white">Chưa có gì mới</p>
+          <p className="mt-1 text-sm">Quay lại sau nhé.</p>
+        </div>
+      )}
+
+      {fromFollowed.length > 0 && <Section title="Từ nghệ sĩ bạn theo dõi" items={fromFollowed} since={since} />}
+      {others.length > 0 && (
+        <Section
+          title={fromFollowed.length ? 'Khác' : filter === 'app' ? 'Tin cập nhật' : 'Mới trên Spotifree'}
+          items={others}
+          since={since}
+        />
+      )}
+    </div>
+  )
+}
+
+function Section({ title, items, since }: { title: string; items: Notification[]; since: number }) {
+  return (
+    <section className="mt-8">
+      <h2 className="mb-2 text-xl font-extrabold tracking-tight">{title}</h2>
+      <ul className="divide-y divide-white/[0.06]">
+        {items.map((n) => (
+          <li key={n.id}>{n.album ? <ReleaseRow n={n} unread={n.time > since} /> : <AppRow n={n} unread={n.time > since} />}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function ReleaseRow({ n, unread }: { n: Notification; unread: boolean }) {
+  const a = n.album!
+  const artist = artistById[a.artistId]
+  const { playing } = useContextState('album', a.id)
+  const saved = useLibrary((s) => s.savedAlbums.includes(a.id))
+  const play = () => usePlayer.getState().playContextOrToggle(a.trackIds, { type: 'album', id: a.id, name: a.title })
+  return (
+    <div className="group flex items-center gap-4 py-4">
+      <Link to={`/album/${a.id}`} className="relative shrink-0">
+        <Cover spec={a.cover} className="h-20 w-20 rounded-xl shadow-lg md:h-24 md:w-24" />
+        {unread && <span className="absolute -top-1 -left-1 h-3.5 w-3.5 rounded-full bg-accent ring-[3px] ring-canvas" aria-label="Mới" />}
+      </Link>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-subdued">
+          {timeAgo(n.time)} • {n.text}
+        </div>
+        <Link to={`/album/${a.id}`} className="mt-0.5 line-clamp-2 text-lg leading-snug font-bold hover:underline">
+          {a.title}
+        </Link>
+        {artist && (
+          <Link to={`/artist/${artist.id}`} className="text-sm text-subdued hover:text-white hover:underline">
+            {artist.name}
+          </Link>
+        )}
+      </div>
+      <button
+        aria-label={saved ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện'}
+        title={saved ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện'}
+        onClick={() => {
+          const now = useLibrary.getState().toggleSaveAlbum(a.id)
+          toast(now ? 'Đã lưu vào thư viện' : 'Đã bỏ khỏi thư viện')
+        }}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 transition hover:scale-105 ${
+          saved ? 'bg-accent text-[#04130d] ring-accent' : 'text-subdued ring-white/30 hover:text-white hover:ring-white'
+        }`}
+      >
+        {saved ? <Check size={18} strokeWidth={3} /> : <Plus size={18} />}
+      </button>
+      <PlayButton playing={playing} onClick={play} />
+    </div>
+  )
+}
+
+function AppRow({ n, unread }: { n: Notification; unread: boolean }) {
+  return (
+    <Link to="/updates" className="flex items-center gap-4 rounded-xl py-4 transition hover:bg-white/[0.03]">
+      <span className="bg-brand relative flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-[#04130d] shadow-lg md:h-24 md:w-24">
+        <Megaphone size={32} />
+        {unread && <span className="absolute -top-1 -left-1 h-3.5 w-3.5 rounded-full bg-accent ring-[3px] ring-canvas" aria-label="Mới" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-subdued">{timeAgo(n.time)} • Tin cập nhật Spotifree</div>
+        <div className="mt-0.5 text-lg leading-snug font-bold">{n.title}</div>
+        <p className="line-clamp-2 text-sm text-subdued">{n.text}</p>
+      </div>
+    </Link>
+  )
+}

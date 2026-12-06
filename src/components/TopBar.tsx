@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useUi } from '../store/ui'
 import { AccountButton } from './Account'
 import { DisplaySettingsButton } from './DisplaySettings'
+import { NotificationBell } from './NotificationBell'
 
 /** Sticky bar at the top of the main panel: history buttons, search, profile. */
 export function TopBar() {
@@ -33,6 +34,7 @@ export function TopBar() {
         <SearchInput />
       </div>
       <div className="flex-1 md:hidden" />
+      <NotificationBell />
       <DisplaySettingsButton />
       <AccountButton />
     </div>

@@ -29,6 +29,7 @@ import NotFound from './pages/NotFound'
 import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
 import Search from './pages/Search'
+import NotificationsPage from './pages/Notifications'
 import { AccountPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
 import { currentDuration, currentTime, usePlayer } from './store/player'
 import { VideoDock } from './components/Video'
@@ -120,6 +121,7 @@ export default function App() {
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/help" element={<HelpPage />} />
               <Route path="/updates" element={<UpdatesPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
             <SiteFooter />

@@ -57,6 +57,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       genre: genreOr(x.genre, ...songs.map((s) => s.genre)),
       type: RELEASE_TYPES.includes(x.type as AlbumType) ? (x.type as AlbumType) : 'Album',
       year: x.year ?? undefined,
+      addedAt: x.created_at,
       trackIds: [],
       cover: { ...coverFromString(x.id), image: x.cover_url ?? songs.find((s) => s.cover_url)?.cover_url ?? undefined },
     }
@@ -79,6 +80,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
         genre: genreOr(s.genre),
         type: 'Đĩa đơn',
         year: s.year ?? undefined,
+        addedAt: s.created_at,
         trackIds: [],
         cover: { ...coverFromString(s.id), image: s.cover_url ?? undefined },
       }

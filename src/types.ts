@@ -49,6 +49,8 @@ export interface Album {
   trackIds: string[]
   sourceUrl?: string
   year?: number
+  /** When it was uploaded (ISO date), for "Có gì mới". */
+  addedAt?: string
 }
 
 export interface Artist {

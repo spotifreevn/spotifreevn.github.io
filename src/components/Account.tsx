@@ -2,6 +2,7 @@ import { EyeOff, Megaphone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { markUpdatesSeen, UPDATES, updatesSeen } from '../data/updates'
+import { timeAgo } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { displayName, signOut, useAuth } from '../store/auth'
 import { useSettings } from '../store/settings'
@@ -161,7 +162,7 @@ function AccountMenu() {
                       <span className="line-clamp-2 text-[13px] leading-snug text-white/85">
                         <b className="font-bold text-white">{u.title}.</b> {u.items[0]}
                       </span>
-                      <span className="mt-0.5 block text-xs text-white/40">{ago(u.date)}</span>
+                      <span className="mt-0.5 block text-xs text-white/40">{timeAgo(u.date)}</span>
                     </span>
                   </Link>
                 </li>
@@ -172,16 +173,6 @@ function AccountMenu() {
       )}
     </div>
   )
-}
-
-/** "Hôm nay", "Hôm qua", "3 ngày trước", "2 tháng trước". */
-function ago(date: string) {
-  const days = Math.floor((Date.now() - Date.parse(date)) / 864e5)
-  if (days <= 0) return 'Hôm nay'
-  const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' })
-  if (days < 30) return rtf.format(-days, 'day')
-  if (days < 365) return rtf.format(-Math.floor(days / 30), 'month')
-  return rtf.format(-Math.floor(days / 365), 'year')
 }
 
 function Row({ to, label, accent, onClick }: { to: string; label: string; accent?: boolean; onClick: () => void }) {

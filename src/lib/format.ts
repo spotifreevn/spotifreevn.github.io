@@ -52,3 +52,14 @@ export function greeting() {
   if (h < 18) return 'Chào buổi chiều'
   return 'Chào buổi tối'
 }
+
+/** "Hôm nay", "Hôm qua", "3 ngày trước", "2 tháng trước". */
+export function timeAgo(date: string | number) {
+  const t = typeof date === 'number' ? date : Date.parse(date)
+  const days = Math.floor((Date.now() - t) / 864e5)
+  if (days <= 0) return 'Hôm nay'
+  const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' })
+  if (days < 30) return rtf.format(-days, 'day')
+  if (days < 365) return rtf.format(-Math.floor(days / 30), 'month')
+  return rtf.format(-Math.floor(days / 365), 'year')
+}

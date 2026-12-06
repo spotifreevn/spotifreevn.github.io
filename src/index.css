@@ -367,3 +367,24 @@ html[data-motion="reduce"] *::after {
     radial-gradient(50% 380px at 100% 0%, color-mix(in srgb, var(--color-violet) 9%, transparent), transparent 70%);
   background-attachment: local;
 }
+
+/* Notification bell: a small swing now and then while there's something unread. */
+@keyframes bell-ring {
+  0%, 86%, 100% { transform: rotate(0); }
+  89% { transform: rotate(14deg); }
+  92% { transform: rotate(-12deg); }
+  95% { transform: rotate(8deg); }
+  98% { transform: rotate(-4deg); }
+}
+.bell-ring {
+  transform-origin: 50% 10%;
+  animation: bell-ring 6s ease-in-out infinite;
+}
+[data-motion='reduce'] .bell-ring {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bell-ring {
+    animation: none;
+  }
+}
