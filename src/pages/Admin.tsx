@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   CalendarDays,
   Check,
+  ChevronDown,
   Clock3,
   Disc3,
   Headphones,
@@ -1519,63 +1520,188 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
     await onDeleted()
   }
   const [query, setQuery] = useState('')
-  const shown = songs.filter((s) => matches(query, s.title, s.performers, s.album_id && albumTitle.get(s.album_id)))
+  // Groups the admin has opened. While searching, every group with a match is open.
+  const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const groups = groupSongs(lists)
+  const searching = !!query.trim()
+  const shownGroups = groups
+    .map((g) => ({
+      ...g,
+      songs: matches(query, g.name)
+        ? g.songs
+        : g.songs.filter((s) => matches(query, s.title, s.performers, s.album_id && albumTitle.get(s.album_id))),
+    }))
+    .filter((g) => g.songs.length)
+  const shownCount = shownGroups.reduce((n, g) => n + g.songs.length, 0)
+  const allOpen = shownGroups.every((g) => open.has(g.key))
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
 
   return (
     <ListPanel
       title="Bài hát đã thêm"
       icon={<Music2 size={18} />}
       total={songs.length}
-      shown={shown.length}
+      shown={shownCount}
       query={query}
       onQuery={setQuery}
       placeholder="Tìm theo tên bài, nghệ sĩ, album…"
       empty="Chưa có bài hát nào."
       modal={editing && <EditSong song={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
     >
-      {shown.map((s) => (
-        <ItemRow
-          key={s.id}
-          cover={s.cover_url || (s.album_id && albumCover.get(s.album_id)) || null}
-          fallback={<Music2 size={20} />}
-          title={s.title}
-          subtitle={s.performers || 'Chưa có nghệ sĩ'}
-          chips={[
-            s.album_id && albumTitle.get(s.album_id) && (
-              <Chip key="al" icon={<Disc3 size={12} />}>
-                {albumTitle.get(s.album_id)}
-              </Chip>
-            ),
-            !s.album_id && <Chip key="single">Đĩa đơn</Chip>,
-            s.year && (
-              <Chip key="y" icon={<CalendarDays size={12} />}>
-                {s.year}
-              </Chip>
-            ),
-            s.duration ? (
-              <Chip key="d" icon={<Clock3 size={12} />}>
-                {fmtTime(Math.round(s.duration))}
-              </Chip>
-            ) : null,
-            s.genre && genreName.get(s.genre) && (
-              <Chip key="g" icon={<Tag size={12} />}>
-                {genreName.get(s.genre)}
-              </Chip>
-            ),
-            <Chip key="p" icon={<Headphones size={12} />} tone="accent">
-              {(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe
-            </Chip>,
-          ]}
-          actions={
-            <>
-              <EditButton label={`Sửa ${s.title}`} onClick={() => setEditing(s)} />
-              <DeleteButton label={`Xóa ${s.title}`} onClick={() => remove(s)} />
-            </>
-          }
-        />
-      ))}
+      {!searching && groups.length > 1 && (
+        <li className="flex items-center justify-between px-2.5 pb-1 text-xs text-subdued">
+          <span>
+            {groups.length} nghệ sĩ • {songs.length} bài hát
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.key)))}
+            className="rounded-full px-2.5 py-1 font-semibold text-white/80 transition hover:bg-white/[0.08] hover:text-white"
+          >
+            {allOpen ? 'Thu gọn tất cả' : 'Mở tất cả'}
+          </button>
+        </li>
+      )}
+      {shownGroups.map((g) => {
+        const expanded = searching || open.has(g.key) || shownGroups.length === 1
+        const plays = g.songs.reduce((n, s) => n + (s.plays ?? 0), 0)
+        const albumCount = new Set(g.songs.map((s) => s.album_id).filter(Boolean)).size
+        return (
+          <li key={g.key} className="rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]">
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => toggle(g.key)}
+              disabled={searching || shownGroups.length === 1}
+              className="sticky top-0 z-[1] flex w-full items-center gap-3 rounded-2xl bg-surface/95 p-2.5 text-left backdrop-blur transition enabled:hover:bg-elevated"
+            >
+              {g.image ? (
+                <img src={g.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-white/10" />
+              ) : (
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-subdued ring-1 ring-white/10">
+                  <Mic2 size={18} />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 font-extrabold break-words">
+                  {g.name}
+                  {g.verified && <BadgeCheck size={16} className="shrink-0 text-sky-400" />}
+                </span>
+                <span className="block text-xs text-subdued">
+                  {g.songs.length} bài hát{albumCount ? ` • ${albumCount} album` : ''} • {plays.toLocaleString('vi-VN')} lượt nghe
+                </span>
+              </span>
+              {!searching && shownGroups.length > 1 && (
+                <ChevronDown size={18} className={`shrink-0 text-subdued transition-transform ${expanded ? 'rotate-180' : ''}`} />
+              )}
+            </button>
+            {expanded && (
+              <ul className="space-y-1 px-1.5 pb-1.5">
+                {byAlbum(g.songs, albums).map(([albumId, list]) => (
+                  <li key={albumId ?? 'single'}>
+                    <p className="flex items-center gap-1.5 px-2.5 pt-2 pb-1 text-[11px] font-bold tracking-wider text-white/45 uppercase">
+                      <Disc3 size={12} />
+                      {albumId ? albumTitle.get(albumId) : 'Đĩa đơn'}
+                    </p>
+                    <ul className="space-y-1">
+                      {list.map((s) => (
+                        <ItemRow
+                          key={s.id}
+                          cover={s.cover_url || (s.album_id && albumCover.get(s.album_id)) || null}
+                          fallback={<Music2 size={20} />}
+                          title={s.title}
+                          subtitle={s.performers || 'Chưa có nghệ sĩ'}
+                          chips={[
+                            s.year && (
+                              <Chip key="y" icon={<CalendarDays size={12} />}>
+                                {s.year}
+                              </Chip>
+                            ),
+                            s.duration ? (
+                              <Chip key="d" icon={<Clock3 size={12} />}>
+                                {fmtTime(Math.round(s.duration))}
+                              </Chip>
+                            ) : null,
+                            s.genre && genreName.get(s.genre) && (
+                              <Chip key="g" icon={<Tag size={12} />}>
+                                {genreName.get(s.genre)}
+                              </Chip>
+                            ),
+                            <Chip key="p" icon={<Headphones size={12} />} tone="accent">
+                              {(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe
+                            </Chip>,
+                          ]}
+                          actions={
+                            <>
+                              <EditButton label={`Sửa ${s.title}`} onClick={() => setEditing(s)} />
+                              <DeleteButton label={`Xóa ${s.title}`} onClick={() => remove(s)} />
+                            </>
+                          }
+                        />
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )
+      })}
     </ListPanel>
   )
+}
+
+type SongWithPerformers = Lists['songs'][number]
+
+/**
+ * Songs grouped under their main artist (the first one credited), artists A→Z,
+ * songs without an artist last. A song with guests is listed once, under its main artist.
+ */
+function groupSongs({ artists, songs, links }: Lists) {
+  const main = new Map<string, DbSongArtist>()
+  for (const l of links) {
+    const cur = main.get(l.song_id)
+    if (!cur || l.position < cur.position) main.set(l.song_id, l)
+  }
+  const byId = new Map(artists.map((a) => [a.id, a]))
+  const groups = new Map<string, { key: string; name: string; image: string | null; verified: boolean; songs: SongWithPerformers[] }>()
+  for (const s of songs) {
+    const artist = byId.get(main.get(s.id)?.artist_id ?? '')
+    const key = artist?.id ?? '__none'
+    let g = groups.get(key)
+    if (!g) {
+      g = { key, name: artist?.name ?? 'Chưa có nghệ sĩ', image: artist?.image_url ?? null, verified: !!artist?.verified, songs: [] }
+      groups.set(key, g)
+    }
+    g.songs.push(s)
+  }
+  return [...groups.values()].sort((a, b) =>
+    a.key === '__none' ? 1 : b.key === '__none' ? -1 : a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }),
+  )
+}
+
+/** One artist's songs split by album (newest album first, singles last), in track order. */
+function byAlbum(songs: SongWithPerformers[], albums: DbAlbum[]) {
+  const album = new Map(albums.map((a) => [a.id, a]))
+  const parts = new Map<string | null, SongWithPerformers[]>()
+  for (const s of songs) {
+    const id = s.album_id && album.has(s.album_id) ? s.album_id : null
+    parts.set(id, [...(parts.get(id) ?? []), s])
+  }
+  for (const list of parts.values())
+    list.sort((a, b) => (a.track_number ?? 999) - (b.track_number ?? 999) || a.created_at.localeCompare(b.created_at))
+  return [...parts.entries()].sort(([a], [b]) => {
+    if (!a) return 1
+    if (!b) return -1
+    const x = album.get(a)!
+    const y = album.get(b)!
+    return (y.year ?? 0) - (x.year ?? 0) || x.title.localeCompare(y.title, 'vi')
+  })
 }
 
 function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promise<void> }) {
