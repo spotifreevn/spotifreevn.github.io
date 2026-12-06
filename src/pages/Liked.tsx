@@ -46,20 +46,22 @@ export default function Liked() {
           <PlayButton
             size="lg"
             playing={playing}
-            onClick={() => usePlayer.getState().playContextOrToggle(rows.map((r) => r.track.id), LIKED_CONTEXT)}
+            onClick={() =>
+              usePlayer.getState().playContextOrToggle(
+                rows.map((r) => r.track.id),
+                LIKED_CONTEXT,
+              )
+            }
           />
         )}
       </ActionBar>
       {rows.length > 0 ? (
-        <TrackList rows={rows} context={LIKED_CONTEXT} showAddedAt />
+        <TrackList rows={rows} context={LIKED_CONTEXT} showAddedAt defaultOrder="Thứ tự đã thích" />
       ) : (
         <div className="mt-6 flex flex-col items-center text-center">
           <h2 className="text-3xl font-bold">Bài hát bạn thích sẽ xuất hiện ở đây</h2>
           <p className="mt-3 text-subdued">Lưu bài hát bằng cách nhấn vào biểu tượng trái tim.</p>
-          <Link
-            to="/search"
-            className="mt-8 rounded-full bg-white px-8 py-3 font-bold text-black transition hover:scale-105"
-          >
+          <Link to="/search" className="mt-8 rounded-full bg-white px-8 py-3 font-bold text-black transition hover:scale-105">
             Tìm bài hát
           </Link>
         </div>

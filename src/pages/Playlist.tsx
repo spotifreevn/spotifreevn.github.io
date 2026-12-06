@@ -48,7 +48,6 @@ export default function PlaylistPage() {
   const context = { type: 'playlist' as const, id, name: playlist.name }
   const edit = () => useUi.setState({ editingPlaylistId: id })
 
-
   return (
     <div className="pb-10">
       <PageHeader
@@ -99,7 +98,12 @@ export default function PlaylistPage() {
           <PlayButton
             size="lg"
             playing={playing}
-            onClick={() => usePlayer.getState().playContextOrToggle(rows.map((r) => r.track.id), context)}
+            onClick={() =>
+              usePlayer.getState().playContextOrToggle(
+                rows.map((r) => r.track.id),
+                context,
+              )
+            }
           />
         )}
         <button
@@ -130,7 +134,7 @@ export default function PlaylistPage() {
         </button>
       </div>
 
-      {rows.length > 0 && <TrackList rows={rows} context={context} playlistId={id} />}
+      {rows.length > 0 && <TrackList rows={rows} context={context} playlistId={id} defaultOrder="Thứ tự tùy chỉnh" />}
 
       <PlaylistAdder playlist={playlist} startOpen={rows.length === 0} openSignal={adderOpen} />
       {menu}

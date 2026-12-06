@@ -1,12 +1,13 @@
-import { Clock3, Ellipsis, Pause, Play } from 'lucide-react'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDownUp, ChevronDown, ChevronUp, Clock3, Ellipsis, Pause, Play } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { DRAG_TRACK } from '../lib/drag'
 import { formatDate, formatTime } from '../lib/format'
 import { formatPlays, usePlaysAdded } from '../lib/plays'
 import { useIsMobile } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
-import { ensureDurations, useDuration } from '../store/tracks'
+import { ensureDurations, useDuration, useTrackStore } from '../store/tracks'
+import { nextSort, sortId, sortOptions, sortRows, useListSort, type SortKey, type TrackSort } from '../lib/trackSort'
 import type { PlayContext, Track } from '../types'
 import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
@@ -31,6 +32,12 @@ interface Props {
   /** "Lượt nghe" column (uploaded songs). */
   showPlays?: boolean
   playlistId?: string
+  /** Column headers and the "Sắp xếp" menu re-order the list (default: when the header shows). */
+  sortable?: boolean
+  /** The page already applied the chosen order (e.g. it sorts more songs than it shows). */
+  presorted?: boolean
+  /** Name of the list's own order in the "Sắp xếp" menu. */
+  defaultOrder?: string
 }
 
 export function Equalizer() {
@@ -53,6 +60,9 @@ export function TrackList({
   showArtist = true,
   showPlays = false,
   playlistId,
+  sortable = showHeader,
+  presorted = false,
+  defaultOrder = 'Mặc định',
 }: Props) {
   const currentId = usePlayer((s) => s.currentId)
   const sameContext = usePlayer((s) => s.context?.type === context.type && s.context.id === context.id)
@@ -62,7 +72,26 @@ export function TrackList({
 
   useEffect(() => ensureDurations(rows.map((r) => r.track)), [rows])
 
-  const ids = useMemo(() => rows.map((r) => r.track.id), [rows])
+  const [chosenSort, setSort] = useListSort(`${context.type}:${context.id}`)
+  const canSort = sortable && rows.length > 1
+  const sort = canSort ? chosenSort : null
+  // Re-sort once durations are measured or play counts go up, when sorting by them.
+  const durations = useTrackStore((s) => (sort?.key === 'duration' ? s.durations : null))
+  const playsAdded = usePlaysAdded((s) => (sort?.key === 'plays' ? s : null))
+  const shown = useMemo(
+    () =>
+      presorted || !sort
+        ? rows
+        : // Keep each song's place in the playlist, for "Xóa khỏi danh sách phát".
+          sortRows(
+            rows.map((r, i) => ({ ...r, playlistIndex: r.playlistIndex ?? i })),
+            sort,
+          ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, sort, presorted, durations, playsAdded],
+  )
+
+  const ids = useMemo(() => shown.map((r) => r.track.id), [shown])
 
   const playAt = useCallback(
     (i: number) => {
@@ -85,11 +114,21 @@ export function TrackList({
     .join(' ')
 
   const closeMenu = useCallback(() => setMenu(null), [])
+  const options = sortOptions({ album: showAlbum, plays: showPlays, added: showAddedAt }).map((o) =>
+    o.sort ? o : { ...o, label: defaultOrder },
+  )
+  const head = (key: SortKey, label: string, right?: boolean) =>
+    canSort ? <SortHeader sortKey={key} label={label} sort={sort} onSort={setSort} right={right} /> : label
 
   if (mobile) {
     return (
       <div className="px-2">
-        {rows.map((row, i) => (
+        {canSort && (
+          <div className="flex justify-end px-1 pb-1">
+            <SortMenu sort={sort} onSort={setSort} options={options} />
+          </div>
+        )}
+        {shown.map((row, i) => (
           <MobileRow
             key={`${i}-${row.track.id}`}
             track={row.track}
@@ -107,22 +146,49 @@ export function TrackList({
 
   return (
     <div className="px-2 md:px-5">
+      {canSort && (
+        <div className="mb-1 flex justify-end">
+          <SortMenu sort={sort} onSort={setSort} options={options} />
+        </div>
+      )}
       {showHeader && (
         <div
           className="mb-2 grid h-10 items-center gap-4 border-b border-white/[0.07] px-4 text-[11px] font-bold tracking-[0.14em] text-subdued uppercase"
           style={{ gridTemplateColumns: cols }}
         >
-          <div className="text-right">#</div>
-          <div>Tiêu đề</div>
-          {showAlbum && <div>Album</div>}
-          {showPlays && <div className="text-right">Lượt nghe</div>}
-          {showAddedAt && <div>Ngày thêm</div>}
+          <div className="text-right">
+            {sort ? (
+              <button onClick={() => setSort(null)} title={`Về ${defaultOrder.toLowerCase()}`} className="hover:text-white">
+                #
+              </button>
+            ) : (
+              '#'
+            )}
+          </div>
+          <div className="flex min-w-0 items-center gap-3">
+            {head('title', 'Tiêu đề')}
+            {canSort && showArtist && (
+              <>
+                <span className="text-white/20" aria-hidden>
+                  /
+                </span>
+                {head('artist', 'Nghệ sĩ')}
+              </>
+            )}
+          </div>
+          {showAlbum && <div>{head('album', 'Album')}</div>}
+          {showPlays && <div className="flex justify-end">{head('plays', 'Lượt nghe', true)}</div>}
+          {showAddedAt && <div>{head('added', 'Ngày thêm')}</div>}
           <div className="flex justify-end pr-8">
-            <Clock3 size={16} />
+            {canSort ? (
+              <SortHeader sortKey="duration" label={<Clock3 size={16} />} title="Thời lượng" sort={sort} onSort={setSort} right />
+            ) : (
+              <Clock3 size={16} />
+            )}
           </div>
         </div>
       )}
-      {rows.map((row, i) => (
+      {shown.map((row, i) => (
         <Row
           key={`${i}-${row.track.id}`}
           row={row}
@@ -141,6 +207,74 @@ export function TrackList({
       ))}
       {menu && <TrackMenu menu={menu} playlistId={playlistId} onClose={closeMenu} />}
     </div>
+  )
+}
+
+/** A column title that sorts the list: first click one way, then the other, then back. */
+function SortHeader({
+  sortKey,
+  label,
+  title,
+  sort,
+  onSort,
+  right,
+}: {
+  sortKey: SortKey
+  label: ReactNode
+  title?: string
+  sort: TrackSort | null
+  onSort: (s: TrackSort | null) => void
+  right?: boolean
+}) {
+  const active = sort?.key === sortKey
+  const name = title ?? String(label)
+  return (
+    <button
+      onClick={() => onSort(nextSort(sort, sortKey))}
+      title={`Sắp xếp theo ${name.toLowerCase()}`}
+      aria-label={`Sắp xếp theo ${name.toLowerCase()}`}
+      aria-pressed={active}
+      className={`inline-flex min-w-0 items-center gap-1 uppercase transition hover:text-white ${active ? 'text-accent' : ''} ${right ? 'flex-row-reverse' : ''}`}
+    >
+      <span className="truncate">{label}</span>
+      {active && (sort.dir === 'asc' ? <ChevronUp size={14} strokeWidth={3} /> : <ChevronDown size={14} strokeWidth={3} />)}
+    </button>
+  )
+}
+
+/** "Sắp xếp" menu above the list: every order, including ones without a column. */
+function SortMenu({
+  sort,
+  onSort,
+  options,
+}: {
+  sort: TrackSort | null
+  onSort: (s: TrackSort | null) => void
+  options: { label: string; sort: TrackSort | null }[]
+}) {
+  const current = sortId(sort)
+  return (
+    <label
+      className={`relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full pr-2 pl-3 text-[13px] font-semibold transition hover:bg-white/[0.07] hover:text-white ${
+        sort ? 'text-accent' : 'text-subdued'
+      }`}
+    >
+      <ArrowDownUp size={14} />
+      <span>{options.find((o) => sortId(o.sort) === current)?.label ?? options[0].label}</span>
+      <ChevronDown size={14} />
+      <select
+        aria-label="Sắp xếp danh sách"
+        value={current}
+        onChange={(e) => onSort(options.find((o) => sortId(o.sort) === e.target.value)?.sort ?? null)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        {options.map((o) => (
+          <option key={sortId(o.sort)} value={sortId(o.sort)}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -235,9 +369,7 @@ const Row = memo(function Row({
       style={{ gridTemplateColumns: cols }}
     >
       <div className="flex justify-end text-subdued tabular-nums">
-        <span className="group-hover:hidden">
-          {playing ? <Equalizer /> : <span className={active ? 'text-accent' : ''}>{i + 1}</span>}
-        </span>
+        <span className="group-hover:hidden">{playing ? <Equalizer /> : <span className={active ? 'text-accent' : ''}>{i + 1}</span>}</span>
         <button
           className="hidden text-white group-hover:block"
           aria-label={playing ? 'Tạm dừng' : `Phát ${t.title}`}
@@ -259,7 +391,6 @@ const Row = memo(function Row({
         </div>
       </div>
 
-
       {showAlbum && (
         <div className="truncate text-sm text-subdued">
           {t.albumId ? (
@@ -278,9 +409,7 @@ const Row = memo(function Row({
         </div>
       )}
 
-      {showAddedAt && (
-        <div className="truncate text-sm text-subdued">{row.addedAt ? formatDate(row.addedAt) : ''}</div>
-      )}
+      {showAddedAt && <div className="truncate text-sm text-subdued">{row.addedAt ? formatDate(row.addedAt) : ''}</div>}
 
       <div className="flex items-center justify-end gap-4 text-sm text-subdued">
         <LikeButton trackId={t.id} hideUntilHover />

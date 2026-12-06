@@ -16,6 +16,7 @@ import { useContextState, usePlayer } from '../store/player'
 import { toast, useHeaderColor } from '../store/ui'
 import type { Album, Artist } from '../types'
 import NotFound from './NotFound'
+import { sortRows, useListSort } from '../lib/trackSort'
 
 type DiscoFilter = 'popular' | 'album' | 'single'
 
@@ -36,12 +37,18 @@ export default function ArtistPage() {
   // Most played first, like Spotify's "Phổ biến".
   const all = useMemo(() => tracksByArtist(id).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)), [id])
   const hasPlays = all.some((t) => t.plays !== undefined)
-  const rows = useMemo(() => all.slice(0, expanded ? 50 : 5).map((track) => ({ track })), [all, expanded])
-  // The header's colour comes from the wide photo when there is one.
-  const colorSpec = useMemo(
-    () => (artist ? { ...artist.cover, image: artist.banner ?? artist.cover.image } : undefined),
-    [artist],
+  // A chosen order ("Sắp xếp") applies to all the artist's songs, then the first ones show.
+  const [sort] = useListSort(`artist:${id}`)
+  const rows = useMemo(
+    () =>
+      sortRows(
+        all.map((track) => ({ track })),
+        sort,
+      ).slice(0, expanded ? 50 : 5),
+    [all, sort, expanded],
   )
+  // The header's colour comes from the wide photo when there is one.
+  const colorSpec = useMemo(() => (artist ? { ...artist.cover, image: artist.banner ?? artist.cover.image } : undefined), [artist])
   const color = useCoverColor(colorSpec)
   useHeaderColor(color)
 
@@ -88,12 +95,11 @@ export default function ArtistPage() {
     .map((a) => resolve({ type: 'artist', id: a.id, name: a.name }))
     .filter((x): x is ResolvedContext => !!x)
   const genre = genreById[artist.genre]
-  const statLine =
-    listeners
-      ? `${formatCompact(listeners)} người nghe hằng tháng`
-      : totalPlays > 0
-        ? `${formatPlays(totalPlays)} lượt nghe`
-        : `${all.length} bài hát • ${releases.newest.length} bản phát hành`
+  const statLine = listeners
+    ? `${formatCompact(listeners)} người nghe hằng tháng`
+    : totalPlays > 0
+      ? `${formatPlays(totalPlays)} lượt nghe`
+      : `${all.length} bài hát • ${releases.newest.length} bản phát hành`
   const aboutImage = artist.cover.image ?? artist.banner
   const showAbout = !!(artist.bio || listeners) && !!aboutImage
 
@@ -134,7 +140,9 @@ export default function ArtistPage() {
               <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
                 Nghệ sĩ{genre && ` • ${genre.name}`}
               </span>
-              <h1 className={`mt-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}>
+              <h1
+                className={`mt-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}
+              >
                 {artist.name}
               </h1>
               {artist.verified && <Verified className="mt-4 justify-center md:justify-start" />}
@@ -148,7 +156,12 @@ export default function ArtistPage() {
         <PlayButton
           size="lg"
           playing={playing}
-          onClick={() => usePlayer.getState().playContextOrToggle(all.map((t) => t.id), context)}
+          onClick={() =>
+            usePlayer.getState().playContextOrToggle(
+              all.map((t) => t.id),
+              context,
+            )
+          }
         />
         {latest && (
           <Link
@@ -174,9 +187,7 @@ export default function ArtistPage() {
           {shuffle && <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />}
         </button>
         <OutlineButton
-          onClick={() =>
-            toast(useLibrary.getState().toggleFollow(id) ? `Đã theo dõi ${artist.name}` : `Đã bỏ theo dõi ${artist.name}`)
-          }
+          onClick={() => toast(useLibrary.getState().toggleFollow(id) ? `Đã theo dõi ${artist.name}` : `Đã bỏ theo dõi ${artist.name}`)}
         >
           {following ? 'Đang theo dõi' : 'Theo dõi'}
         </OutlineButton>
@@ -204,7 +215,7 @@ export default function ArtistPage() {
       {menu.element}
 
       <h2 className="mt-3 mb-3 px-4 text-[22px] font-extrabold tracking-[-0.02em] md:mt-5 md:mb-4 md:px-7 md:text-[26px]">Phổ biến</h2>
-      <TrackList rows={rows} context={context} showAlbum={!hasPlays} showPlays={hasPlays} />
+      <TrackList rows={rows} context={context} showAlbum={!hasPlays} showPlays={hasPlays} presorted defaultOrder="Phổ biến nhất" />
       {all.length > 5 && (
         <button
           onClick={() => setExpanded(!expanded)}
@@ -263,9 +274,7 @@ export default function ArtistPage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-5 md:p-8">
-                {!!listeners && (
-                  <div className="text-[15px] font-bold md:text-lg">{formatPlays(listeners)} người nghe hằng tháng</div>
-                )}
+                {!!listeners && <div className="text-[15px] font-bold md:text-lg">{formatPlays(listeners)} người nghe hằng tháng</div>}
                 {artist.bio && <p className="mt-2 line-clamp-3 max-w-[680px] text-sm text-white/85 md:text-[15px]">{artist.bio}</p>}
               </div>
             </button>
@@ -294,11 +303,15 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
       <img src={artist.banner} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
       <div className="fade-up w-full px-4 pt-28 pb-7 md:px-7 md:pb-8">
-        <h1 className={`leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
+        <h1
+          className={`leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}
+        >
           {artist.name}
         </h1>
         {artist.verified && <Verified className="mt-4 md:mt-5" />}
-        <div className={`title-shadow text-[15px] font-medium text-white/90 md:text-base ${artist.verified ? 'mt-2.5' : 'mt-4'}`}>{statLine}</div>
+        <div className={`title-shadow text-[15px] font-medium text-white/90 md:text-base ${artist.verified ? 'mt-2.5' : 'mt-4'}`}>
+          {statLine}
+        </div>
       </div>
     </header>
   )
@@ -307,7 +320,13 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
 function Verified({ className = '' }: { className?: string }) {
   return (
     <div className={`title-shadow flex items-center gap-2 text-[15px] font-bold md:text-base ${className}`}>
-      <BadgeCheck size={30} className="shrink-0 text-[#0b2a1f] drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" fill="#8ef0c9" strokeWidth={2} aria-hidden />
+      <BadgeCheck
+        size={30}
+        className="shrink-0 text-[#0b2a1f] drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+        fill="#8ef0c9"
+        strokeWidth={2}
+        aria-hidden
+      />
       Nghệ sĩ đã xác minh
     </div>
   )

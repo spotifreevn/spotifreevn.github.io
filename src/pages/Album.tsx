@@ -32,12 +32,14 @@ export default function AlbumPage() {
   const context = { type: 'album' as const, id, name: album.title }
   const licenses = [...new Set(tracks.map((t) => t.license).filter(Boolean))]
 
-  const toItems = (list: typeof album[]) =>
-    list
-      .map((a) => resolve({ type: 'album', id: a.id, name: a.title }))
-      .filter((x): x is ResolvedContext => !!x)
+  const toItems = (list: (typeof album)[]) =>
+    list.map((a) => resolve({ type: 'album', id: a.id, name: a.title })).filter((x): x is ResolvedContext => !!x)
   const moreByArtist = toItems(albumsByArtist(artist.id).filter((a) => a.id !== id))
-  const similar = toItems(albumsByGenre(album.genre).filter((a) => a.id !== id && a.artistId !== artist.id).slice(0, 12))
+  const similar = toItems(
+    albumsByGenre(album.genre)
+      .filter((a) => a.id !== id && a.artistId !== artist.id)
+      .slice(0, 12),
+  )
 
   return (
     <div className="pb-10">
@@ -65,11 +67,7 @@ export default function AlbumPage() {
         }
       />
       <ActionBar color={color}>
-        <PlayButton
-          size="lg"
-          playing={playing}
-          onClick={() => usePlayer.getState().playContextOrToggle(album.trackIds, context)}
-        />
+        <PlayButton size="lg" playing={playing} onClick={() => usePlayer.getState().playContextOrToggle(album.trackIds, context)} />
         <GlassIconButton
           label={saved ? 'Xóa khỏi Thư viện' : 'Lưu vào Thư viện'}
           active={saved}
@@ -94,6 +92,7 @@ export default function AlbumPage() {
         context={context}
         showAlbum={false}
         showCover={false}
+        defaultOrder="Thứ tự trong album"
         showPlays={rows.some((r) => r.track.plays !== undefined)}
       />
 
