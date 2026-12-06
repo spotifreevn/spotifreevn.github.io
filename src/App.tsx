@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties } from 'react'
 import { useCoverColor } from './lib/color'
 import { useTrack } from './store/tracks'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Route, Routes, useLocation, useNavigate } from 'react-router'
 import { GuestBar } from './components/GuestBar'
 import { setCurrentPath, setNavigator } from './lib/nav'
 import { supabase } from './lib/supabase'
@@ -47,7 +47,6 @@ export default function App() {
   const navigate = useNavigate()
   const user = useAuth((s) => s.user)
   const ready = useAuth((s) => s.ready)
-  const isAdmin = useAuth((s) => s.isAdmin)
   const guest = !!supabase && ready && !user
 
   useEffect(() => {
@@ -62,9 +61,6 @@ export default function App() {
   }, [pathname])
 
   useKeyboardShortcuts()
-
-  // Admin accounts only use the Studio; the music app is for listeners.
-  if (user && isAdmin && !pathname.startsWith('/admin')) return <Navigate to="/admin" replace />
 
   if (pathname === '/login' || pathname === '/signup') {
     return (

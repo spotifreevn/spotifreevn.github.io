@@ -102,8 +102,8 @@ const splitNames = (s: string) => {
 // ---------- page ----------
 
 /**
- * Admin page (/admin), the Studio: only for admin accounts, kept apart from the
- * music app. Listener accounts that open it are sent back to the app.
+ * Admin page (/admin), the Studio: only for admin accounts (who can also use the
+ * music app). Listener accounts that open it are sent back to the app.
  */
 export default function AdminPage() {
   const { ready, user, isAdmin, adminChecked } = useAuth()
@@ -146,22 +146,32 @@ export default function AdminPage() {
             </span>
           </Link>
           {admin && (
-            <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
-              <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-[#04130d] uppercase">
-                {user.email?.[0] ?? 'A'}
-              </span>
-              <span className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block" title={user.email}>
-                {user.email}
-              </span>
-              <span className="hidden rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent md:block">Quản trị viên</span>
-              <button
-                onClick={() => void signOut()}
-                aria-label="Đăng xuất"
-                title="Đăng xuất"
-                className="flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white"
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                to="/"
+                className="hidden items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white md:flex"
               >
-                <LogOut size={15} /> <span className="hidden lg:inline">Đăng xuất</span>
-              </button>
+                <Headphones size={15} /> Mở trang nghe nhạc
+              </Link>
+              <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
+                <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-[#04130d] uppercase">
+                  {user.email?.[0] ?? 'A'}
+                </span>
+                <span className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block" title={user.email}>
+                  {user.email}
+                </span>
+                <span className="hidden rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent md:block">
+                  Quản trị viên
+                </span>
+                <button
+                  onClick={() => void signOut()}
+                  aria-label="Đăng xuất"
+                  title="Đăng xuất"
+                  className="flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white"
+                >
+                  <LogOut size={15} /> <span className="hidden lg:inline">Đăng xuất</span>
+                </button>
+              </div>
             </div>
           )}
         </div>

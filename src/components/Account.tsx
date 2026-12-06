@@ -1,4 +1,4 @@
-import { Check, CloudOff, Loader2, LogOut } from 'lucide-react'
+import { Check, CloudOff, Loader2, LogOut, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { supabase } from '../lib/supabase'
@@ -35,7 +35,7 @@ export function AccountButton() {
 }
 
 function AccountMenu() {
-  const { user, sync } = useAuth()
+  const { user, isAdmin, sync } = useAuth()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const name = displayName(user)
@@ -98,6 +98,17 @@ function AccountMenu() {
             )}
           </div>
           <div className="h-px bg-white/10" />
+          {isAdmin && (
+            <Link
+              role="menuitem"
+              to="/admin"
+              onClick={() => setOpen(false)}
+              className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 font-semibold hover:bg-white/10"
+            >
+              <ShieldCheck size={18} className="text-accent" /> Spotifree Studio
+              <span className="ml-auto rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">Quản trị</span>
+            </Link>
+          )}
           <button
             role="menuitem"
             onClick={async () => {
