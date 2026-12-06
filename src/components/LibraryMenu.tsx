@@ -1,0 +1,309 @@
+import {
+  Disc3,
+  FolderInput,
+  FolderPlus,
+  ListMusic,
+  ListPlus,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Share2,
+  Trash2,
+  UserMinus,
+  UserRound,
+} from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { useNavigate, useLocation } from 'react-router'
+import { albumById, artistById } from '../data/catalog'
+import { folderOf, useLibrary } from '../store/library'
+import { usePlayer } from '../store/player'
+import { getTrack } from '../store/tracks'
+import { toast, useUi } from '../store/ui'
+import type { LibraryKey } from '../types'
+import { artistNames } from './ArtistLinks'
+import { ContextMenu, type MenuItem } from './ContextMenu'
+
+const SITE = 'https://spotifreevn.github.io'
+
+/** A public link to a page (the Windows app runs from files, so it links to the website). */
+export const pageLink = (path: string) =>
+  location.protocol === 'file:' ? SITE + path : location.origin + import.meta.env.BASE_URL.replace(/\/$/, '') + path
+
+const copy = (text: string, done: string) =>
+  navigator.clipboard.writeText(text).then(
+    () => toast(done),
+    () => toast('Không sao chép được'),
+  )
+
+/** The tracks a library row plays, in order (missing ones skipped). */
+export function libraryTrackIds(key: LibraryKey): string[] {
+  const lib = useLibrary.getState()
+  const [type, id] = splitKey(key)
+  const ids =
+    type === 'liked'
+      ? lib.liked.map((l) => l.id)
+      : type === 'playlist'
+        ? (lib.playlists.find((p) => p.id === id)?.tracks.map((t) => t.id) ?? [])
+        : type === 'album'
+          ? (albumById[id]?.trackIds ?? [])
+          : type === 'folder'
+            ? (lib.folders.find((f) => f.id === id)?.playlistIds ?? []).flatMap(
+                (pid) => lib.playlists.find((p) => p.id === pid)?.tracks.map((t) => t.id) ?? [],
+              )
+            : []
+  return ids.filter((x) => getTrack(x))
+}
+
+export const splitKey = (key: LibraryKey): [string, string] => {
+  const i = key.indexOf(':')
+  return i < 0 ? [key, key] : [key.slice(0, i), key.slice(i + 1)]
+}
+
+/**
+ * Right-click menu for library rows (playlists, folders, albums, artists,
+ * liked songs), like Spotify's. Returns a function to open it and the menu
+ * element to render.
+ */
+export function useLibraryMenu() {
+  const [menu, setMenu] = useState<{ x: number; y: number; key: LibraryKey } | null>(null)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const close = useCallback(() => setMenu(null), [])
+
+  const open = useCallback((x: number, y: number, key: LibraryKey) => setMenu({ x, y, key }), [])
+
+  const build = (key: LibraryKey): MenuItem[] => {
+    const lib = useLibrary.getState()
+    const [type, id] = splitKey(key)
+    const pinned = lib.pinned.includes(key)
+    const ids = libraryTrackIds(key)
+
+    const queue: MenuItem = {
+      label: 'Thêm vào danh sách chờ',
+      icon: <ListPlus size={18} />,
+      disabled: !ids.length,
+      onSelect: () => {
+        const p = usePlayer.getState()
+        ids.forEach((t) => p.addToQueue(t))
+        toast(`Đã thêm ${ids.length} bài vào danh sách chờ`)
+      },
+    }
+    const pin = (what: string): MenuItem => ({
+      label: `${pinned ? 'Bỏ ghim' : 'Ghim'} ${what}`,
+      icon: pinned ? <PinOff size={18} /> : <Pin size={18} />,
+      onSelect: () => toast(lib.togglePin(key) ? `Đã ghim ${what}` : `Đã bỏ ghim ${what}`),
+    })
+    const newFolder = (playlistId?: string) => {
+      const f = useLibrary.getState().createFolder()
+      if (playlistId) useLibrary.getState().moveToFolder(playlistId, f)
+      navigate(`/folder/${f}`, { state: { rename: true } })
+    }
+    const addToOther = (label: string): MenuItem => ({
+      label,
+      icon: <Plus size={18} />,
+      submenu: [
+        {
+          label: 'Danh sách phát mới',
+          icon: <Plus size={18} />,
+          onSelect: () => {
+            const pid = useLibrary.getState().createPlaylist()
+            useLibrary.getState().addManyToPlaylist(pid, ids)
+            navigate(`/playlist/${pid}`)
+          },
+        },
+        ...(lib.playlists.some((p) => p.id !== id) ? (['divider'] as MenuItem[]) : []),
+        ...lib.playlists
+          .filter((p) => p.id !== id)
+          .map(
+            (p): MenuItem => ({
+              label: p.name,
+              icon: <ListMusic size={18} />,
+              onSelect: () => {
+                const n = useLibrary.getState().addManyToPlaylist(p.id, ids)
+                toast(n ? `Đã thêm ${n} bài vào ${p.name}` : `Các bài này đã có trong ${p.name}`)
+              },
+            }),
+          ),
+      ],
+    })
+
+    if (type === 'liked') {
+      return [queue, 'divider', addToOther('Thêm vào danh sách phát'), 'divider', pin('Bài hát đã thích')]
+    }
+
+    if (type === 'local') return [pin('Tệp cục bộ')]
+
+    if (type === 'playlist') {
+      const p = lib.playlists.find((x) => x.id === id)
+      if (!p) return []
+      const inFolder = folderOf(lib.folders, id)
+      return [
+        queue,
+        'divider',
+        {
+          label: 'Sửa thông tin chi tiết',
+          icon: <Pencil size={18} />,
+          onSelect: () => useUi.setState({ editingPlaylistId: id }),
+        },
+        {
+          label: 'Xóa',
+          icon: <Trash2 size={18} />,
+          danger: true,
+          onSelect: () => {
+            if (!confirm(`Xóa "${p.name}" khỏi Thư viện?`)) return
+            useLibrary.getState().deletePlaylist(id)
+            toast('Đã xóa khỏi Thư viện')
+            if (pathname === `/playlist/${id}`) navigate('/')
+          },
+        },
+        'divider',
+        {
+          label: 'Tạo danh sách phát',
+          icon: <ListMusic size={18} />,
+          onSelect: () => navigate(`/playlist/${useLibrary.getState().createPlaylist(undefined, inFolder?.id)}`),
+        },
+        { label: 'Tạo thư mục', icon: <FolderPlus size={18} />, onSelect: () => newFolder() },
+        'divider',
+        pin('danh sách phát'),
+        {
+          label: 'Di chuyển sang thư mục',
+          icon: <FolderInput size={18} />,
+          submenu: [
+            { label: 'Thư mục mới', icon: <FolderPlus size={18} />, onSelect: () => newFolder(id) },
+            ...(lib.folders.length ? (['divider'] as MenuItem[]) : []),
+            ...lib.folders.map(
+              (f): MenuItem => ({
+                label: f.name,
+                checked: inFolder?.id === f.id,
+                onSelect: () => {
+                  useLibrary.getState().moveToFolder(id, f.id)
+                  toast(`Đã chuyển vào ${f.name}`)
+                },
+              }),
+            ),
+            ...(inFolder
+              ? ([
+                  'divider',
+                  {
+                    label: 'Xóa khỏi thư mục',
+                    onSelect: () => {
+                      useLibrary.getState().moveToFolder(id, null)
+                      toast(`Đã đưa ra khỏi ${inFolder.name}`)
+                    },
+                  },
+                ] as MenuItem[])
+              : []),
+          ],
+        },
+        addToOther('Thêm vào danh sách phát khác'),
+        'divider',
+        {
+          label: 'Chia sẻ',
+          icon: <Share2 size={18} />,
+          submenu: [
+            {
+              label: 'Sao chép danh sách bài hát',
+              disabled: !ids.length,
+              onSelect: () => {
+                const lines = ids.map((t, i) => {
+                  const tr = getTrack(t)!
+                  return `${i + 1}. ${tr.title} – ${artistNames(tr)}`
+                })
+                void copy(`${p.name}\n${lines.join('\n')}`, 'Đã sao chép danh sách bài hát')
+              },
+            },
+          ],
+        },
+      ]
+    }
+
+    if (type === 'folder') {
+      const f = lib.folders.find((x) => x.id === id)
+      if (!f) return []
+      return [
+        queue,
+        'divider',
+        {
+          label: 'Đổi tên',
+          icon: <Pencil size={18} />,
+          onSelect: () => navigate(`/folder/${id}`, { state: { rename: true } }),
+        },
+        {
+          label: 'Xóa thư mục',
+          icon: <Trash2 size={18} />,
+          danger: true,
+          onSelect: () => {
+            if (!confirm(`Xóa thư mục "${f.name}"? Các danh sách phát bên trong vẫn còn trong Thư viện.`)) return
+            useLibrary.getState().deleteFolder(id)
+            toast('Đã xóa thư mục')
+            if (pathname === `/folder/${id}`) navigate('/')
+          },
+        },
+        'divider',
+        {
+          label: 'Tạo danh sách phát trong thư mục',
+          icon: <ListMusic size={18} />,
+          onSelect: () => navigate(`/playlist/${useLibrary.getState().createPlaylist(undefined, id)}`),
+        },
+        pin('thư mục'),
+      ]
+    }
+
+    if (type === 'album') {
+      const a = albumById[id]
+      if (!a) return []
+      return [
+        queue,
+        'divider',
+        {
+          label: 'Xóa khỏi Thư viện',
+          icon: <Trash2 size={18} />,
+          onSelect: () => {
+            useLibrary.getState().toggleSaveAlbum(id)
+            toast('Đã xóa khỏi Thư viện')
+          },
+        },
+        pin('album'),
+        addToOther('Thêm vào danh sách phát'),
+        'divider',
+        { label: 'Chuyển tới nghệ sĩ', icon: <UserRound size={18} />, onSelect: () => navigate(`/artist/${a.artistId}`) },
+        { label: 'Mở album', icon: <Disc3 size={18} />, onSelect: () => navigate(`/album/${id}`) },
+        'divider',
+        {
+          label: 'Chia sẻ',
+          icon: <Share2 size={18} />,
+          submenu: [{ label: 'Sao chép liên kết album', onSelect: () => void copy(pageLink(`/album/${id}`), 'Đã sao chép liên kết') }],
+        },
+      ]
+    }
+
+    if (type === 'artist') {
+      const a = artistById[id]
+      if (!a) return []
+      return [
+        {
+          label: 'Bỏ theo dõi',
+          icon: <UserMinus size={18} />,
+          onSelect: () => {
+            useLibrary.getState().toggleFollow(id)
+            toast(`Đã bỏ theo dõi ${a.name}`)
+          },
+        },
+        pin('nghệ sĩ'),
+        'divider',
+        {
+          label: 'Chia sẻ',
+          icon: <Share2 size={18} />,
+          submenu: [
+            { label: 'Sao chép liên kết nghệ sĩ', onSelect: () => void copy(pageLink(`/artist/${id}`), 'Đã sao chép liên kết') },
+          ],
+        },
+      ]
+    }
+    return []
+  }
+
+  const element = menu ? <ContextMenu x={menu.x} y={menu.y} items={build(menu.key)} onClose={close} /> : null
+  return { open, element }
+}

@@ -98,9 +98,9 @@ grant execute on function public.is_admin() to anon, authenticated;
 -- Play counts ("lượt nghe"): the app adds one after 30 seconds of listening.
 -- Listeners can only add 1 to a song this way, never change anything else.
 create or replace function public.count_play(song uuid) returns void
-language sql security definer set search_path = public as $
+language sql security definer set search_path = public as $$
   update public.songs set plays = plays + 1 where id = song
-$;
+$$;
 revoke all on function public.count_play(uuid) from public;
 grant execute on function public.count_play(uuid) to anon, authenticated;
 

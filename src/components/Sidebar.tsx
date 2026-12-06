@@ -1,24 +1,33 @@
-import { Compass, Download, FolderPlus, House, Library, Plus, Volume2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ArrowDownUp, Check, Compass, Download, Folder, FolderPlus, House, Library, ListMusic, Pin, Plus, Search, Volume2, X } from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { albumById, artistById } from '../data/catalog'
+import { DRAG_PLAYLIST, DRAG_TRACK } from '../lib/drag'
+import { normalize } from '../lib/format'
 import { isElectron } from '../lib/platform'
 import { useLibrary } from '../store/library'
 import { useContextState } from '../store/player'
-import { useTrackStore } from '../store/tracks'
-import type { ContextType } from '../types'
+import { getTrack, useTrackStore } from '../store/tracks'
+import { toast } from '../store/ui'
+import type { ContextType, LibraryKey } from '../types'
 import { Cover, LikedCover, LocalCover, PlaylistCover } from './Cover'
+import { useLibraryMenu } from './LibraryMenu'
 import { Logo } from './Logo'
 
 type Filter = 'all' | 'playlist' | 'album' | 'artist'
+type Sort = 'recent' | 'added' | 'alpha'
+
+const SORTS: [Sort, string][] = [
+  ['recent', 'Gần đây'],
+  ['added', 'Mới thêm gần đây'],
+  ['alpha', 'Thứ tự chữ cái'],
+]
+
 
 /** Desktop navigation: one glass column with the logo, main links and the library. */
 export function Sidebar() {
-  const navigate = useNavigate()
-  const createPlaylist = useLibrary((s) => s.createPlaylist)
-
   return (
-    <aside aria-label="Điều hướng và thư viện" className="glass hidden w-[76px] shrink-0 flex-col rounded-[var(--radius-panel)] md:flex lg:w-[288px]">
+    <aside aria-label="Điều hướng và thư viện" className="glass hidden w-[76px] shrink-0 flex-col rounded-[var(--radius-panel)] md:flex lg:w-[300px]">
       <Link to="/" aria-label="Spotifree — Trang chủ" className="mx-4 mt-5 mb-6 block w-fit lg:mx-5">
         <span className="hidden lg:block">
           <Logo />
@@ -34,21 +43,6 @@ export function Sidebar() {
       </nav>
 
       <div className="mx-5 my-4 h-px bg-white/[0.07]" />
-
-      <div className="flex items-center justify-between px-5 pb-1">
-        <span className="flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">
-          <Library size={16} className="lg:hidden" />
-          <span className="hidden lg:inline">Thư viện của bạn</span>
-        </span>
-        <button
-          aria-label="Tạo danh sách phát"
-          title="Tạo danh sách phát"
-          onClick={() => navigate(`/playlist/${createPlaylist()}`)}
-          className="hidden h-7 w-7 items-center justify-center rounded-full bg-white/[0.07] text-subdued transition hover:bg-white/15 hover:text-white lg:flex"
-        >
-          <Plus size={16} />
-        </button>
-      </div>
       <LibraryList />
     </aside>
   )
@@ -77,26 +71,268 @@ function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: stri
   )
 }
 
+/** "+ Tạo": new playlist or folder, like Spotify's menu. */
+function CreateButton({ compact }: { compact: boolean }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const choose = (fn: () => void) => () => {
+    setOpen(false)
+    fn()
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        aria-label="Tạo"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Tạo danh sách phát hoặc thư mục"
+        onClick={() => setOpen(!open)}
+        className={`flex items-center gap-1.5 rounded-full font-bold transition ${
+          open ? 'bg-white text-black' : 'bg-white/[0.08] text-white hover:bg-white/15'
+        } ${compact ? 'h-9 w-9 justify-center' : 'h-9 px-3.5 text-[13px]'}`}
+      >
+        {open ? <X size={17} /> : <Plus size={17} />}
+        {!compact && 'Tạo'}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-11 left-0 z-40 w-[300px] rounded-2xl bg-[#1d1d27]/95 p-2 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl"
+        >
+          <CreateItem
+            icon={<ListMusic size={22} />}
+            title="Danh sách phát"
+            text="Tạo danh sách phát gồm các bài hát bạn thích"
+            onClick={choose(() => navigate(`/playlist/${useLibrary.getState().createPlaylist()}`))}
+          />
+          <div className="mx-3 my-1 h-px bg-white/10" />
+          <CreateItem
+            icon={<FolderPlus size={22} />}
+            title="Thư mục"
+            text="Sắp xếp các danh sách phát của bạn"
+            onClick={choose(() => navigate(`/folder/${useLibrary.getState().createFolder()}`, { state: { rename: true } }))}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CreateItem({ icon, title, text, onClick }: { icon: ReactNode; title: string; text: string; onClick: () => void }) {
+  return (
+    <button role="menuitem" onClick={onClick} className="flex w-full items-center gap-4 rounded-xl p-3 text-left transition hover:bg-white/[0.07]">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white">{icon}</span>
+      <span className="min-w-0">
+        <span className="block font-bold">{title}</span>
+        <span className="block text-[13px] leading-snug text-subdued">{text}</span>
+      </span>
+    </button>
+  )
+}
+
+interface Row {
+  key: LibraryKey
+  type: ContextType | 'folder'
+  id: string
+  to: string
+  title: string
+  subtitle: string
+  cover: ReactNode
+  added: number
+  /** Playlists inside a folder only show at the top level while searching. */
+  hidden?: boolean
+}
+
+function readSort(): Sort {
+  try {
+    const s = localStorage.getItem('spotifree-library-sort') as Sort | null
+    return s && SORTS.some(([k]) => k === s) ? s : 'recent'
+  } catch {
+    return 'recent'
+  }
+}
+
 /**
- * The user's library (liked songs, playlists, albums, artists).
+ * The user's library: liked songs, playlists, folders, albums and artists.
+ * Pinned rows first, then sorted; right-click for Spotify's menu; drop songs
+ * on a playlist to add them, or a playlist on a folder to move it.
  * `expanded` always shows titles (mobile library page); otherwise titles
  * collapse with the sidebar on medium screens.
  */
 export function LibraryList({ expanded = false }: { expanded?: boolean }) {
   const [filter, setFilter] = useState<Filter>('all')
+  const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [sort, setSortState] = useState<Sort>(readSort)
+  const [sortOpen, setSortOpen] = useState(false)
+  const { open: openMenu, element: menu } = useLibraryMenu()
+
   const playlists = useLibrary((s) => s.playlists)
+  const folders = useLibrary((s) => s.folders)
   const savedAlbums = useLibrary((s) => s.savedAlbums)
   const followed = useLibrary((s) => s.followedArtists)
+  const pinned = useLibrary((s) => s.pinned)
+  const addedAt = useLibrary((s) => s.addedAt)
+  const recent = useLibrary((s) => s.recent)
   const likedCount = useLibrary((s) => s.liked.length)
   const localCount = useTrackStore((s) => s.local.length)
 
-  const show = (f: Filter) => filter === 'all' || filter === f
   const textCls = expanded ? 'block' : 'hidden lg:block'
   const flexCls = expanded ? 'flex' : 'hidden lg:flex'
 
+  const setSort = (s: Sort) => {
+    setSortState(s)
+    setSortOpen(false)
+    try {
+      localStorage.setItem('spotifree-library-sort', s)
+    } catch {
+      /* not remembered */
+    }
+  }
+
+  // ---- rows ----
+  const inFolder = new Set(folders.flatMap((f) => f.playlistIds))
+  const rows: Row[] = []
+  if (filter === 'all' || filter === 'playlist') {
+    rows.push({
+      key: 'liked',
+      type: 'liked',
+      id: 'liked',
+      to: '/collection/tracks',
+      title: 'Bài hát đã thích',
+      subtitle: `Danh sách phát • ${likedCount} bài`,
+      cover: <LikedCover className="h-12 w-12 rounded-lg" />,
+      added: Number.MAX_SAFE_INTEGER,
+    })
+    if (localCount > 0)
+      rows.push({
+        key: 'local',
+        type: 'local',
+        id: 'local',
+        to: '/local',
+        title: 'Tệp cục bộ',
+        subtitle: `${localCount} bài hát`,
+        cover: <LocalCover className="h-12 w-12 rounded-lg" />,
+        added: Number.MAX_SAFE_INTEGER - 1,
+      })
+    for (const f of folders)
+      rows.push({
+        key: `folder:${f.id}`,
+        type: 'folder',
+        id: f.id,
+        to: `/folder/${f.id}`,
+        title: f.name,
+        subtitle: `Thư mục • ${f.playlistIds.length} danh sách phát`,
+        cover: (
+          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-white/[0.08] text-subdued">
+            <Folder size={22} />
+          </span>
+        ),
+        added: addedAt[`folder:${f.id}`] ?? f.createdAt,
+      })
+    for (const p of playlists)
+      rows.push({
+        key: `playlist:${p.id}`,
+        type: 'playlist',
+        id: p.id,
+        to: `/playlist/${p.id}`,
+        title: p.name,
+        subtitle: `Danh sách phát • ${p.tracks.length} bài`,
+        cover: <PlaylistCover playlist={p} className="h-12 w-12 rounded-lg" />,
+        added: addedAt[`playlist:${p.id}`] ?? p.createdAt,
+        hidden: inFolder.has(p.id),
+      })
+  }
+  if (filter === 'all' || filter === 'album')
+    savedAlbums.forEach((id, i) => {
+      const a = albumById[id]
+      if (a)
+        rows.push({
+          key: `album:${id}`,
+          type: 'album',
+          id,
+          to: `/album/${id}`,
+          title: a.title,
+          subtitle: `${a.type} • ${artistById[a.artistId]?.name ?? ''}`,
+          cover: <Cover spec={a.cover} className="h-12 w-12 rounded-lg" />,
+          added: addedAt[`album:${id}`] ?? -i,
+        })
+    })
+  if (filter === 'all' || filter === 'artist')
+    followed.forEach((id, i) => {
+      const a = artistById[id]
+      if (a)
+        rows.push({
+          key: `artist:${id}`,
+          type: 'artist',
+          id,
+          to: `/artist/${id}`,
+          title: a.name,
+          subtitle: 'Nghệ sĩ',
+          cover: <Cover spec={a.cover} round className="h-12 w-12" />,
+          added: addedAt[`artist:${id}`] ?? -i,
+        })
+    })
+
+  const needle = normalize(query.trim())
+  const playedRank = (r: Row) => {
+    const ids = r.type === 'folder' ? (folders.find((f) => f.id === r.id)?.playlistIds ?? []) : [r.id]
+    const ranks = ids.map((id) => recent.findIndex((c) => c.id === id && (r.type === 'folder' ? c.type === 'playlist' : c.type === r.type)))
+    const hit = ranks.filter((x) => x >= 0)
+    return hit.length ? Math.min(...hit) : Infinity
+  }
+  const pinRank = (r: Row) => {
+    const i = pinned.indexOf(r.key)
+    return i < 0 ? Infinity : i
+  }
+  const shown = rows
+    .filter((r) => (needle ? normalize(r.title).includes(needle) : !r.hidden))
+    .sort((a, b) => {
+      const pa = pinRank(a)
+      const pb = pinRank(b)
+      if (pa !== pb) return pa - pb
+      if (sort === 'alpha') return a.title.localeCompare(b.title, 'vi')
+      if (sort === 'recent') {
+        const ra = playedRank(a)
+        const rb = playedRank(b)
+        if (ra !== rb) return ra - rb
+      }
+      return b.added - a.added
+    })
+
   return (
     <>
-      <div className={`gap-1.5 px-4 py-2 ${flexCls}`}>
+      <div className="flex items-center justify-between gap-2 px-4 pb-1 lg:px-5">
+        <span className="flex items-center gap-2 text-[15px] font-bold text-white/90">
+          <Library size={20} className={expanded ? 'hidden' : 'lg:hidden'} />
+          <span className={textCls}>Thư viện</span>
+        </span>
+        <span className={flexCls}>
+          <CreateButton compact={false} />
+        </span>
+        {!expanded && (
+          <span className="lg:hidden">
+            <CreateButton compact />
+          </span>
+        )}
+      </div>
+
+      <div className={`no-scrollbar gap-1.5 overflow-x-auto px-4 py-2 ${flexCls}`}>
         {(
           [
             ['playlist', 'Danh sách phát'],
@@ -116,77 +352,80 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         ))}
       </div>
 
-      <div className="scroll-area min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {show('playlist') && (
-          <>
-            <Item
-              to="/collection/tracks"
-              type="liked"
-              id="liked"
-              textCls={textCls}
-              cover={<LikedCover className="h-11 w-11 rounded-lg" />}
-              title="Bài hát đã thích"
-              subtitle={`Danh sách phát • ${likedCount} bài`}
+      {/* Search in the library + sort */}
+      <div className={`items-center justify-between gap-2 px-3 pb-1 ${flexCls}`}>
+        {searching ? (
+          <div className="relative min-w-0 flex-1">
+            <Search size={15} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-subdued" />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), setSearching(false))}
+              onBlur={() => !query && setSearching(false)}
+              placeholder="Tìm trong Thư viện"
+              aria-label="Tìm trong Thư viện"
+              className="h-8 w-full rounded-lg bg-white/[0.08] pr-7 pl-8 text-[13px] outline-none placeholder:text-subdued focus:ring-1 focus:ring-white/30"
             />
-            {localCount > 0 && (
-              <Item
-                to="/local"
-                type="local"
-                id="local"
-                textCls={textCls}
-                cover={<LocalCover className="h-11 w-11 rounded-lg" />}
-                title="Tệp cục bộ"
-                subtitle={`${localCount} bài hát`}
-              />
+            {query && (
+              <button
+                aria-label="Xóa tìm kiếm"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setQuery('')}
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 p-0.5 text-subdued hover:text-white"
+              >
+                <X size={14} />
+              </button>
             )}
-            {playlists.map((p) => (
-              <Item
-                key={p.id}
-                to={`/playlist/${p.id}`}
-                type="playlist"
-                id={p.id}
-                textCls={textCls}
-                cover={<PlaylistCover playlist={p} className="h-11 w-11 rounded-lg" />}
-                title={p.name}
-                subtitle={`Danh sách phát • ${p.tracks.length} bài`}
-              />
-            ))}
-          </>
+          </div>
+        ) : (
+          <button
+            aria-label="Tìm trong Thư viện"
+            title="Tìm trong Thư viện"
+            onClick={() => setSearching(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-subdued transition hover:bg-white/[0.07] hover:text-white"
+          >
+            <Search size={17} />
+          </button>
         )}
-        {show('album') &&
-          savedAlbums.map((id) => {
-            const a = albumById[id]
-            if (!a) return null
-            return (
-              <Item
-                key={id}
-                to={`/album/${id}`}
-                type="album"
-                id={id}
-                textCls={textCls}
-                cover={<Cover spec={a.cover} className="h-11 w-11 rounded-lg" />}
-                title={a.title}
-                subtitle={`${a.type} • ${artistById[a.artistId].name}`}
-              />
-            )
-          })}
-        {show('artist') &&
-          followed.map((id) => {
-            const a = artistById[id]
-            if (!a) return null
-            return (
-              <Item
-                key={id}
-                to={`/artist/${id}`}
-                type="artist"
-                id={id}
-                textCls={textCls}
-                cover={<Cover spec={a.cover} round className="h-11 w-11" />}
-                title={a.name}
-                subtitle="Nghệ sĩ"
-              />
-            )
-          })}
+        <div className="relative shrink-0">
+          <button
+            onClick={() => setSortOpen(!sortOpen)}
+            aria-haspopup="menu"
+            aria-expanded={sortOpen}
+            className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-subdued transition hover:text-white"
+          >
+            {SORTS.find(([k]) => k === sort)?.[1]} <ArrowDownUp size={14} />
+          </button>
+          {sortOpen && (
+            <>
+              <div className="fixed inset-0 z-30" onClick={() => setSortOpen(false)} />
+              <div role="menu" className="absolute top-9 right-0 z-40 w-52 rounded-xl bg-[#1d1d27] p-1.5 text-[13px] shadow-2xl ring-1 ring-white/10">
+                <div className="px-3 pt-1.5 pb-1 text-[11px] font-bold text-subdued">Sắp xếp theo</div>
+                {SORTS.map(([k, label]) => (
+                  <button
+                    key={k}
+                    role="menuitemradio"
+                    aria-checked={sort === k}
+                    onClick={() => setSort(k)}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-white/10 ${sort === k ? 'text-accent' : ''}`}
+                  >
+                    {label} {sort === k && <Check size={15} />}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="scroll-area min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {shown.map((r) => (
+          <Item key={r.key} row={r} pinned={pinned.includes(r.key)} textCls={textCls} onMenu={openMenu} />
+        ))}
+        {needle && shown.length === 0 && (
+          <p className={`px-3 py-4 text-[13px] text-subdued ${textCls}`}>Không tìm thấy “{query.trim()}” trong Thư viện.</p>
+        )}
 
         <NavLink
           to="/local"
@@ -212,40 +451,89 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           </span>
         </a>
       )}
+      {menu}
     </>
   )
 }
 
 function Item({
-  to,
-  type,
-  id,
-  cover,
-  title,
-  subtitle,
+  row,
+  pinned,
   textCls,
+  onMenu,
 }: {
-  to: string
-  type: ContextType
-  id: string
-  cover: ReactNode
-  title: string
-  subtitle: string
+  row: Row
+  pinned: boolean
   textCls: string
+  onMenu: (x: number, y: number, key: LibraryKey) => void
 }) {
-  const { active, playing } = useContextState(type, id)
+  const playType = row.type === 'folder' ? 'playlist' : row.type
+  const { active, playing } = useContextState(playType, row.id)
+  const [dropping, setDropping] = useState(false)
+
+  // What can be dropped here: songs on playlists / liked songs, playlists on folders.
+  const accepts = (e: DragEvent) =>
+    ((row.type === 'playlist' || row.type === 'liked') && e.dataTransfer.types.includes(DRAG_TRACK)) ||
+    (row.type === 'folder' && e.dataTransfer.types.includes(DRAG_PLAYLIST))
+
+  const onDrop = (e: DragEvent) => {
+    setDropping(false)
+    if (!accepts(e)) return
+    e.preventDefault()
+    const lib = useLibrary.getState()
+    const track = e.dataTransfer.getData(DRAG_TRACK)
+    const playlist = e.dataTransfer.getData(DRAG_PLAYLIST)
+    if (track && row.type === 'liked') {
+      if (lib.liked.some((l) => l.id === track)) toast('Bài này đã có trong Bài hát đã thích')
+      else {
+        lib.toggleLike(track)
+        toast('Đã thêm vào Bài hát đã thích')
+      }
+    } else if (track && row.type === 'playlist') {
+      const n = lib.addManyToPlaylist(row.id, [track])
+      toast(n ? `Đã thêm "${getTrack(track)?.title ?? 'bài hát'}" vào ${row.title}` : `Bài này đã có trong ${row.title}`)
+    } else if (playlist && row.type === 'folder') {
+      lib.moveToFolder(playlist, row.id)
+      toast(`Đã chuyển vào ${row.title}`)
+    }
+  }
+
   return (
     <NavLink
-      to={to}
-      title={title}
+      to={row.to}
+      title={row.title}
+      draggable={row.type === 'playlist'}
+      onDragStart={(e) => {
+        if (row.type !== 'playlist') return
+        e.dataTransfer.setData(DRAG_PLAYLIST, row.id)
+        e.dataTransfer.setData('text/plain', row.title)
+        e.dataTransfer.effectAllowed = 'move'
+      }}
+      onDragOver={(e) => {
+        if (!accepts(e)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = row.type === 'folder' ? 'move' : 'copy'
+        if (!dropping) setDropping(true)
+      }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={onDrop}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        onMenu(e.clientX, e.clientY, row.key)
+      }}
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-xl p-2 transition ${isActive ? 'bg-white/[0.09]' : 'hover:bg-white/[0.05]'}`
+        `flex items-center gap-3 rounded-xl p-2 transition ${
+          dropping ? 'bg-accent/15 ring-2 ring-accent' : isActive ? 'bg-white/[0.09]' : 'hover:bg-white/[0.05]'
+        }`
       }
     >
-      <span className="shrink-0 overflow-hidden rounded-lg shadow-md">{cover}</span>
+      <span className={`shrink-0 overflow-hidden shadow-md ${row.type === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>{row.cover}</span>
       <div className={`min-w-0 flex-1 ${textCls}`}>
-        <div className={`truncate text-[14px] font-medium ${active ? 'text-accent' : ''}`}>{title}</div>
-        <div className="truncate text-[12px] text-subdued">{subtitle}</div>
+        <div className={`truncate text-[14px] font-medium ${active ? 'text-accent' : ''}`}>{row.title}</div>
+        <div className="flex items-center gap-1 truncate text-[12px] text-subdued">
+          {pinned && <Pin size={12} className="shrink-0 rotate-45 fill-accent text-accent" aria-label="Đã ghim" />}
+          <span className="truncate">{row.subtitle}</span>
+        </div>
       </div>
       {playing && <Volume2 size={15} className={`shrink-0 text-accent ${textCls}`} />}
     </NavLink>

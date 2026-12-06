@@ -111,6 +111,10 @@ export function PlaylistCover({ playlist, className = '' }: { playlist: Playlist
   const tracks = useTracks(playlist.tracks.map((t) => t.id))
   const distinct = [...new Map(tracks.map((t) => [t.albumId ?? t.id, t])).values()]
 
+  if (playlist.image) {
+    return <img src={playlist.image} alt="" draggable={false} className={`shrink-0 rounded object-cover ${className}`} />
+  }
+
   if (!tracks.length) {
     return (
       <div className={`@container flex shrink-0 items-center justify-center rounded bg-[#1d1d27] ${className}`}>

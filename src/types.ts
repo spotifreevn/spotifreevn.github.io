@@ -71,7 +71,20 @@ export interface Playlist {
   tracks: PlaylistEntry[]
   createdAt: number
   cover: CoverSpec
+  /** Picture the user chose (small JPEG data URL), instead of the song covers. */
+  image?: string
 }
+
+/** A folder in the library that groups playlists, like Spotify's. */
+export interface Folder {
+  id: string
+  name: string
+  playlistIds: string[]
+  createdAt: number
+}
+
+/** What a library row is: "playlist:<id>", "album:<id>", "artist:<id>", "folder:<id>" or "liked". */
+export type LibraryKey = string
 
 export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search'
 

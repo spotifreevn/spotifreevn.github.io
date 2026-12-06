@@ -15,6 +15,7 @@ import AlbumPage from './pages/Album'
 import ArtistPage from './pages/Artist'
 import GenrePage from './pages/Genre'
 import Home from './pages/Home'
+import FolderPage from './pages/Folder'
 import Liked from './pages/Liked'
 import LocalFiles from './pages/LocalFiles'
 import NotFound from './pages/NotFound'
@@ -89,6 +90,7 @@ export default function App() {
               <Route path="/album/:id" element={<AlbumPage />} />
               <Route path="/artist/:id" element={<ArtistPage />} />
               <Route path="/playlist/:id" element={<PlaylistPage />} />
+              <Route path="/folder/:id" element={<FolderPage />} />
               <Route path="/genre/:id" element={<GenrePage />} />
               <Route path="/collection/tracks" element={<Liked />} />
               <Route path="/local" element={<LocalFiles />} />

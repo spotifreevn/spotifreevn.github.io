@@ -10,6 +10,7 @@ export function PageHeader({
   meta,
   backdrop,
   onTitleClick,
+  titleNode,
 }: {
   color: string
   cover: ReactNode
@@ -19,6 +20,8 @@ export function PageHeader({
   /** Image blurred behind the header. */
   backdrop?: string
   onTitleClick?: () => void
+  /** Replaces the title, e.g. with a box to rename it. */
+  titleNode?: ReactNode
 }) {
   useHeaderColor(color)
   const size =
@@ -48,12 +51,14 @@ export function PageHeader({
           <span className="inline-block rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
             {kind}
           </span>
+          {titleNode ?? (
           <h1
             onClick={onTitleClick}
             className={`my-3 line-clamp-2 leading-[1.02] font-black tracking-[-0.04em] title-shadow ${size} ${onTitleClick ? 'cursor-pointer' : ''}`}
           >
             {title}
           </h1>
+          )}
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-white/85">{meta}</div>
         </div>
       </div>

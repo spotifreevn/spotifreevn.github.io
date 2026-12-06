@@ -1,5 +1,5 @@
-import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ImagePlus, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useLibrary } from '../store/library'
 import { useUi } from '../store/ui'
 import { PlaylistCover } from './Cover'
@@ -23,11 +23,17 @@ export function EditPlaylistModal() {
   const playlist = useLibrary((s) => s.playlists.find((p) => p.id === id))
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  /** undefined: keep the current picture; '': remove it; otherwise the new one. */
+  const [image, setImage] = useState<string | undefined>(undefined)
+  const [imgError, setImgError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (playlist) {
       setName(playlist.name)
       setDescription(playlist.description)
+      setImage(undefined)
+      setImgError('')
     }
     // Only reset the form when a different playlist is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,6 +55,7 @@ export function EditPlaylistModal() {
     useLibrary.getState().updatePlaylist(playlist.id, {
       name: name.trim() || playlist.name,
       description: description.trim(),
+      ...(image !== undefined ? { image: image || undefined } : {}),
     })
     close()
   }
@@ -70,7 +77,47 @@ export function EditPlaylistModal() {
           </button>
         </div>
         <div className="flex gap-4">
-          <PlaylistCover playlist={playlist} className="h-44 w-44 shadow-lg" />
+          <div className="group relative h-44 w-44 shrink-0">
+            <PlaylistCover
+              playlist={image === undefined ? playlist : { ...playlist, image: image || undefined }}
+              className="h-44 w-44 shadow-lg"
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded bg-black/60 text-sm font-semibold opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+            >
+              <ImagePlus size={36} /> Chọn ảnh
+            </button>
+            {(image || (image === undefined && playlist.image)) && (
+              <button
+                type="button"
+                aria-label="Xóa ảnh"
+                title="Xóa ảnh"
+                onClick={() => setImage('')}
+                className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black focus-visible:opacity-100"
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (!f) return
+                try {
+                  setImage(await squareJpeg(f))
+                  setImgError('')
+                } catch {
+                  setImgError('Không đọc được ảnh này. Thử ảnh JPG hoặc PNG khác.')
+                }
+              }}
+            />
+          </div>
           <div className="flex flex-1 flex-col gap-3">
             <input
               autoFocus
@@ -89,6 +136,10 @@ export function EditPlaylistModal() {
             />
           </div>
         </div>
+        {imgError && <p className="mt-3 text-sm text-red-300">{imgError}</p>}
+        <p className="mt-4 text-[11px] leading-relaxed text-subdued">
+          Ảnh được thu nhỏ thành hình vuông và lưu cùng thư viện của bạn (cả trong tài khoản nếu đã đăng nhập).
+        </p>
         <div className="mt-5 flex justify-end">
           <button
             type="submit"
@@ -100,4 +151,27 @@ export function EditPlaylistModal() {
       </form>
     </div>
   )
+}
+
+/** A picture cut to a centered square and shrunk to a small JPEG, so it fits in the synced library. */
+function squareJpeg(file: File, size = 320) {
+  return new Promise<string>((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight)
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const ctx = canvas.getContext('2d')
+      if (!ctx || !side) return reject(new Error('image'))
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('image'))
+    }
+    img.src = url
+  })
 }

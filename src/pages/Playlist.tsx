@@ -1,6 +1,8 @@
-import { Ellipsis, Pencil, Search, Trash2, X } from 'lucide-react'
+import { Ellipsis, Folder, Pencil, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
+import { useLibraryMenu } from '../components/LibraryMenu'
+import { displayName, useAuth } from '../store/auth'
 import { PlayButton } from '../components/Buttons'
 import { Cover, PlaylistCover } from '../components/Cover'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
@@ -8,7 +10,7 @@ import { TrackList } from '../components/TrackList'
 import { tracks as catalogTracks } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
 import { formatTotal, normalize } from '../lib/format'
-import { useLibrary } from '../store/library'
+import { folderOf, useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { getTrack, useTrackStore } from '../store/tracks'
 import { toast, useUi } from '../store/ui'
@@ -17,12 +19,14 @@ import NotFound from './NotFound'
 
 export default function PlaylistPage() {
   const { id = '' } = useParams()
-  const navigate = useNavigate()
   const playlist = useLibrary((s) => s.playlists.find((p) => p.id === id))
+  const folder = useLibrary((s) => folderOf(s.folders, id))
+  const user = useAuth((s) => s.user)
+  const { open: openMenu, element: menu } = useLibraryMenu()
+  const [adderOpen, setAdderOpen] = useState<number>(0)
   const local = useTrackStore((s) => s.local)
   const durations = useTrackStore((s) => s.durations)
   const { playing } = useContextState('playlist', id)
-  const [menuOpen, setMenuOpen] = useState(false)
 
   const rows = useMemo(
     () =>
@@ -44,12 +48,6 @@ export default function PlaylistPage() {
   const context = { type: 'playlist' as const, id, name: playlist.name }
   const edit = () => useUi.setState({ editingPlaylistId: id })
 
-  const remove = () => {
-    if (!confirm(`Xóa "${playlist.name}" khỏi Thư viện?`)) return
-    useLibrary.getState().deletePlaylist(id)
-    toast('Đã xóa khỏi Thư viện')
-    navigate('/')
-  }
 
   return (
     <div className="pb-10">
@@ -71,7 +69,20 @@ export default function PlaylistPage() {
         meta={
           <>
             {playlist.description && <div className="mb-1 w-full text-subdued">{playlist.description}</div>}
-            <span className="font-bold text-white">Bạn</span>
+            <span className="flex items-center gap-2 font-bold text-white">
+              <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-[#04130d] uppercase">
+                {[...(displayName(user) || 'B')][0]}
+              </span>
+              {displayName(user) || 'Bạn'}
+            </span>
+            {folder && (
+              <>
+                <Dot />
+                <Link to={`/folder/${folder.id}`} className="flex items-center gap-1 hover:underline">
+                  <Folder size={14} /> {folder.name}
+                </Link>
+              </>
+            )}
             {rows.length > 0 && (
               <>
                 <Dot />
@@ -91,48 +102,44 @@ export default function PlaylistPage() {
             onClick={() => usePlayer.getState().playContextOrToggle(rows.map((r) => r.track.id), context)}
           />
         )}
-        <div className="relative">
-          <button
-            aria-label="Tùy chọn khác"
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="text-subdued transition hover:scale-105 hover:text-white"
-          >
-            <Ellipsis size={32} />
-          </button>
-          {menuOpen && (
-            <div
-              className="absolute top-10 left-0 z-30 w-56 rounded-xl bg-[#1d1d27] p-1.5 text-sm shadow-2xl ring-1 ring-white/10"
-              onMouseLeave={() => setMenuOpen(false)}
-            >
-              <button
-                onClick={() => {
-                  setMenuOpen(false)
-                  edit()
-                }}
-                className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 hover:bg-white/10"
-              >
-                <Pencil size={16} /> Sửa thông tin chi tiết
-              </button>
-              <button
-                onClick={remove}
-                className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 hover:bg-white/10"
-              >
-                <Trash2 size={16} /> Xóa
-              </button>
-            </div>
-          )}
-        </div>
+        <button
+          aria-label="Tùy chọn khác"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            openMenu(r.left, r.bottom + 6, `playlist:${id}`)
+          }}
+          className="text-subdued transition hover:scale-105 hover:text-white"
+        >
+          <Ellipsis size={32} />
+        </button>
       </ActionBar>
+
+      {/* Spotify's shortcuts under a new playlist. */}
+      <div className="-mt-1 mb-4 flex flex-wrap gap-2 px-4 md:px-7">
+        <button
+          onClick={() => setAdderOpen((n) => n + 1)}
+          className="flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15"
+        >
+          <Plus size={17} /> Thêm
+        </button>
+        <button
+          onClick={edit}
+          className="flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15"
+        >
+          <Pencil size={15} /> Tên và thông tin chi tiết
+        </button>
+      </div>
 
       {rows.length > 0 && <TrackList rows={rows} context={context} showAddedAt playlistId={id} />}
 
-      <PlaylistAdder playlist={playlist} startOpen={rows.length === 0} />
+      <PlaylistAdder playlist={playlist} startOpen={rows.length === 0} openSignal={adderOpen} />
+      {menu}
     </div>
   )
 }
 
 /** "Let's find something for your playlist" search box. */
-function PlaylistAdder({ playlist, startOpen }: { playlist: Playlist; startOpen: boolean }) {
+function PlaylistAdder({ playlist, startOpen, openSignal }: { playlist: Playlist; startOpen: boolean; openSignal: number }) {
   const [open, setOpen] = useState(startOpen)
   const [q, setQ] = useState('')
   const local = useTrackStore((s) => s.local)
@@ -140,6 +147,15 @@ function PlaylistAdder({ playlist, startOpen }: { playlist: Playlist; startOpen:
   const inPlaylist = new Set(playlist.tracks.map((t) => t.id))
 
   useEffect(() => setOpen(startOpen), [playlist.id, startOpen])
+  // "+ Thêm": open the search box and jump to it.
+  useEffect(() => {
+    if (!openSignal) return
+    setOpen(true)
+    requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+  }, [openSignal])
 
   if (!open) {
     return (
@@ -162,14 +178,14 @@ function PlaylistAdder({ playlist, startOpen }: { playlist: Playlist; startOpen:
       <div className="flex items-start justify-between">
         <div>
           <h2 className="text-2xl font-bold">Hãy cùng tìm nội dung cho danh sách phát của bạn</h2>
-          <div className="relative mt-4 w-full max-w-sm">
-            <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 text-subdued" />
+          <div className="relative mt-4 w-full max-w-xl">
+            <Search size={18} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-subdued" />
             <input
               ref={inputRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm bài hát"
-              className="h-10 w-full rounded bg-white/10 pr-3 pl-10 text-sm outline-none placeholder:text-subdued focus:ring-1 focus:ring-white/50"
+              placeholder="Tìm bài hát, nghệ sĩ, album"
+              className="h-11 w-full rounded-xl bg-white/[0.08] pr-3 pl-11 text-[15px] ring-1 ring-white/10 outline-none placeholder:text-subdued focus:ring-2 focus:ring-accent"
             />
           </div>
         </div>

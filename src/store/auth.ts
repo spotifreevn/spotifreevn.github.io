@@ -32,7 +32,7 @@ export const displayName = (u: User | null) =>
 
 type LibraryData = Pick<
   ReturnType<typeof useLibrary.getState>,
-  'liked' | 'playlists' | 'savedAlbums' | 'followedArtists' | 'recent'
+  'liked' | 'playlists' | 'savedAlbums' | 'followedArtists' | 'recent' | 'folders' | 'pinned' | 'addedAt'
 >
 
 /** Which account the library in this browser belongs to (null: a guest's). */
@@ -53,7 +53,16 @@ const setOwner = (id: string | null) => {
   }
 }
 
-const EMPTY: LibraryData = { liked: [], playlists: [], savedAlbums: [], followedArtists: [], recent: [] }
+const EMPTY: LibraryData = {
+  liked: [],
+  playlists: [],
+  savedAlbums: [],
+  followedArtists: [],
+  recent: [],
+  folders: [],
+  pinned: ['liked'],
+  addedAt: {},
+}
 
 const pick = (s: LibraryData): LibraryData => ({
   liked: s.liked,
@@ -61,6 +70,9 @@ const pick = (s: LibraryData): LibraryData => ({
   savedAlbums: s.savedAlbums,
   followedArtists: s.followedArtists,
   recent: s.recent,
+  folders: s.folders,
+  pinned: s.pinned,
+  addedAt: s.addedAt,
 })
 
 /** Remote data, with anything missing or malformed replaced by empty lists. */
@@ -73,6 +85,10 @@ const clean = (d: unknown): LibraryData => {
     savedAlbums: arr(o.savedAlbums),
     followedArtists: arr(o.followedArtists),
     recent: arr(o.recent),
+    folders: arr(o.folders),
+    // Accounts saved before pins existed start with "Bài hát đã thích" pinned.
+    pinned: Array.isArray(o.pinned) ? o.pinned : ['liked'],
+    addedAt: o.addedAt && typeof o.addedAt === 'object' ? o.addedAt : {},
   }
 }
 
@@ -88,6 +104,9 @@ const merge = (account: LibraryData, guest: LibraryData): LibraryData => ({
   savedAlbums: unionBy(account.savedAlbums, guest.savedAlbums, (x) => x),
   followedArtists: unionBy(account.followedArtists, guest.followedArtists, (x) => x),
   recent: unionBy(guest.recent, account.recent, (r) => r.type + ':' + r.id).slice(0, 12),
+  folders: unionBy(account.folders, guest.folders, (f) => f.id),
+  pinned: unionBy(account.pinned, guest.pinned, (x) => x),
+  addedAt: { ...guest.addedAt, ...account.addedAt },
 })
 
 let userId: string | null = null

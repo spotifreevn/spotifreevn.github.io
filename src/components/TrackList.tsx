@@ -1,6 +1,7 @@
 import { Clock3, Ellipsis, Pause, Play } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { DRAG_TRACK } from '../lib/drag'
 import { formatDate, formatTime } from '../lib/format'
 import { formatPlays, usePlaysAdded } from '../lib/plays'
 import { useIsMobile } from '../lib/platform'
@@ -218,6 +219,13 @@ const Row = memo(function Row({
 
   return (
     <div
+      draggable
+      onDragStart={(e) => {
+        // Drop on a playlist (or Bài hát đã thích) in the library to add it.
+        e.dataTransfer.setData(DRAG_TRACK, t.id)
+        e.dataTransfer.setData('text/plain', `${t.title} – ${t.artistName}`)
+        e.dataTransfer.effectAllowed = 'copy'
+      }}
       onDoubleClick={() => onPlay(i)}
       onContextMenu={(e) => {
         e.preventDefault()
