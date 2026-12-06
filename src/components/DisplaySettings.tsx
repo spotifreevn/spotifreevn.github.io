@@ -1,6 +1,8 @@
-import { Settings2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { useSettings, type TextSize } from '../store/settings'
+import { ChevronRight, Settings2, X } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
+import { canSetVolume } from '../lib/platform'
+import { CROSSFADE_DEFAULT, CROSSFADE_STEPS, useSettings, type TextSize } from '../store/settings'
 
 const SIZES: { id: TextSize; label: string; sample: string }[] = [
   { id: 'small', label: 'Nhỏ', sample: 'text-[13px]' },
@@ -18,7 +20,7 @@ const SHORTCUTS: [string, string][] = [
   ['?', 'Mở bảng này'],
 ]
 
-/** Settings button in the top bar: opens display settings (text size, contrast, motion) and the shortcut list. */
+/** Settings button in the top bar: quick settings (playback, display) and the shortcut list. */
 export function DisplaySettingsButton() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -46,10 +48,10 @@ export function DisplaySettingsButton() {
   return (
     <div ref={ref} className="relative shrink-0">
       <button
-        aria-label="Cài đặt hiển thị"
+        aria-label="Cài đặt nhanh"
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Cài đặt hiển thị (?)"
+        title="Cài đặt nhanh (?)"
         onClick={() => setOpen(!open)}
         className={`flex h-10 w-10 items-center justify-center rounded-full transition ${
           open ? 'bg-white text-black' : 'bg-black/40 text-white hover:bg-black/60'
@@ -61,11 +63,11 @@ export function DisplaySettingsButton() {
       {open && (
         <div
           role="dialog"
-          aria-label="Cài đặt hiển thị"
+          aria-label="Cài đặt nhanh"
           className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-3xl bg-elevated p-5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:absolute md:inset-x-auto md:top-12 md:right-0 md:w-[380px]"
         >
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-extrabold tracking-tight">Cài đặt hiển thị</h2>
+            <h2 className="text-lg font-extrabold tracking-tight">Cài đặt nhanh</h2>
             <button
               aria-label="Đóng"
               onClick={() => setOpen(false)}
@@ -75,9 +77,20 @@ export function DisplaySettingsButton() {
             </button>
           </div>
 
+          <div className="mb-1 text-xs font-bold tracking-[0.14em] text-subdued uppercase">Phát nhạc</div>
+          <PlaybackControls />
+          <div className="mt-5 mb-3 text-xs font-bold tracking-[0.14em] text-subdued uppercase">Hiển thị</div>
           <DisplayControls />
-          <div className="mt-5 mb-2 text-sm font-bold">Phím tắt</div>
+          <div className="mt-5 mb-2 text-xs font-bold tracking-[0.14em] text-subdued uppercase">Phím tắt</div>
           <ShortcutList />
+          <Link
+            to="/settings"
+            onClick={() => setOpen(false)}
+            className="mt-5 flex h-11 items-center justify-between rounded-2xl bg-white/[0.06] px-4 text-sm font-bold transition hover:bg-white/[0.1]"
+          >
+            Tất cả cài đặt
+            <ChevronRight size={18} className="text-subdued" />
+          </Link>
         </div>
       )}
     </div>
@@ -168,5 +181,89 @@ export function ShortcutList() {
         </div>
       ))}
     </dl>
+  )
+}
+
+/** Phát nhạc: Tự động phát, then Chuyển tiếp bài hát (in the quick settings and on the Cài đặt page). */
+export function PlaybackControls() {
+  const { autoplay, set } = useSettings()
+  return (
+    <>
+      <Toggle
+        label="Tự động phát"
+        hint="Hết danh sách thì tự phát tiếp các bài tương tự, nhạc không bị dừng"
+        checked={autoplay}
+        onChange={(v) => set({ autoplay: v })}
+      />
+      <TransitionSettings />
+    </>
+  )
+}
+
+/** Cài đặt → Phát nhạc → Chuyển tiếp bài hát: crossfade on/off and length, plus gapless. */
+function TransitionSettings() {
+  const { crossfadeOn, crossfade, gapless, set } = useSettings()
+  const step = Math.max(0, CROSSFADE_STEPS.indexOf(crossfade))
+  const isDefault = crossfadeOn && crossfade === CROSSFADE_DEFAULT && gapless
+  if (!canSetVolume)
+    return (
+      <div className="mt-4 border-t border-white/[0.06] pt-4">
+        <div className="text-sm font-bold">Chuyển tiếp bài hát</div>
+        <p className="mt-0.5 text-xs leading-snug text-subdued">
+          iPhone và iPad không cho ứng dụng web chỉnh âm lượng từng bài, nên chưa hòa trộn được hai bài. Nhạc vẫn tự chuyển bài như thường.
+        </p>
+      </div>
+    )
+  return (
+    <div className="mt-4 border-t border-white/[0.06] pt-3">
+      <Toggle
+        label="Chuyển tiếp bài hát"
+        hint="Tự động hòa trộn âm thanh giữa hai bài hát để mang lại trải nghiệm nghe nhạc liền mạch."
+        checked={crossfadeOn}
+        onChange={(v) => set({ crossfadeOn: v })}
+      />
+      <div className={`px-1 pb-1 transition-opacity ${crossfadeOn ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!crossfadeOn}>
+        <div className="mt-1 flex items-center gap-3">
+          <span className="w-9 text-xs font-semibold text-subdued tabular-nums">1 giây</span>
+          <input
+            type="range"
+            aria-label="Thời gian chuyển tiếp"
+            aria-valuetext={`${crossfade} giây`}
+            min={0}
+            max={CROSSFADE_STEPS.length - 1}
+            step={1}
+            value={step}
+            disabled={!crossfadeOn}
+            onChange={(e) => set({ crossfade: CROSSFADE_STEPS[Number(e.target.value)] })}
+            className="range brand flex-1"
+            style={{ '--val': `${(step / (CROSSFADE_STEPS.length - 1)) * 100}%` } as CSSProperties}
+          />
+          <span className="w-12 text-right text-xs font-semibold text-subdued tabular-nums">12 giây</span>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-sm">
+            Hòa trộn trong <b className="text-accent tabular-nums">{crossfade} giây</b>
+          </span>
+          <button
+            type="button"
+            disabled={isDefault}
+            onClick={() => set({ crossfadeOn: true, crossfade: CROSSFADE_DEFAULT, gapless: true })}
+            className="rounded-full px-3 py-1.5 text-xs font-bold text-white/80 ring-1 ring-white/15 transition enabled:hover:bg-white/[0.08] enabled:hover:text-white disabled:opacity-40"
+          >
+            Khôi phục mặc định
+          </button>
+        </div>
+      </div>
+      <Toggle
+        label="Phát liền mạch (gapless)"
+        hint={
+          crossfadeOn
+            ? 'Dùng khi bài quá ngắn để hòa trộn: bài sau vào ngay, không có khoảng lặng.'
+            : 'Bài sau được tải sẵn và vào ngay khi bài trước hết, không có khoảng lặng, không chồng tiếng.'
+        }
+        checked={gapless}
+        onChange={(v) => set({ gapless: v })}
+      />
+    </div>
   )
 }
