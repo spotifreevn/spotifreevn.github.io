@@ -1,3 +1,4 @@
+import { artistNames } from '../components/ArtistLinks'
 import { Pause, Play, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -121,7 +122,7 @@ function QueueRow({
         <Cover spec={t.cover} className="h-10 w-10" />
         <div className="min-w-0">
           <div className={`truncate ${current ? 'text-accent' : ''}`}>{t.title}</div>
-          <div className="truncate text-sm text-subdued">{t.artistName}</div>
+          <div className="truncate text-sm text-subdued">{artistNames(t)}</div>
         </div>
       </div>
       <div className="truncate text-sm text-subdued">{t.albumTitle ?? (t.local ? 'Tệp cục bộ' : '')}</div>

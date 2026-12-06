@@ -6,6 +6,7 @@ import { useIsMobile } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
 import { ensureDurations, useDuration } from '../store/tracks'
 import type { PlayContext, Track } from '../types'
+import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { TrackMenu, type MenuState } from './TrackMenu'
@@ -161,7 +162,7 @@ function MobileRow({
           {playing && <Equalizer />}
           <span className="truncate">{track.title}</span>
         </div>
-        <div className="truncate text-sm text-subdued">{track.artistName}</div>
+        <div className="truncate text-sm text-subdued">{artistNames(track)}</div>
       </div>
       <button
         aria-label="Tùy chọn khác"
@@ -234,13 +235,7 @@ const Row = memo(function Row({
           <div className={`truncate ${active ? 'text-accent' : 'text-white'}`}>{t.title}</div>
           {showArtist && (
             <div className="truncate text-sm text-subdued">
-              {t.artistId ? (
-                <Link to={`/artist/${t.artistId}`} className="hover:text-white hover:underline">
-                  {t.artistName}
-                </Link>
-              ) : (
-                t.artistName
-              )}
+              <ArtistLinks track={t} />
             </div>
           )}
         </div>

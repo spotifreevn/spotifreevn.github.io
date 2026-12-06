@@ -23,6 +23,7 @@ import { canSetVolume } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
+import { ArtistLinks } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { RangeSlider } from './RangeSlider'
@@ -65,13 +66,7 @@ export function PlayerBar() {
                 <AdNotice />
               ) : (
                 <div className="truncate text-xs text-subdued">
-                  {track.artistId ? (
-                    <Link to={`/artist/${track.artistId}`} className="hover:text-white hover:underline">
-                      {track.artistName}
-                    </Link>
-                  ) : (
-                    track.artistName
-                  )}
+                  <ArtistLinks track={track} />
                 </div>
               )}
             </div>

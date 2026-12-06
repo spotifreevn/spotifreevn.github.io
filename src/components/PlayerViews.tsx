@@ -7,6 +7,7 @@ import { usePlayer, useProgress } from '../store/player'
 import { isElectron } from '../lib/platform'
 import { useDuration, useTrack } from '../store/tracks'
 import { toast, useUi } from '../store/ui'
+import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { AdNotice } from './PlayerBar'
@@ -99,7 +100,9 @@ export function FullscreenView() {
           <h1 className="mt-3 line-clamp-2 text-5xl leading-tight font-extrabold tracking-tight xl:text-7xl">
             {track.title}
           </h1>
-          <div className="mt-3 text-2xl text-white/80">{track.artistName}</div>
+          <div className="mt-3 text-2xl text-white/80">
+            <ArtistLinks track={track} className="hover:text-white hover:underline" />
+          </div>
           {waiting && <AdNotice className="mt-3 text-sm" />}
         </div>
         {showVideo && (
@@ -204,7 +207,7 @@ function MiniPlayerWindow() {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate font-bold">{track.title}</div>
-          {waiting ? <AdNotice /> : <div className="truncate text-sm text-white/70">{track.artistName}</div>}
+          {waiting ? <AdNotice /> : <div className="truncate text-sm text-white/70">{artistNames(track)}</div>}
         </div>
         <LikeButton trackId={track.id} size={20} />
       </div>

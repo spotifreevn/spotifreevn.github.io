@@ -13,12 +13,13 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
 import { usePlayer, useProgress } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
+import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { AdNotice } from './PlayerBar'
@@ -79,7 +80,7 @@ export function MiniPlayer() {
         <Cover spec={track.cover} eager className="h-11 w-11 rounded-xl" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{track.title}</div>
-          {waiting ? <AdNotice /> : <div className="truncate text-xs text-white/70">{track.artistName}</div>}
+          {waiting ? <AdNotice /> : <div className="truncate text-xs text-white/70">{artistNames(track)}</div>}
         </div>
         <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-4 pr-1">
           <LikeButton trackId={track.id} size={22} />
@@ -159,7 +160,7 @@ export function FullPlayer() {
         <div className="min-w-0">
           <div className="truncate text-2xl font-bold">{track.title}</div>
           <div className="truncate text-white/70">
-            {track.artistId ? <Link to={`/artist/${track.artistId}`}>{track.artistName}</Link> : track.artistName}
+            <ArtistLinks track={track} className="" />
           </div>
           {waiting && <AdNotice className="mt-1" />}
         </div>

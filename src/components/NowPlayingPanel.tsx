@@ -6,6 +6,7 @@ import { useLibrary } from '../store/library'
 import { usePlayer, useProgress, useUpNext } from '../store/player'
 import { useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
+import { ArtistLinks } from './ArtistLinks'
 import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
 import { VideoSlot } from './Video'
@@ -52,7 +53,9 @@ export function NowPlayingPanel() {
             ) : (
               <div className="truncate text-2xl font-black tracking-[-0.03em]">{track.title}</div>
             )}
-            <div className="truncate text-subdued">{track.artistName}</div>
+            <div className="truncate text-subdued">
+              <ArtistLinks track={track} />
+            </div>
           </div>
           <LikeButton trackId={track.id} size={22} />
         </div>
