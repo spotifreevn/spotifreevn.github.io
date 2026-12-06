@@ -1,4 +1,4 @@
-import { ImagePlus, Trash2, X } from 'lucide-react'
+import { ImagePlus, Trash2, X, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLibrary } from '../store/library'
 import { useUi } from '../store/ui'
@@ -11,9 +11,29 @@ export function Toast() {
     <div
       key={t.id}
       role="status"
-      className="toast fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black shadow-[0_12px_40px_rgba(0,0,0,0.5)]"
+      className={`toast fixed bottom-28 left-1/2 z-[60] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center overflow-hidden rounded-full bg-white text-sm font-semibold text-black shadow-[0_12px_40px_rgba(0,0,0,0.5)] ${
+        t.action ? 'gap-3 py-1.5 pr-1.5 pl-5' : 'px-5 py-2.5'
+      }`}
     >
-      {t.msg}
+      <span className="truncate">{t.msg}</span>
+      {t.action && (
+        <button
+          onClick={() => {
+            t.action!.run()
+            useUi.setState({ toast: null })
+          }}
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-black px-3.5 py-1.5 text-[13px] font-bold text-white transition hover:bg-black/80"
+        >
+          <RotateCcw size={14} /> {t.action.label}
+        </button>
+      )}
+      {t.action && (
+        <span
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-accent"
+          style={{ animation: `toast-time ${t.duration}ms linear forwards` }}
+        />
+      )}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import {
   Disc3,
+  FolderClosed,
   LogOut,
   FolderInput,
   FolderPlus,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router'
+import { deleteFolderUndoable, deletePlaylistUndoable } from '../lib/undo'
 import { albumById, artistById } from '../data/catalog'
 import { blendName, leaveBlend, mixBlend, useBlends } from '../store/blends'
 import { useAuth } from '../store/auth'
@@ -26,7 +28,10 @@ import { getTrack } from '../store/tracks'
 import { toast, useUi } from '../store/ui'
 import type { LibraryKey } from '../types'
 import { artistNames } from './ArtistLinks'
+import { BlendCover } from './BlendCover'
+import { confirmDialog } from './ConfirmDialog'
 import { ContextMenu, type MenuItem } from './ContextMenu'
+import { PlaylistCover } from './Cover'
 
 const SITE = 'https://spotifreevn.github.io'
 
@@ -159,11 +164,31 @@ export function useLibraryMenu() {
           label: 'Xóa',
           icon: <Trash2 size={18} />,
           danger: true,
-          onSelect: () => {
-            if (!confirm(`Xóa "${p.name}" khỏi Thư viện?`)) return
-            useLibrary.getState().deletePlaylist(id)
-            toast('Đã xóa khỏi Thư viện')
-            if (pathname === `/playlist/${id}`) navigate('/')
+          onSelect: async () => {
+            const n = p.tracks.length
+            const ok = await confirmDialog({
+              title: 'Xóa danh sách phát?',
+              message: (
+                <>
+                  <b className="text-white">{p.name}</b> sẽ bị xóa khỏi Thư viện của bạn.
+                </>
+              ),
+              cover: <PlaylistCover playlist={p} className="h-full w-full" />,
+              details: [`${n} bài hát`, ...(inFolder ? [`Trong thư mục ${inFolder.name}`] : []), ...(pinned ? ['Đang ghim'] : [])],
+              confirmLabel: 'Xóa',
+              note: 'Bạn có thể hoàn tác ngay sau khi xóa',
+            })
+            if (!ok) return
+            const wasOpen = pathname === `/playlist/${id}`
+            const undo = deletePlaylistUndoable(id)
+            if (wasOpen) navigate('/')
+            toast(`Đã xóa "${p.name}"`, {
+              label: 'Hoàn tác',
+              run: () => {
+                undo()
+                if (wasOpen) navigate(`/playlist/${id}`)
+              },
+            })
           },
         },
         'divider',
@@ -242,11 +267,34 @@ export function useLibraryMenu() {
           label: 'Xóa thư mục',
           icon: <Trash2 size={18} />,
           danger: true,
-          onSelect: () => {
-            if (!confirm(`Xóa thư mục "${f.name}"? Các danh sách phát bên trong vẫn còn trong Thư viện.`)) return
-            useLibrary.getState().deleteFolder(id)
-            toast('Đã xóa thư mục')
-            if (pathname === `/folder/${id}`) navigate('/')
+          onSelect: async () => {
+            const ok = await confirmDialog({
+              title: 'Xóa thư mục?',
+              message: (
+                <>
+                  Thư mục <b className="text-white">{f.name}</b> sẽ bị xóa. Các danh sách phát bên trong vẫn ở lại Thư viện.
+                </>
+              ),
+              cover: (
+                <span className="flex h-full w-full items-center justify-center bg-white/[0.08] text-white/70">
+                  <FolderClosed size={40} />
+                </span>
+              ),
+              details: [`${f.playlistIds.length} danh sách phát`],
+              confirmLabel: 'Xóa thư mục',
+              note: 'Bạn có thể hoàn tác ngay sau khi xóa',
+            })
+            if (!ok) return
+            const wasOpen = pathname === `/folder/${id}`
+            const undo = deleteFolderUndoable(id)
+            if (wasOpen) navigate('/')
+            toast(`Đã xóa thư mục "${f.name}"`, {
+              label: 'Hoàn tác',
+              run: () => {
+                undo()
+                if (wasOpen) navigate(`/folder/${id}`)
+              },
+            })
           },
         },
         'divider',
@@ -329,8 +377,23 @@ export function useLibraryMenu() {
           label: mine ? 'Xóa Giai điệu chung' : 'Rời Giai điệu chung',
           icon: mine ? <Trash2 size={18} /> : <LogOut size={18} />,
           danger: true,
-          onSelect: () => {
-            if (!confirm(mine ? `Xóa "${blendName(b)}" cho tất cả thành viên?` : `Rời "${blendName(b)}"?`)) return
+          onSelect: async () => {
+            const ok = await confirmDialog({
+              title: mine ? 'Xóa Giai điệu chung?' : 'Rời Giai điệu chung?',
+              message: mine ? (
+                <>
+                  <b className="text-white">{blendName(b)}</b> sẽ bị xóa cho tất cả {b.members.length} thành viên. Không hoàn tác được.
+                </>
+              ) : (
+                <>
+                  Bạn sẽ rời <b className="text-white">{blendName(b)}</b>. Muốn quay lại thì nhờ bạn bè gửi lại link mời.
+                </>
+              ),
+              cover: <BlendCover big names={b.members.map((m) => m.name)} className="h-full w-full [&_span]:text-2xl" />,
+              details: [`${b.members.length} thành viên`],
+              confirmLabel: mine ? 'Xóa cho mọi người' : 'Rời',
+            })
+            if (!ok) return
             leaveBlend(b).then(
               () => {
                 toast(mine ? 'Đã xóa Giai điệu chung' : 'Đã rời Giai điệu chung')

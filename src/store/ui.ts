@@ -5,7 +5,7 @@ interface UiState {
   scrolled: boolean
   headerColor: string | null
   showNowPlaying: boolean
-  toast: { id: number; msg: string } | null
+  toast: { id: number; msg: string; action?: ToastAction; duration: number } | null
   editingPlaylistId: string | null
   /** Full-screen player on phones. */
   fullPlayerOpen: boolean
@@ -26,12 +26,19 @@ export const useUi = create<UiState>()(() => ({
   lyrics: true,
 }))
 
-export function toast(msg: string) {
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+
+/** Short message at the bottom; with an action (e.g. "Hoàn tác") it stays longer. */
+export function toast(msg: string, action?: ToastAction) {
   const id = Date.now() + Math.random()
-  useUi.setState({ toast: { id, msg } })
+  const duration = action ? 6000 : 2600
+  useUi.setState({ toast: { id, msg, action, duration } })
   setTimeout(() => {
     if (useUi.getState().toast?.id === id) useUi.setState({ toast: null })
-  }, 2600)
+  }, duration)
 }
 
 /** Lets a page tint the sticky top bar with its own color. */

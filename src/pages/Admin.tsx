@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { BadgeCheck, Check, Disc3, ImagePlus, Loader2, LogOut, Mic2, Music2, Pencil, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
 import { Logo } from '../components/Logo'
 import { VN_GENRES } from '../data/catalog'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
@@ -106,6 +107,7 @@ export default function AdminPage() {
 
   return (
     <div className="scroll-area h-full overflow-y-auto bg-canvas">
+      <ConfirmHost />
       <div className="mx-auto max-w-5xl px-4 py-6 md:px-8">
         <header className="mb-8 flex items-center justify-between gap-4">
           <Link to="/" aria-label="Về trang chủ Spotifree" className="flex items-center gap-3">
@@ -708,7 +710,17 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
   }
 
   const remove = async (a: DbArtist) => {
-    if (!confirm(`Xóa nghệ sĩ "${a.name}"?`)) return
+    const ok = await confirmDialog({
+      title: 'Xóa nghệ sĩ?',
+      message: (
+        <>
+          <b className="text-white">{a.name}</b> sẽ bị xóa cùng hình ảnh. Không hoàn tác được.
+        </>
+      ),
+      cover: a.image_url ? <img src={a.image_url} alt="" className="h-full w-full object-cover" /> : undefined,
+      confirmLabel: 'Xóa nghệ sĩ',
+    })
+    if (!ok) return
     const db = supabase!
     const { error } = await db.from('artists').delete().eq('id', a.id)
     if (error) return alert(error.message)
@@ -1195,7 +1207,18 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
   const albumTitle = new Map(albums.map((a) => [a.id, a.title]))
   const albumCover = new Map(albums.map((a) => [a.id, a.cover_url]))
   const remove = async (s: DbSong) => {
-    if (!confirm(`Xóa bài "${s.title}"? File nhạc cũng bị xóa.`)) return
+    const ok = await confirmDialog({
+      title: 'Xóa bài hát?',
+      message: (
+        <>
+          <b className="text-white">{s.title}</b> và file nhạc của bài sẽ bị xóa vĩnh viễn. Không hoàn tác được.
+        </>
+      ),
+      cover: s.cover_url ? <img src={s.cover_url} alt="" className="h-full w-full object-cover" /> : undefined,
+      details: [`${(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe`],
+      confirmLabel: 'Xóa bài hát',
+    })
+    if (!ok) return
     const db = supabase!
     await db.storage.from('audio').remove([s.audio_path])
     if (s.cover_path) await db.storage.from('images').remove([s.cover_path])
@@ -1239,7 +1262,17 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
   const [editing, setEditing] = useState<DbAlbum | null>(null)
   const owner = new Map(artists.map((a) => [a.id, a]))
   const remove = async (a: DbAlbum) => {
-    if (!confirm(`Xóa album "${a.title}"? Các bài hát trong album vẫn còn, thành đĩa đơn.`)) return
+    const ok = await confirmDialog({
+      title: 'Xóa album?',
+      message: (
+        <>
+          Album <b className="text-white">{a.title}</b> sẽ bị xóa. Các bài hát bên trong vẫn còn, thành đĩa đơn.
+        </>
+      ),
+      cover: a.cover_url ? <img src={a.cover_url} alt="" className="h-full w-full object-cover" /> : undefined,
+      confirmLabel: 'Xóa album',
+    })
+    if (!ok) return
     if (a.cover_path) await supabase!.storage.from('images').remove([a.cover_path])
     await supabase!.from('albums').delete().eq('id', a.id)
     await onDeleted()

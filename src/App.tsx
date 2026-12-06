@@ -8,6 +8,7 @@ import { TitleBar } from './components/TitleBar'
 import { isElectron, useIsMobile } from './lib/platform'
 import LibraryPage from './pages/LibraryPage'
 import { EditPlaylistModal, Toast } from './components/Overlays'
+import { ConfirmHost } from './components/ConfirmDialog'
 import { PlayerBar } from './components/PlayerBar'
 import { Sidebar } from './components/Sidebar'
 import { SiteFooter } from './components/SiteFooter'
@@ -118,6 +119,7 @@ export default function App() {
       <VideoDock />
       <FullscreenView />
       <Toast />
+      <ConfirmHost />
       <EditPlaylistModal />
     </div>
   )
