@@ -34,6 +34,12 @@ alter table public.artists add column if not exists image_path text;
 alter table public.artists drop column if exists kind;
 -- One artist per name (capital letters don't matter).
 create unique index if not exists artists_name_unique on public.artists (lower(name));
+-- Artist page like Spotify's: a wide cover photo at the top, an "about" text
+-- (Giới thiệu) and a "verified" tick.
+alter table public.artists add column if not exists banner_url text;
+alter table public.artists add column if not exists banner_path text;
+alter table public.artists add column if not exists bio text;
+alter table public.artists add column if not exists verified boolean not null default false;
 
 create table if not exists public.albums (
   id uuid primary key default gen_random_uuid(),
@@ -45,6 +51,9 @@ create table if not exists public.albums (
   genre text,
   created_at timestamptz not null default now()
 );
+-- Album, EP or single ("Đĩa đơn"), shown in the artist's discography.
+alter table public.albums add column if not exists type text not null default 'Album'
+  check (type in ('Album', 'EP', 'Đĩa đơn'));
 
 create table if not exists public.songs (
   id uuid primary key default gen_random_uuid(),
@@ -103,6 +112,44 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.count_play(uuid) from public;
 grant execute on function public.count_play(uuid) to anon, authenticated;
+
+-- Monthly listeners ("người nghe hằng tháng"): different people who played an
+-- artist in the last 28 days. A listener is a random id kept on the device
+-- (or the member's account id), never a name or an email. Nobody can read
+-- this table directly; the two functions below are the only way in.
+create table if not exists public.listens (
+  artist_id uuid not null references public.artists on delete cascade,
+  listener uuid not null,
+  day date not null default current_date,
+  primary key (artist_id, listener, day)
+);
+create index if not exists listens_day on public.listens (day);
+alter table public.listens enable row level security;
+
+-- One play: adds 1 to the song and remembers who listened to its artists today.
+create or replace function public.count_listen(song uuid, listener uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.songs set plays = plays + 1 where id = count_listen.song;
+  insert into public.listens (artist_id, listener)
+    select sa.artist_id, count_listen.listener from public.song_artists sa where sa.song_id = count_listen.song
+    on conflict do nothing;
+  -- Now and then, forget listens older than a month.
+  if random() < 0.02 then
+    delete from public.listens where day < current_date - 30;
+  end if;
+end $$;
+revoke all on function public.count_listen(uuid, uuid) from public;
+grant execute on function public.count_listen(uuid, uuid) to anon, authenticated;
+
+create or replace function public.monthly_listeners() returns table (artist_id uuid, listeners bigint)
+language sql stable security definer set search_path = public as $$
+  select l.artist_id, count(distinct l.listener) from public.listens l
+  where l.day > current_date - 28
+  group by l.artist_id
+$$;
+revoke all on function public.monthly_listeners() from public;
+grant execute on function public.monthly_listeners() to anon, authenticated;
 
 -- ---------- Members' libraries ----------
 -- One row per member: liked songs, playlists, saved albums, followed artists.

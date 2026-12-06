@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useAuth } from '../store/auth'
 import { usePlayer, useProgress } from '../store/player'
 import { supabase } from './supabase'
 
@@ -13,6 +14,28 @@ export const usePlaysAdded = create<Record<string, number>>()(() => ({}))
 
 /** "63.836.761" */
 export const formatPlays = (n: number) => n.toLocaleString('vi-VN')
+
+/** "719,5 N", "1,2 Tr": short numbers like Spotify's header. */
+export const formatCompact = (n: number) =>
+  n < 10000 ? formatPlays(n) : new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/**
+ * Who is listening, for "người nghe hằng tháng": the member's account id, or
+ * a random id kept on this device. Never a name or an email.
+ */
+function listenerId() {
+  const user = useAuth.getState().user?.id
+  if (user) return user
+  const key = 'spotifree-listener'
+  let id = localStorage.getItem(key)
+  if (!id || !UUID.test(id)) {
+    id = crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (Math.random() * 16) >> (+c / 4)).toString(16))
+    localStorage.setItem(key, id)
+  }
+  return id
+}
 
 const songId = (trackId: string | null) => /^db-([0-9a-f]{8}-[0-9a-f-]{27})$/.exec(trackId ?? '')?.[1]
 
@@ -47,8 +70,11 @@ export function initPlayCounts() {
     if (listened < Math.min(30, (s.duration || 60) / 2)) return
     counted = true
     const track = id!
-    void db.rpc('count_play', { song }).then(({ error }) => {
-      if (!error) usePlaysAdded.setState((p) => ({ ...p, [track]: (p[track] ?? 0) + 1 }))
+    const added = () => usePlaysAdded.setState((p) => ({ ...p, [track]: (p[track] ?? 0) + 1 }))
+    void db.rpc('count_listen', { song, listener: listenerId() }).then(({ error }) => {
+      if (!error) return added()
+      // The database doesn't have count_listen yet (setup.sql not run again): count the play only.
+      void db.rpc('count_play', { song }).then((r) => !r.error && added())
     })
   })
 }

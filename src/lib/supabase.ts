@@ -10,6 +10,11 @@ export interface DbArtist {
   name: string
   image_url: string | null
   image_path: string | null
+  /** Columns added later: missing until setup.sql has been run again. */
+  banner_url?: string | null
+  banner_path?: string | null
+  bio?: string | null
+  verified?: boolean
   created_at: string
 }
 export interface DbAlbum {
@@ -20,6 +25,8 @@ export interface DbAlbum {
   cover_path: string | null
   year: number | null
   genre: string | null
+  /** 'Album' | 'EP' | 'Đĩa đơn'; missing before the column was added. */
+  type?: string | null
   created_at: string
 }
 export interface DbSong {

@@ -10,6 +10,7 @@ import LibraryPage from './pages/LibraryPage'
 import { EditPlaylistModal, Toast } from './components/Overlays'
 import { PlayerBar } from './components/PlayerBar'
 import { Sidebar } from './components/Sidebar'
+import { SiteFooter } from './components/SiteFooter'
 import { TopBar } from './components/TopBar'
 import AlbumPage from './pages/Album'
 import ArtistPage from './pages/Artist'
@@ -98,6 +99,7 @@ export default function App() {
               <Route path="/library" element={<LibraryPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            <SiteFooter />
           </div>
         </main>
         {!mobile && showNowPlaying && hasTrack && <NowPlayingPanel />}

@@ -11,6 +11,7 @@ import {
   Share2,
   Trash2,
   UserMinus,
+  UserPlus,
   UserRound,
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -281,16 +282,17 @@ export function useLibraryMenu() {
     if (type === 'artist') {
       const a = artistById[id]
       if (!a) return []
+      const following = useLibrary.getState().followedArtists.includes(id)
       return [
         {
-          label: 'Bỏ theo dõi',
-          icon: <UserMinus size={18} />,
+          label: following ? 'Bỏ theo dõi' : 'Theo dõi',
+          icon: following ? <UserMinus size={18} /> : <UserPlus size={18} />,
           onSelect: () => {
             useLibrary.getState().toggleFollow(id)
-            toast(`Đã bỏ theo dõi ${a.name}`)
+            toast(following ? `Đã bỏ theo dõi ${a.name}` : `Đã theo dõi ${a.name}`)
           },
         },
-        pin('nghệ sĩ'),
+        ...(following ? [pin('nghệ sĩ')] : []),
         'divider',
         {
           label: 'Chia sẻ',

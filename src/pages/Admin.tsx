@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { Check, Disc3, ImagePlus, Loader2, LogOut, Mic2, Music2, Pencil, Trash2, Upload, X } from 'lucide-react'
+import { BadgeCheck, Check, Disc3, ImagePlus, Loader2, LogOut, Mic2, Music2, Pencil, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '../components/Logo'
@@ -37,6 +37,18 @@ async function ensureArtist(name: string): Promise<string> {
     )
   return made.data.id
 }
+
+/** Errors from columns added later (cover photo, bio, release type…) explained. */
+function schemaError(message: string) {
+  return /column|schema cache/i.test(message) && /banner|bio|verified|type/i.test(message)
+    ? 'Cơ sở dữ liệu chưa cập nhật: mở Supabase → SQL Editor, dán lại toàn bộ file supabase/setup.sql rồi bấm Run, sau đó thử lại.'
+    : message
+}
+
+const RELEASE_TYPES = ['Album', 'EP', 'Đĩa đơn'] as const
+type ReleaseType = (typeof RELEASE_TYPES)[number]
+const asReleaseType = (t: string | null | undefined): ReleaseType =>
+  RELEASE_TYPES.includes(t as ReleaseType) ? (t as ReleaseType) : 'Album'
 
 /** Length of an audio file in seconds, read in the browser before uploading. */
 function audioDuration(file: File) {
@@ -503,6 +515,7 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
   const [cover, setCover] = useState<File | null>(null)
   const [year, setYear] = useState('')
   const [genre, setGenre] = useState('')
+  const [type, setType] = useState<ReleaseType>('Album')
   const [status, setStatus] = useState<{ busy: boolean; msg: string; ok?: boolean }>({ busy: false, msg: '' })
   const [formKey, setFormKey] = useState(0)
 
@@ -521,14 +534,17 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
         cover_path: img.path,
         year: Number(year) || null,
         genre: genre || null,
+        // 'Album' is the database default: leave it out so older databases still work.
+        ...(type !== 'Album' ? { type } : {}),
       })
-      if (error) throw new Error(error.message)
+      if (error) throw new Error(schemaError(error.message))
       setStatus({ busy: false, msg: `Đã thêm album "${title.trim()}". Giờ có thể chọn album này khi thêm bài hát.`, ok: true })
       setTitle('')
       setOwnerName('')
       setCover(null)
       setYear('')
       setGenre('')
+      setType('Album')
       setFormKey((k) => k + 1)
       await onSaved()
     } catch (err) {
@@ -552,6 +568,9 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
             required
             placeholder="Ví dụ: Sơn Tùng M-TP"
           />
+          <Field label="Loại bản phát hành" hint="Hiện trong mục Danh sách đĩa nhạc của nghệ sĩ.">
+            <ReleaseTypeSelect value={type} onChange={setType} />
+          </Field>
           <FilePick label="Hình album" required accept="image/*" image icon={<ImagePlus size={20} />} file={cover} hint="JPG / PNG / WebP, hình vuông đẹp nhất" onPick={setCover} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Năm phát hành">
@@ -575,6 +594,9 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
 function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<void> }) {
   const [name, setName] = useState('')
   const [image, setImage] = useState<File | null>(null)
+  const [banner, setBanner] = useState<File | null>(null)
+  const [bio, setBio] = useState('')
+  const [verified, setVerified] = useState(false)
   const [status, setStatus] = useState<{ busy: boolean; msg: string; ok?: boolean }>({ busy: false, msg: '' })
   const [formKey, setFormKey] = useState(0)
   const existing = lists.artists.find((a) => a.name.toLowerCase() === name.trim().toLowerCase())
@@ -582,30 +604,47 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const n = name.trim()
-    if (!image) return setStatus({ busy: false, msg: 'Chọn hình nghệ sĩ.', ok: false })
-    if (image.size > 10 * 1024 * 1024) return setStatus({ busy: false, msg: 'Hình lớn hơn 10 MB.', ok: false })
+    if (!image && !existing) return setStatus({ busy: false, msg: 'Chọn hình nghệ sĩ.', ok: false })
+    if ([image, banner].some((x) => x && x.size > 10 * 1024 * 1024)) return setStatus({ busy: false, msg: 'Hình lớn hơn 10 MB.', ok: false })
     const db = supabase!
+    const up = uploads()
     try {
       setStatus({ busy: true, msg: 'Đang tải hình lên…' })
-      const img = await uploadFile('images', image)
+      const img = image ? await up.put('images', image) : null
+      const ban = banner ? await up.put('images', banner) : null
       setStatus({ busy: true, msg: 'Đang lưu nghệ sĩ…' })
+      // Only send what was filled in, so a database without the newer columns still works.
+      const fields = {
+        ...(img ? { image_url: img.url, image_path: img.path } : {}),
+        ...(ban ? { banner_url: ban.url, banner_path: ban.path } : {}),
+        ...(bio.trim() ? { bio: bio.trim() } : {}),
+        ...(verified ? { verified: true } : {}),
+      }
       const found = await findArtist(n)
       if (found) {
-        // Already added (e.g. with a song): give them the new picture.
-        const { error } = await db.from('artists').update({ image_url: img.url, image_path: img.path }).eq('id', found.id)
-        if (error) throw new Error(error.message)
-        if (found.image_path) await db.storage.from('images').remove([found.image_path])
-        setStatus({ busy: false, msg: `Đã cập nhật hình cho "${found.name}".`, ok: true })
+        // Already added (e.g. with a song): update what was filled in.
+        if (!Object.keys(fields).length) throw new Error(`"${found.name}" đã có. Chọn hình, ảnh bìa hoặc nhập giới thiệu để cập nhật.`)
+        const { error } = await db.from('artists').update(fields).eq('id', found.id)
+        if (error) throw new Error(schemaError(error.message))
+        await removeFiles([
+          { bucket: 'images', path: img ? found.image_path : null },
+          { bucket: 'images', path: ban ? found.banner_path : null },
+        ])
+        setStatus({ busy: false, msg: `Đã cập nhật "${found.name}".`, ok: true })
       } else {
-        const { error } = await db.from('artists').insert({ name: n, image_url: img.url, image_path: img.path })
-        if (error) throw new Error(error.message)
+        const { error } = await db.from('artists').insert({ name: n, ...fields })
+        if (error) throw new Error(schemaError(error.message))
         setStatus({ busy: false, msg: `Đã thêm nghệ sĩ "${n}". Giờ có thể chọn nghệ sĩ này khi thêm bài hát, album.`, ok: true })
       }
       setName('')
       setImage(null)
+      setBanner(null)
+      setBio('')
+      setVerified(false)
       setFormKey((k) => k + 1)
       await onSaved()
     } catch (err) {
+      await up.undo()
       setStatus({ busy: false, msg: (err as Error).message, ok: false })
     }
   }
@@ -616,7 +655,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
         <Section title="Nghệ sĩ" hint="Ca sĩ, nhóm nhạc hay ban nhạc đều thêm ở đây.">
           <ArtistInput
             label="Tên nghệ sĩ"
-            hint={existing ? `"${existing.name}" đã có: hình mới sẽ thay hình cũ.` : undefined}
+            hint={existing ? `"${existing.name}" đã có: những gì bạn chọn hoặc nhập sẽ thay cái cũ.` : undefined}
             value={name}
             onChange={setName}
             artists={lists.artists}
@@ -625,7 +664,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
           />
           <FilePick
             label="Hình nghệ sĩ"
-            required
+            required={!existing}
             round
             accept="image/*"
             image
@@ -635,7 +674,21 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
             onPick={setImage}
           />
         </Section>
-        <SubmitBar status={status} label={existing ? 'Cập nhật hình' : 'Thêm nghệ sĩ'} />
+        <Section title="Trang nghệ sĩ" hint="Không bắt buộc. Giúp trang nghệ sĩ trông giống Spotify.">
+          <FilePick
+            label="Ảnh bìa (ảnh ngang ở đầu trang)"
+            wide
+            accept="image/*"
+            image
+            icon={<ImagePlus size={20} />}
+            file={banner}
+            hint="Ảnh ngang, rộng ít nhất 1500px. Tên nghệ sĩ hiện đè lên phía dưới bên trái."
+            onPick={setBanner}
+          />
+          <BioInput value={bio} onChange={setBio} />
+          <VerifiedToggle checked={verified} onChange={setVerified} />
+        </Section>
+        <SubmitBar status={status} label={existing ? 'Cập nhật nghệ sĩ' : 'Thêm nghệ sĩ'} />
       </form>
 
       <ArtistList lists={lists} onDeleted={onSaved} />
@@ -659,7 +712,10 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
     const db = supabase!
     const { error } = await db.from('artists').delete().eq('id', a.id)
     if (error) return alert(error.message)
-    if (a.image_path) await db.storage.from('images').remove([a.image_path])
+    await removeFiles([
+      { bucket: 'images', path: a.image_path },
+      { bucket: 'images', path: a.banner_path },
+    ])
     await onDeleted()
   }
 
@@ -682,7 +738,10 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{a.name}</span>
+                <span className="flex items-center gap-1 truncate text-sm font-semibold">
+                  {a.name}
+                  {a.verified && <BadgeCheck size={15} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" aria-label="Đã xác minh" />}
+                </span>
                 <span className="block truncate text-xs text-subdued">
                   {songs} bài hát • {albums} album{!a.image_url && (pic ? ' • dùng hình album' : ' • chưa có hình')}
                 </span>
@@ -949,6 +1008,7 @@ function EditAlbum({ album, lists, onClose, onSaved }: { album: DbAlbum; lists: 
   const [owner, setOwner] = useState(lists.artists.find((a) => a.id === album.artist_id)?.name ?? '')
   const [year, setYear] = useState(album.year?.toString() ?? '')
   const [genre, setGenre] = useState(album.genre ?? '')
+  const [type, setType] = useState<ReleaseType>(asReleaseType(album.type))
   const [cover, setCover] = useState<File | null>(null)
   const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
 
@@ -967,10 +1027,11 @@ function EditAlbum({ album, lists, onClose, onSaved }: { album: DbAlbum; lists: 
           artist_id: artistId,
           year: Number(year) || null,
           genre: genre || null,
+          ...(type !== asReleaseType(album.type) ? { type } : {}),
           ...(img ? { cover_url: img.url, cover_path: img.path } : {}),
         })
         .eq('id', album.id)
-      if (error) throw new Error(error.message)
+      if (error) throw new Error(schemaError(error.message))
       if (img) await removeFiles([{ bucket: 'images', path: album.cover_path }])
       await onSaved()
       onClose()
@@ -987,6 +1048,9 @@ function EditAlbum({ album, lists, onClose, onSaved }: { album: DbAlbum; lists: 
           <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
         </Field>
         <ArtistInput label="Album của nghệ sĩ" value={owner} onChange={setOwner} artists={lists.artists} required />
+        <Field label="Loại bản phát hành">
+          <ReleaseTypeSelect value={type} onChange={setType} />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Năm phát hành">
             <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} placeholder="2024" />
@@ -1015,6 +1079,10 @@ function EditArtist({ artist, lists, onClose, onSaved }: { artist: DbArtist; lis
   const [name, setName] = useState(artist.name)
   const [image, setImage] = useState<File | null>(null)
   const [dropImage, setDropImage] = useState(false)
+  const [banner, setBanner] = useState<File | null>(null)
+  const [dropBanner, setDropBanner] = useState(false)
+  const [bio, setBio] = useState(artist.bio ?? '')
+  const [verified, setVerified] = useState(!!artist.verified)
   const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
   const albumCover = lists.albums.find((a) => a.artist_id === artist.id && a.cover_url)?.cover_url
 
@@ -1027,15 +1095,23 @@ function EditArtist({ artist, lists, onClose, onSaved }: { artist: DbArtist; lis
     try {
       setStatus({ busy: true, msg: 'Đang lưu…' })
       const img = image ? await up.put('images', image) : null
+      const ban = banner ? await up.put('images', banner) : null
       const { error } = await supabase!
         .from('artists')
         .update({
           name: n,
           ...(img ? { image_url: img.url, image_path: img.path } : dropImage ? { image_url: null, image_path: null } : {}),
+          ...(ban ? { banner_url: ban.url, banner_path: ban.path } : dropBanner ? { banner_url: null, banner_path: null } : {}),
+          // Unchanged fields are left out, so a database without these columns still saves the rest.
+          ...(bio.trim() !== (artist.bio ?? '') ? { bio: bio.trim() || null } : {}),
+          ...(verified !== !!artist.verified ? { verified } : {}),
         })
         .eq('id', artist.id)
-      if (error) throw new Error(/duplicate|unique/i.test(error.message) ? `Đã có nghệ sĩ tên "${n}".` : error.message)
-      if (img || dropImage) await removeFiles([{ bucket: 'images', path: artist.image_path }])
+      if (error) throw new Error(/duplicate|unique/i.test(error.message) ? `Đã có nghệ sĩ tên "${n}".` : schemaError(error.message))
+      await removeFiles([
+        { bucket: 'images', path: img || dropImage ? artist.image_path : null },
+        { bucket: 'images', path: ban || dropBanner ? artist.banner_path : null },
+      ])
       await onSaved()
       onClose()
     } catch (err) {
@@ -1081,6 +1157,30 @@ function EditArtist({ artist, lists, onClose, onSaved }: { artist: DbArtist; lis
               : undefined
           }
         />
+        <FilePick
+          label="Ảnh bìa (ảnh ngang ở đầu trang)"
+          accept="image/*"
+          image
+          wide
+          icon={<ImagePlus size={20} />}
+          file={banner}
+          current={dropBanner ? null : artist.banner_url}
+          hint={banner ? 'Ảnh mới' : !dropBanner && artist.banner_url ? 'Bấm để đổi ảnh' : 'Chưa có. Bấm để chọn ảnh ngang.'}
+          onPick={(f) => {
+            setBanner(f)
+            if (f) setDropBanner(false)
+          }}
+          onClear={
+            banner || (!dropBanner && artist.banner_url)
+              ? () => {
+                  setBanner(null)
+                  setDropBanner(true)
+                }
+              : undefined
+          }
+        />
+        <BioInput value={bio} onChange={setBio} />
+        <VerifiedToggle checked={verified} onChange={setVerified} />
         <ModalActions status={status} onClose={onClose} />
       </form>
     </Modal>
@@ -1163,6 +1263,7 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
                 <span className="block truncate text-sm font-semibold">{a.title}</span>
                 <span className="block truncate text-xs text-subdued">
                   {o?.name ?? ''}
+                  {` • ${asReleaseType(a.type)}`}
                   {a.year && ` • ${a.year}`}
                 </span>
               </span>
@@ -1265,6 +1366,44 @@ function GenreSelect({ value, onChange }: { value: string; onChange: (v: string)
   )
 }
 
+function ReleaseTypeSelect({ value, onChange }: { value: ReleaseType; onChange: (v: ReleaseType) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value as ReleaseType)} className={inputCls}>
+      <option value="Album">Album</option>
+      <option value="EP">EP (đĩa mở rộng)</option>
+      <option value="Đĩa đơn">Đĩa đơn</option>
+    </select>
+  )
+}
+
+function BioInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label="Giới thiệu" hint={`Hiện ở mục Giới thiệu trên trang nghệ sĩ. Xuống dòng để tách đoạn. ${value.length}/3000`}>
+      <textarea
+        value={value}
+        maxLength={3000}
+        rows={5}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputCls} h-auto resize-y py-3 leading-relaxed`}
+        placeholder="Vài dòng về nghệ sĩ: quê quán, năm ra mắt, những bài hát nổi bật…"
+      />
+    </Field>
+  )
+}
+
+function VerifiedToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-elevated p-3 ring-1 ring-white/10 transition hover:ring-white/20">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
+      <BadgeCheck size={22} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" />
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">Nghệ sĩ đã xác minh</span>
+        <span className="block text-xs text-subdued">Hiện dấu tích xanh cạnh tên, như trên Spotify.</span>
+      </span>
+    </label>
+  )
+}
+
 function FilePick({
   label,
   hint,
@@ -1274,6 +1413,7 @@ function FilePick({
   icon,
   image,
   round,
+  wide,
   required,
   current,
   onClear,
@@ -1287,6 +1427,8 @@ function FilePick({
   image?: boolean
   /** Preview as a circle (artist pictures). */
   round?: boolean
+  /** Preview as a wide picture (artist cover photos). */
+  wide?: boolean
   required?: boolean
   /** The file already saved (an image URL), shown until a new one is picked. */
   current?: string | null
@@ -1304,9 +1446,13 @@ function FilePick({
       </span>
       <label className="flex cursor-pointer items-center gap-4 rounded-2xl bg-elevated p-3 ring-1 ring-white/10 ring-dashed transition hover:ring-accent/60 focus-within:ring-2 focus-within:ring-accent">
         {preview ? (
-          <img src={preview} alt="" className={`h-16 w-16 shrink-0 object-cover ${round ? 'rounded-full' : 'rounded-xl'}`} />
+          <img src={preview} alt="" className={`h-16 shrink-0 object-cover ${wide ? 'w-32' : 'w-16'} ${round ? 'rounded-full' : 'rounded-xl'}`} />
         ) : (
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-accent">{icon}</span>
+          <span
+            className={`flex h-16 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-accent ${wide ? 'w-32' : 'w-16'}`}
+          >
+            {icon}
+          </span>
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{file ? file.name : current ? 'Đang dùng' : 'Bấm để chọn file'}</span>

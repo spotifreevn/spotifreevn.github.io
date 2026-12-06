@@ -1,7 +1,8 @@
-import { ExternalLink, X } from 'lucide-react'
+import { BadgeCheck, ExternalLink, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { artistById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
+import { formatPlays } from '../lib/plays'
 import { useLibrary } from '../store/library'
 import { usePlayer, useProgress, useUpNext } from '../store/player'
 import { useTrack } from '../store/tracks'
@@ -70,21 +71,27 @@ export function NowPlayingPanel() {
 
         {artist && (
           <div className="mt-6 overflow-hidden glass-soft rounded-2xl">
-            <div className="relative">
-              <Cover spec={artist.cover} eager className="h-48 w-full rounded-none" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-              <div className="absolute bottom-3 left-4 text-sm font-bold">Giới thiệu về nghệ sĩ</div>
-            </div>
+            <Link to={`/artist/${artist.id}`} className="relative block">
+              <Cover spec={artist.banner ? { ...artist.cover, image: artist.banner } : artist.cover} eager className="h-48 w-full rounded-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
+              <div className="absolute top-3 left-4 text-sm font-bold">Giới thiệu về nghệ sĩ</div>
+            </Link>
             <div className="p-4">
-              <Link to={`/artist/${artist.id}`} className="text-lg font-bold hover:underline">
+              <Link to={`/artist/${artist.id}`} className="inline-flex items-center gap-1.5 text-lg font-bold hover:underline">
                 {artist.name}
+                {artist.verified && <BadgeCheck size={18} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" aria-label="Đã xác minh" />}
               </Link>
               <div className="mt-1 flex items-center justify-between gap-2">
-                <span className="text-sm text-subdued">{tracksByArtist(artist.id).length} bài hát trên Spotifree</span>
+                <span className="text-sm text-subdued">
+                  {artist.monthlyListeners !== undefined
+                    ? `${formatPlays(artist.monthlyListeners)} người nghe hằng tháng`
+                    : `${tracksByArtist(artist.id).length} bài hát trên Spotifree`}
+                </span>
                 <OutlineButton onClick={() => useLibrary.getState().toggleFollow(artist.id)}>
                   {following ? 'Đang theo dõi' : 'Theo dõi'}
                 </OutlineButton>
               </div>
+              {artist.bio && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-subdued">{artist.bio}</p>}
             </div>
           </div>
         )}

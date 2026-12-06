@@ -13,11 +13,20 @@ export function Shelf({
   subtitle,
   children,
   to,
+  chips,
+  action,
+  wrap = false,
 }: {
   title: string
   subtitle?: string
   children: ReactNode
   to?: string
+  /** Filter chips under the title (e.g. Album / Đĩa đơn và EP). */
+  chips?: ReactNode
+  /** Button on the right instead of the "Xem tất cả" link. */
+  action?: ReactNode
+  /** Show every card in rows instead of one scrolling row. */
+  wrap?: boolean
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ start: true, end: false })
@@ -60,6 +69,7 @@ export function Shelf({
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {action}
           {to && (
             <Link
               to={to}
@@ -68,7 +78,7 @@ export function Shelf({
               Xem tất cả <ArrowRight size={14} />
             </Link>
           )}
-          <div className="hidden gap-1.5 md:flex">
+          <div className={`hidden gap-1.5 ${wrap ? '' : 'md:flex'}`}>
             <ArrowButton label="Cuộn trái" disabled={edges.start} onClick={() => scrollBy(-1)}>
               <ChevronLeft size={18} />
             </ArrowButton>
@@ -78,10 +88,15 @@ export function Shelf({
           </div>
         </div>
       </div>
+      {chips && <div className="no-scrollbar -mt-0.5 mb-2 flex gap-2 overflow-x-auto px-4 md:px-7">{chips}</div>}
       <div
         ref={rowRef}
         onScroll={update}
-        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-2 pt-1 pb-2 md:scroll-px-7 md:gap-2 md:px-4"
+        className={
+          wrap
+            ? 'grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1 px-2 pt-1 pb-2 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-2 md:px-4 [&>a]:w-auto [&>a]:max-w-none'
+            : 'no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-2 pt-1 pb-2 md:scroll-px-7 md:gap-2 md:px-4'
+        }
       >
         {children}
       </div>

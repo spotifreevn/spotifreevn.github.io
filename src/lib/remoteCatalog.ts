@@ -1,5 +1,5 @@
 import { addRemoteCatalog, genreById } from '../data/catalog'
-import type { Album, Artist, Track } from '../types'
+import type { Album, AlbumType, Artist, Track } from '../types'
 import { coverFromString } from './format'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from './supabase'
 
@@ -8,6 +8,8 @@ function joinNames(names: string[]) {
   if (names.length <= 1) return names[0] ?? ''
   return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
 }
+
+const RELEASE_TYPES: AlbumType[] = ['Album', 'EP', 'Đĩa đơn']
 
 const genreOr = (...ids: (string | null | undefined)[]) => ids.find((g) => g && genreById[g]) ?? 'vn'
 
@@ -24,16 +26,19 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
     db.from('albums').select('*').order('created_at', { ascending: false }),
     db.from('songs').select('*').order('created_at', { ascending: false }),
     db.from('song_artists').select('*'),
+    // Missing until setup.sql has been run again: then pages show play counts instead.
+    db.rpc('monthly_listeners'),
   ])
   const timeout = new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))
   const res = await Promise.race([load, timeout]).catch(() => null)
   if (!res) return
-  const [a, al, s, sa] = res
+  const [a, al, s, sa, ml] = res
   if (a.error || al.error || s.error || sa.error) return
   const dbArtists = a.data as DbArtist[]
   const dbAlbums = al.data as DbAlbum[]
   const dbSongs = s.data as DbSong[]
   const links = sa.data as DbSongArtist[]
+  const listeners = ml.error ? null : new Map((ml.data as { artist_id: string; listeners: number }[]).map((r) => [r.artist_id, Number(r.listeners)]))
 
   const performers = new Map<string, string[]>()
   for (const l of [...links].sort((x, y) => x.position - y.position)) {
@@ -50,7 +55,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       title: x.title,
       artistId: `db-ar-${x.artist_id}`,
       genre: genreOr(x.genre, ...songs.map((s) => s.genre)),
-      type: 'Album',
+      type: RELEASE_TYPES.includes(x.type as AlbumType) ? (x.type as AlbumType) : 'Album',
       year: x.year ?? undefined,
       trackIds: [],
       cover: { ...coverFromString(x.id), image: x.cover_url ?? songs.find((s) => s.cover_url)?.cover_url ?? undefined },
@@ -113,6 +118,10 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       name: x.name,
       genre: own[0]?.genre ?? 'vn',
       cover: { ...coverFromString(x.id), image },
+      banner: x.banner_url ?? undefined,
+      bio: x.bio?.trim() || undefined,
+      verified: !!x.verified,
+      monthlyListeners: listeners ? (listeners.get(x.id) ?? 0) : undefined,
     }
   })
 

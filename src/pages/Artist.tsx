@@ -1,86 +1,151 @@
-import { ExternalLink } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { BadgeCheck, ExternalLink, MoreHorizontal, Shuffle, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { OutlineButton, PlayButton } from '../components/Buttons'
 import { ContextCard, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
+import { useLibraryMenu } from '../components/LibraryMenu'
 import { ActionBar } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albumsByArtist, artistById, artistsByGenre, genreById, tracksByArtist } from '../data/catalog'
+import { albums, albumsByArtist, artistById, artistsByGenre, catalogTrackById, genreById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
+import { formatCompact, formatPlays, usePlaysAdded } from '../lib/plays'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { toast, useHeaderColor } from '../store/ui'
+import type { Album, Artist } from '../types'
 import NotFound from './NotFound'
+
+type DiscoFilter = 'popular' | 'album' | 'single'
 
 export default function ArtistPage() {
   const { id = '' } = useParams()
   const artist = artistById[id]
   const following = useLibrary((s) => s.followedArtists.includes(id))
   const { playing } = useContextState('artist', id)
+  const shuffle = usePlayer((s) => s.shuffle)
   const resolve = useResolveContext()
+  const menu = useLibraryMenu()
   const [expanded, setExpanded] = useState(false)
+  const [filter, setFilter] = useState<DiscoFilter>('popular')
+  const [showAll, setShowAll] = useState(false)
+  const [about, setAbout] = useState(false)
+  const playsAdded = usePlaysAdded()
+
   // Most played first, like Spotify's "Phổ biến".
-  const all = useMemo(
-    () => tracksByArtist(id).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)),
-    [id],
-  )
+  const all = useMemo(() => tracksByArtist(id).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)), [id])
   const hasPlays = all.some((t) => t.plays !== undefined)
   const rows = useMemo(() => all.slice(0, expanded ? 50 : 5).map((track) => ({ track })), [all, expanded])
-  const color = useCoverColor(artist?.cover)
+  // The header's colour comes from the wide photo when there is one.
+  const colorSpec = useMemo(
+    () => (artist ? { ...artist.cover, image: artist.banner ?? artist.cover.image } : undefined),
+    [artist],
+  )
+  const color = useCoverColor(colorSpec)
   useHeaderColor(color)
+
+  useEffect(() => {
+    setFilter('popular')
+    setShowAll(false)
+    setExpanded(false)
+    setAbout(false)
+  }, [id])
 
   if (!artist) return <NotFound />
   const context = { type: 'artist' as const, id, name: artist.name }
-  const discography = albumsByArtist(id).flatMap((a) => {
+  const totalPlays = all.reduce((n, t) => n + (t.plays ?? 0) + (playsAdded[t.id] ?? 0), 0)
+  const listeners = artist.monthlyListeners
+
+  const releases = discography(id)
+  const latest = releases.newest[0]
+  const shown =
+    filter === 'album'
+      ? releases.newest.filter((a) => a.type === 'Album')
+      : filter === 'single'
+        ? releases.newest.filter((a) => a.type !== 'Album')
+        : releases.popular
+  const hasAlbums = releases.newest.some((a) => a.type === 'Album')
+  const hasSingles = releases.newest.some((a) => a.type !== 'Album')
+  const cards = shown.flatMap((a) => {
     const item = resolve({ type: 'album', id: a.id, name: a.title })
-    return item ? [{ item, subtitle: `${a.type} • ${a.trackIds.length} bài hát` }] : []
+    if (!item) return []
+    const subtitle =
+      filter === 'popular' && a === latest && releases.newest.length > 1
+        ? `Bản phát hành mới nhất • ${a.type}`
+        : [a.year, a.type].filter(Boolean).join(' • ')
+    return [{ item, subtitle }]
   })
+
+  const appearsOn = albums
+    .filter((a) => a.artistId !== id && a.trackIds.some((t) => catalogTrackById[t]?.artistIds?.includes(id)))
+    .flatMap((a) => {
+      const item = resolve({ type: 'album', id: a.id, name: a.title })
+      return item ? [{ item, subtitle: [a.year, a.type].filter(Boolean).join(' • ') }] : []
+    })
   const related = artistsByGenre(artist.genre)
     .filter((a) => a.id !== id)
     .map((a) => resolve({ type: 'artist', id: a.id, name: a.name }))
     .filter((x): x is ResolvedContext => !!x)
   const genre = genreById[artist.genre]
+  const statLine =
+    listeners !== undefined
+      ? `${formatCompact(listeners)} người nghe hằng tháng`
+      : totalPlays > 0
+        ? `${formatPlays(totalPlays)} lượt nghe`
+        : `${all.length} bài hát • ${releases.newest.length} bản phát hành`
+  const aboutImage = artist.cover.image ?? artist.banner
+  const showAbout = !!(artist.bio || listeners !== undefined) && !!aboutImage
+
+  const chip = (value: DiscoFilter, label: string) => (
+    <button
+      key={value}
+      onClick={() => setFilter(value)}
+      aria-pressed={filter === value}
+      className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
+        filter === value ? 'bg-white text-black' : 'bg-white/[0.08] text-white hover:bg-white/[0.14]'
+      }`}
+    >
+      {label}
+    </button>
+  )
 
   return (
     <div className="pb-10">
-      <header className="grain relative isolate flex min-h-[340px] items-end overflow-hidden md:min-h-[420px] md:rounded-t-[var(--radius-panel)]">
-        <div className="absolute inset-0 -z-20" style={{ background: color }} />
-        {artist.cover.image && (
-          <img
-            src={artist.cover.image}
-            alt=""
-            aria-hidden
-            className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_25%] opacity-60 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]"
-          />
-        )}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0e0e14] via-transparent to-black/30" />
-        <div className="flex w-full flex-col items-center gap-5 px-4 pt-24 pb-7 md:flex-row md:items-end md:gap-7 md:px-7">
-          <div className="bg-brand fade-up shrink-0 rounded-full p-[3px] shadow-[0_20px_60px_-10px_rgba(0,0,0,0.7)]">
-            <Cover spec={artist.cover} round eager className="h-36 w-36 ring-4 ring-[#0e0e14] md:h-48 md:w-48" />
-          </div>
-          <div className="fade-up min-w-0 text-center md:text-left" style={{ animationDelay: '60ms' }}>
-            <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
-              Nghệ sĩ{genre && ` • ${genre.name}`}
-            </span>
-            <h1
-              className={`my-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${
-                artist.name.length > 12
-                  ? 'text-4xl md:text-5xl xl:text-6xl'
-                  : artist.name.length > 7
-                    ? 'text-5xl md:text-6xl xl:text-7xl'
-                    : 'text-5xl md:text-7xl xl:text-[96px]'
-              }`}
-            >
-              {artist.name}
-            </h1>
-            <div className="text-sm text-white/80">
-              {all.length} bài hát • {discography.length} bản phát hành
+      {artist.banner ? (
+        <BannerHeader artist={artist} color={color} statLine={statLine} />
+      ) : (
+        <header className="grain relative isolate flex min-h-[340px] items-end overflow-hidden md:min-h-[420px] md:rounded-t-[var(--radius-panel)]">
+          <div className="absolute inset-0 -z-20" style={{ background: color }} />
+          {artist.cover.image && (
+            <img
+              src={artist.cover.image}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_25%] opacity-60 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]"
+            />
+          )}
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0e0e14] via-transparent to-black/30" />
+          <div className="flex w-full flex-col items-center gap-5 px-4 pt-24 pb-7 md:flex-row md:items-end md:gap-7 md:px-7">
+            <div className="bg-brand fade-up shrink-0 rounded-full p-[3px] shadow-[0_20px_60px_-10px_rgba(0,0,0,0.7)]">
+              <Cover spec={artist.cover} round eager className="h-36 w-36 ring-4 ring-[#0e0e14] md:h-48 md:w-48" />
+            </div>
+            <div className="fade-up min-w-0 text-center md:text-left" style={{ animationDelay: '60ms' }}>
+              {artist.verified ? (
+                <Verified className="justify-center md:justify-start" />
+              ) : (
+                <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
+                  Nghệ sĩ{genre && ` • ${genre.name}`}
+                </span>
+              )}
+              <h1 className={`my-3 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}>
+                {artist.name}
+              </h1>
+              <div className="text-[15px] font-medium text-white/85">{statLine}</div>
             </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       <ActionBar color={color}>
         <PlayButton
@@ -88,6 +153,19 @@ export default function ArtistPage() {
           playing={playing}
           onClick={() => usePlayer.getState().playContextOrToggle(all.map((t) => t.id), context)}
         />
+        <button
+          aria-label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'}
+          aria-pressed={shuffle}
+          title={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'}
+          onClick={() => {
+            usePlayer.getState().toggleShuffle()
+            toast(usePlayer.getState().shuffle ? 'Đã bật trộn bài' : 'Đã tắt trộn bài')
+          }}
+          className={`relative rounded-full p-1.5 transition hover:scale-105 ${shuffle ? 'text-accent' : 'text-subdued hover:text-white'}`}
+        >
+          <Shuffle size={26} />
+          {shuffle && <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />}
+        </button>
         <OutlineButton
           onClick={() =>
             toast(useLibrary.getState().toggleFollow(id) ? `Đã theo dõi ${artist.name}` : `Đã bỏ theo dõi ${artist.name}`)
@@ -95,6 +173,16 @@ export default function ArtistPage() {
         >
           {following ? 'Đang theo dõi' : 'Theo dõi'}
         </OutlineButton>
+        <button
+          aria-label={`Tùy chọn khác cho ${artist.name}`}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            menu.open(r.left, r.bottom + 6, `artist:${id}`)
+          }}
+          className="rounded-full p-1.5 text-subdued transition hover:text-white"
+        >
+          <MoreHorizontal size={28} />
+        </button>
         {artist.sourceUrl && (
           <a
             href={artist.sourceUrl}
@@ -106,8 +194,9 @@ export default function ArtistPage() {
           </a>
         )}
       </ActionBar>
+      {menu.element}
 
-      <h2 className="mt-3 mb-3 px-4 md:mt-5 md:mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:px-7 md:text-[26px]">Phổ biến</h2>
+      <h2 className="mt-3 mb-3 px-4 text-[22px] font-extrabold tracking-[-0.02em] md:mt-5 md:mb-4 md:px-7 md:text-[26px]">Phổ biến</h2>
       <TrackList rows={rows} context={context} showAlbum={!hasPlays} showPlays={hasPlays} />
       {all.length > 5 && (
         <button
@@ -119,18 +208,163 @@ export default function ArtistPage() {
       )}
 
       <div className="mt-10">
-        <Shelf title="Danh sách đĩa nhạc">
-          {discography.map(({ item, subtitle }) => (
-            <ContextCard key={item.ctx.id} item={item} subtitle={subtitle} />
-          ))}
-        </Shelf>
+        {releases.newest.length > 0 && (
+          <Shelf
+            title="Danh sách đĩa nhạc"
+            wrap={showAll}
+            chips={
+              hasAlbums && hasSingles
+                ? [chip('popular', 'Bản phát hành nổi tiếng'), chip('album', 'Album'), chip('single', 'Đĩa đơn và EP')]
+                : undefined
+            }
+            action={
+              cards.length > 5 ? (
+                <button
+                  onClick={() => setShowAll(!showAll)}
+                  className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
+                >
+                  {showAll ? 'Ẩn bớt' : 'Hiện tất cả'}
+                </button>
+              ) : undefined
+            }
+          >
+            {cards.map(({ item, subtitle }) => (
+              <ContextCard key={item.ctx.id} item={item} subtitle={subtitle} />
+            ))}
+          </Shelf>
+        )}
+        {appearsOn.length > 0 && (
+          <Shelf title={`Có sự góp mặt của ${artist.name}`}>
+            {appearsOn.map(({ item, subtitle }) => (
+              <ContextCard key={item.ctx.id} item={item} subtitle={subtitle} />
+            ))}
+          </Shelf>
+        )}
+
+        {showAbout && (
+          <section className="mb-11 px-4 md:px-7">
+            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] md:text-[26px]">Giới thiệu</h2>
+            <button
+              onClick={() => setAbout(true)}
+              className="group relative block aspect-[4/3] w-full max-w-[960px] overflow-hidden rounded-2xl text-left ring-1 ring-white/10 sm:aspect-[16/9]"
+            >
+              <img
+                src={aboutImage}
+                alt={`Ảnh ${artist.name}`}
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover object-[center_25%] transition duration-700 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-5 md:p-8">
+                {listeners !== undefined && (
+                  <div className="text-[15px] font-bold md:text-lg">{formatPlays(listeners)} người nghe hằng tháng</div>
+                )}
+                {artist.bio && <p className="mt-2 line-clamp-3 max-w-[680px] text-sm text-white/85 md:text-[15px]">{artist.bio}</p>}
+              </div>
+            </button>
+          </section>
+        )}
+
         {related.length > 0 && (
-          <Shelf title="Nghệ sĩ tương tự">
+          <Shelf title="Fan cũng thích">
             {related.map((i) => (
               <ContextCard key={i.ctx.id} item={i} />
             ))}
           </Shelf>
         )}
+      </div>
+
+      {about && <AboutDialog artist={artist} image={aboutImage} onClose={() => setAbout(false)} />}
+    </div>
+  )
+}
+
+/** Spotify-style top of the page: the wide photo fills it, the name sits on it. */
+function BannerHeader({ artist, color, statLine }: { artist: Artist; color: string; statLine: string }) {
+  return (
+    <header className="grain relative isolate flex min-h-[360px] items-end overflow-hidden md:min-h-[min(48vh,480px)] md:rounded-t-[var(--radius-panel)]">
+      <div className="absolute inset-0 -z-20" style={{ background: color }} />
+      <img src={artist.banner} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
+      <div className="fade-up w-full px-4 pt-28 pb-7 md:px-7 md:pb-8">
+        {artist.verified && <Verified />}
+        <h1 className={`my-2 leading-[0.95] font-black tracking-[-0.045em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
+          {artist.name}
+        </h1>
+        <div className="title-shadow text-[15px] font-medium text-white/90">{statLine}</div>
+      </div>
+    </header>
+  )
+}
+
+function Verified({ className = '' }: { className?: string }) {
+  return (
+    <div className={`flex items-center gap-2 text-sm font-semibold ${className}`}>
+      <BadgeCheck size={24} className="shrink-0 text-[#07130f]" fill="var(--color-accent-2)" strokeWidth={2.2} />
+      Nghệ sĩ đã xác minh
+    </div>
+  )
+}
+
+function nameSize(name: string, big = false) {
+  if (name.length > 12) return 'text-4xl md:text-5xl xl:text-6xl'
+  if (name.length > 7) return big ? 'text-5xl md:text-7xl xl:text-[84px]' : 'text-5xl md:text-6xl xl:text-7xl'
+  return big ? 'text-6xl md:text-8xl xl:text-[112px]' : 'text-5xl md:text-7xl xl:text-[96px]'
+}
+
+/**
+ * An artist's releases, newest first (by year, then by when they were added),
+ * and "popular": the newest one, then the most played.
+ */
+function discography(artistId: string) {
+  const own = albumsByArtist(artistId)
+  const order = new Map(albums.map((a, i) => [a.id, i]))
+  const newest = [...own].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+  const plays = (a: Album) => a.trackIds.reduce((n, t) => n + (catalogTrackById[t]?.plays ?? 0), 0)
+  const [first, ...rest] = newest
+  const popular = first ? [first, ...rest.sort((a, b) => plays(b) - plays(a) || b.trackIds.length - a.trackIds.length)] : []
+  return { newest, popular }
+}
+
+function AboutDialog({ artist, image, onClose }: { artist: Artist; image?: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal
+        aria-label={`Giới thiệu ${artist.name}`}
+        onClick={(e) => e.stopPropagation()}
+        className="scroll-area relative max-h-[88vh] w-full max-w-[760px] overflow-y-auto rounded-3xl bg-[#17171f] shadow-2xl ring-1 ring-white/10"
+      >
+        <button
+          aria-label="Đóng"
+          autoFocus
+          onClick={onClose}
+          className="absolute top-3 right-3 z-10 rounded-full bg-black/50 p-2 backdrop-blur transition hover:bg-black/70"
+        >
+          <X size={20} />
+        </button>
+        {image && <img src={image} alt={`Ảnh ${artist.name}`} className="aspect-[16/9] w-full object-cover object-[center_25%]" />}
+        <div className="p-6 md:p-8">
+          {artist.verified && <Verified className="mb-2" />}
+          <h2 className="text-3xl font-black tracking-[-0.03em]">{artist.name}</h2>
+          {artist.monthlyListeners !== undefined && (
+            <div className="mt-4">
+              <div className="text-3xl font-extrabold">{formatPlays(artist.monthlyListeners)}</div>
+              <div className="text-sm text-subdued">người nghe hằng tháng</div>
+            </div>
+          )}
+          {artist.bio ? (
+            <p className="mt-5 leading-relaxed whitespace-pre-line text-white/85">{artist.bio}</p>
+          ) : (
+            <p className="mt-5 text-subdued">Chưa có phần giới thiệu.</p>
+          )}
+        </div>
       </div>
     </div>
   )

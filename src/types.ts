@@ -57,6 +57,13 @@ export interface Artist {
   genre: string
   cover: CoverSpec
   sourceUrl?: string
+  /** Wide photo for the top of the artist page. */
+  banner?: string
+  /** "Giới thiệu": a few paragraphs about the artist. */
+  bio?: string
+  verified?: boolean
+  /** Different people who listened in the last 28 days (uploaded artists). */
+  monthlyListeners?: number
 }
 
 export interface PlaylistEntry {
