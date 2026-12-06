@@ -101,7 +101,7 @@ function AccountMenu() {
         <div
           role="menu"
           aria-label="Tài khoản"
-          className="dialog-in fixed top-16 right-3 z-50 flex max-h-[calc(100dvh-5rem)] w-[min(300px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] md:absolute md:top-12 md:right-0 md:max-h-[calc(100dvh-13rem)]"
+          className="dialog-in fixed top-16 right-3 z-50 flex max-h-[calc(100dvh-5rem)] w-[min(300px,calc(100vw-1.5rem))] scroll-area flex-col overflow-y-auto overscroll-contain rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] md:absolute md:top-12 md:right-0 md:max-h-[calc(100dvh-13rem)]"
         >
           <div className="shrink-0">
             <Row to="/account" label="Tài khoản" onClick={close} />
@@ -134,7 +134,7 @@ function AccountMenu() {
 
           <div className="mx-3 my-1 h-px shrink-0 bg-white/[0.08]" />
 
-          <div className="flex min-h-0 flex-col">
+          <div className="flex shrink-0 flex-col">
             <Link
               to="/updates"
               onClick={close}
@@ -143,8 +143,8 @@ function AccountMenu() {
               Tin cập nhật
               {fresh && <span className="h-2 w-2 rounded-full bg-accent" aria-label="Có tin mới" />}
             </Link>
-            <ul className="scroll-area max-h-[168px] min-h-[84px] overflow-y-auto pb-1">
-              {UPDATES.map((u, i) => (
+            <ul className="pb-1">
+              {UPDATES.slice(0, 3).map((u, i) => (
                 <li key={u.version}>
                   <Link
                     to="/updates"

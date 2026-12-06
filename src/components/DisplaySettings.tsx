@@ -64,7 +64,7 @@ export function DisplaySettingsButton() {
         <div
           role="dialog"
           aria-label="Cài đặt nhanh"
-          className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-3xl bg-elevated p-5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:absolute md:inset-x-auto md:top-12 md:right-0 md:w-[380px]"
+          className="fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain rounded-3xl bg-elevated p-5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:absolute md:inset-x-auto md:top-12 md:right-0 md:max-h-[calc(100dvh-13rem)] md:w-[380px]"
         >
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-extrabold tracking-tight">Cài đặt nhanh</h2>
