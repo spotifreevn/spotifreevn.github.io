@@ -201,27 +201,37 @@ textarea {
   opacity: 1;
 }
 
-/* Progress on the dock's edge: a hairline that thickens under the pointer, filled with the brand gradient. */
-.range.edge::-webkit-slider-runnable-track {
-  height: 3px;
-  background:
-    linear-gradient(to right, transparent 0, transparent 0),
-    linear-gradient(90deg, var(--color-accent), var(--color-accent-2)) 0 0 / var(--val) 100% no-repeat,
-    rgb(255 240 225 / 0.1);
-  transition: height 0.15s;
-}
-.range.edge:hover::-webkit-slider-runnable-track {
+/* Song progress in the player: a clearly visible track, brand-gradient fill, and a dot that always
+   shows where the song is (even at 0:00). */
+.range.progress::-webkit-slider-runnable-track {
   height: 5px;
+  background:
+    linear-gradient(90deg, var(--color-accent), var(--color-accent-2)) 0 0 / var(--val) 100% no-repeat,
+    rgb(255 240 225 / 0.18);
 }
-.range.edge::-moz-range-progress {
-  height: 3px;
+.range.progress::-moz-range-track {
+  height: 5px;
+  background: rgb(255 240 225 / 0.18);
+}
+.range.progress::-moz-range-progress {
+  height: 5px;
   background: linear-gradient(90deg, var(--color-accent), var(--color-accent-2));
 }
-.range.edge::-webkit-slider-thumb {
-  margin-top: -4.5px;
+.range.progress::-webkit-slider-thumb {
+  width: 13px;
+  height: 13px;
+  margin-top: -4px;
+  opacity: 1;
+  transition: transform 0.15s;
 }
-.range.edge:hover::-webkit-slider-thumb {
-  margin-top: -3.5px;
+.range.progress::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  opacity: 1;
+}
+.range.progress:hover::-webkit-slider-thumb,
+.range.progress:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.25);
 }
 
 /* Animated equalizer shown next to the playing track */

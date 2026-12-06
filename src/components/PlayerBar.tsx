@@ -38,10 +38,10 @@ export function PlayerBar() {
   const waiting = useProgress((s) => s.waitingForYouTube)
 
   return (
-    // The "dock": a floating, rounded player with the progress running along its top edge.
+    // The "dock": a floating, rounded player.
     <footer
       aria-label="Trình phát nhạc"
-      className="dock relative mx-auto grid h-[76px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
+      className="dock relative mx-auto grid h-[88px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
       style={{
         backgroundImage: track ? `linear-gradient(90deg, color-mix(in srgb, ${color} 30%, transparent), transparent 40%)` : undefined,
       }}
@@ -94,12 +94,7 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
   const duration = liveDuration || cached || 0
 
   return (
-    <div className={`flex items-center gap-3 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
-      {/* Progress along the dock's top edge. */}
-      <div className="absolute inset-x-8 top-0 -translate-y-1/2">
-        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} className="brand edge w-full" />
-      </div>
-      <span className="w-11 text-right text-xs text-subdued tabular-nums">{formatTime(currentTime)}</span>
+    <div className={`flex w-[min(600px,40vw)] flex-col items-center gap-1 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
       <div className="flex items-center gap-2">
         <IconButton label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'} active={shuffle} onClick={toggleShuffle}>
           <Shuffle size={18} />
@@ -110,7 +105,7 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
         <button
           aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
           onClick={toggle}
-          className="bg-brand mx-1 flex h-12 w-12 items-center justify-center rounded-[18px] text-on-accent shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95"
+          className="bg-brand mx-1 flex h-11 w-11 items-center justify-center rounded-2xl text-on-accent shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95"
         >
           {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
         </button>
@@ -125,7 +120,12 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
           {repeat === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
         </IconButton>
       </div>
-      <span className="w-11 text-xs text-subdued tabular-nums">{formatTime(duration || undefined)}</span>
+      {/* Song progress: times on both ends, and a dot that always shows where the song is. */}
+      <div className="flex w-full items-center gap-3">
+        <span className="w-10 text-right text-xs text-subdued tabular-nums">{formatTime(currentTime)}</span>
+        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} className="progress flex-1" />
+        <span className="w-10 text-xs text-subdued tabular-nums">{formatTime(duration || undefined)}</span>
+      </div>
     </div>
   )
 }
