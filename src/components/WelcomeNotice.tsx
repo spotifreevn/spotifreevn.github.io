@@ -1,4 +1,4 @@
-import { Copyright, Flag, HeartHandshake } from 'lucide-react'
+import { HeartHandshake, ListMusic, MonitorSmartphone } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
@@ -67,12 +67,12 @@ export function WelcomeNotice() {
             <Point icon={<HeartHandshake size={18} />} title="Hoàn toàn phi lợi nhuận">
               Không thu phí, không gói trả phí, không bán dữ liệu. Spotifree không kiếm tiền từ bất kỳ bài hát nào.
             </Point>
-            <Point icon={<Copyright size={18} />} title="Bản quyền thuộc về tác giả">
-              Bài hát, hình ảnh và tên nghệ sĩ thuộc quyền sở hữu của tác giả, nghệ sĩ và đơn vị phát hành. Spotifree không nhận quyền sở
-              hữu với bất kỳ nội dung nào.
+            <Point icon={<MonitorSmartphone size={18} />} title="Nghe ở mọi nơi">
+              Nghe ngay trên web, trên điện thoại hoặc cài app cho Windows. Một tài khoản, bài hát đã thích và danh sách phát có mặt trên
+              mọi máy.
             </Point>
-            <Point icon={<Flag size={18} />} title="Gỡ bỏ ngay khi có yêu cầu">
-              Nếu bạn là chủ sở hữu và không muốn tác phẩm của mình có mặt ở đây, hãy gửi yêu cầu: bài hát sẽ được gỡ sớm nhất có thể.
+            <Point icon={<ListMusic size={18} />} title="Thư viện của riêng bạn">
+              Thích bài hát, tạo danh sách phát, theo dõi nghệ sĩ và trộn gu nghe nhạc cùng bạn bè với Giai điệu chung.
             </Point>
           </ul>
 
