@@ -498,3 +498,52 @@ input::-ms-reveal,
 input::-ms-clear {
   display: none;
 }
+
+/* Song wave (WaveProgress): positions as animatable percentages, so the played part glides. */
+@property --wave-p {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --wave-h {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --shine {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: -20%;
+}
+/* A slow sheen across the played part while the song plays, with a pause between sweeps. */
+@keyframes wave-shine {
+  0% {
+    --shine: -20%;
+  }
+  65%,
+  100% {
+    --shine: 120%;
+  }
+}
+.wave-shine {
+  animation: wave-shine 4.5s ease-in-out infinite;
+}
+/* A new song's wave rises into place, left to right. */
+@keyframes wave-in {
+  from {
+    transform: scaleY(0.15);
+    opacity: 0;
+  }
+}
+.wave-bar {
+  animation: wave-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+.tooltip-in {
+  animation: tooltip-in 0.14s ease-out;
+}

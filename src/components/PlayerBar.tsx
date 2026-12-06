@@ -15,10 +15,9 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
-import { formatTime } from '../lib/format'
 import { canSetVolume } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
@@ -93,7 +92,6 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
   const liveDuration = useProgress((s) => s.duration)
   const cached = useDuration(trackId ?? '')
   const duration = liveDuration || cached || 0
-  const [previewTime, setPreviewTime] = useState<number | null>(null)
 
   return (
     <div className={`flex w-[min(600px,40vw)] flex-col items-center gap-1 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
@@ -122,22 +120,14 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
           {repeat === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
         </IconButton>
       </div>
-      {/* Song progress: times on both ends, and a dot that always shows where the song is. */}
-      <div className="flex w-full items-center gap-3">
-        {/* Elapsed time; while pointing at the wave, the time a click would jump to (in the accent colour). */}
-        <span className={`w-10 text-right text-xs font-semibold tabular-nums ${previewTime !== null ? 'text-accent' : 'text-white/85'}`}>
-          {formatTime(previewTime ?? currentTime)}
-        </span>
-        <WaveProgress
-          seed={trackId ?? ''}
-          currentTime={currentTime}
-          duration={duration}
-          onSeek={seek}
-          onPreview={setPreviewTime}
-          playing={isPlaying}
-        />
-        <span className="w-10 text-xs text-subdued tabular-nums">{formatTime(duration || undefined)}</span>
-      </div>
+      <WaveProgress
+        seed={trackId ?? ''}
+        currentTime={currentTime}
+        duration={duration}
+        onSeek={seek}
+        playing={isPlaying}
+        className="w-full"
+      />
     </div>
   )
 }

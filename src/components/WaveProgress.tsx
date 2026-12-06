@@ -1,14 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatTime } from '../lib/format'
-import { useSettings } from '../store/settings'
 
-const POINTS = 72
-const W = 1000
-const H = 40
-const MID = H / 2
+/** About one bar per 6.5 px (2 px gaps included), between 24 and 84 bars. */
+const barsFor = (width: number) => Math.max(24, Math.min(84, Math.round(width / 6.5)))
 
-/** Song-specific amplitudes in 0..1 (the same song always gets the same ribbon). */
-function amplitudes(seed: string) {
+/**
+ * A natural-looking, song-specific wave (0..1 per bar): quieter intro and outro, louder sections in
+ * between, a little texture on top. Seeded by the song id, so it never changes between renders.
+ */
+function wavePattern(seed: string, BARS: number) {
   let h = 2166136261
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
   const rand = () => {
@@ -16,141 +16,132 @@ function amplitudes(seed: string) {
     h = Math.imul(h ^ (h >>> 13), 3266489909)
     return ((h ^= h >>> 16) >>> 0) / 4294967296
   }
-  const a = 1 + rand() * 2
-  const b = 3 + rand() * 4
-  const phase = rand() * Math.PI * 2
-  const raw = Array.from({ length: POINTS }, (_, i) => {
-    const t = i / (POINTS - 1)
-    const swell = 0.5 + 0.3 * Math.sin(t * Math.PI * 2 * a + phase) + 0.2 * Math.sin(t * Math.PI * 2 * b)
-    return 0.6 * swell + 0.4 * rand()
+  // Loudness of the song's sections: one control point every 8 bars, eased in between.
+  const step = 8
+  const n = Math.ceil(BARS / step) + 1
+  const controls = Array.from({ length: n }, (_, k) =>
+    k === 0 || k === n - 1 ? 0.3 : k === 1 || k === n - 2 ? 0.45 + 0.25 * rand() : 0.5 + 0.5 * rand(),
+  )
+  const raw = Array.from({ length: BARS }, (_, i) => {
+    const k = Math.floor(i / step)
+    const f = (1 - Math.cos(((i % step) / step) * Math.PI)) / 2
+    const section = controls[k] * (1 - f) + controls[k + 1] * f
+    return section * (0.6 + 0.4 * rand())
   })
   return raw.map((v, i) => {
-    const s = (raw[i - 1] ?? v) * 0.25 + v * 0.5 + (raw[i + 1] ?? v) * 0.25
-    // Taper to a fine point at both ends, like a ribbon.
-    const t = i / (POINTS - 1)
-    const taper = Math.pow(Math.sin(Math.PI * t), 0.35)
-    return Math.max(0.05, Math.min(0.9, (0.2 + s * 0.95) * taper))
+    const s = (raw[i - 1] ?? v) * 0.2 + v * 0.6 + (raw[i + 1] ?? v) * 0.2
+    return Math.max(0.14, Math.min(1, s * 1.15))
   })
-}
-
-/** A closed, mirrored ribbon through the amplitudes (Catmull-Rom curves top and bottom). */
-function ribbonPath(amps: number[]) {
-  const pts = amps.map((a, i) => [(i / (amps.length - 1)) * W, MID - a * (MID - 2)] as const)
-  const curve = (p: (readonly [number, number])[]) => {
-    let d = ''
-    for (let i = 0; i < p.length - 1; i++) {
-      const p0 = p[i - 1] ?? p[i]
-      const p1 = p[i]
-      const p2 = p[i + 1]
-      const p3 = p[i + 2] ?? p2
-      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
-      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
-      d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(2)} ${c2[0].toFixed(1)},${c2[1].toFixed(2)} ${p2[0].toFixed(1)},${p2[1].toFixed(2)}`
-    }
-    return d
-  }
-  const top = pts
-  const bottom = [...pts].reverse().map(([x, y]) => [x, H - y] as const)
-  return `M${top[0][0]},${top[0][1]}${curve(top)} L${bottom[0][0]},${bottom[0][1]}${curve(bottom)} Z`
 }
 
 /**
- * Song progress as a silk ribbon: one smooth, mirrored wave that gently breathes while the song plays.
- * The part already heard glows in the brand gradient, a bright orb marks the playhead, a lighter fill
- * previews where a click would land (its time is shown by the parent via onPreview). Click or drag to
- * seek; arrow keys skip 5 seconds, Home/End go to the start/end.
+ * Song progress as a refined sound wave: rounded bars, the part already heard in an amber → sunset
+ * gradient with a soft edge (and a slow sheen while playing), a small glowing seek handle, a light
+ * that follows the pointer, and a time tooltip above it. Click or drag to seek; arrow keys skip 5 s,
+ * Home/End jump to the start/end.
  */
 export function WaveProgress({
   seed,
   currentTime,
   duration,
   onSeek,
-  onPreview,
   playing = false,
+  times = true,
+  className = '',
 }: {
   seed: string
   currentTime: number
   duration: number
   onSeek: (t: number) => void
-  /** The time under the pointer while hovering or dragging, null otherwise. */
-  onPreview?: (t: number | null) => void
-  /** While playing, the ribbon breathes. */
   playing?: boolean
+  /** Elapsed time on the left, length on the right. */
+  times?: boolean
+  className?: string
 }) {
-  const gradId = useId().replace(/:/g, '')
-  const reduceMotion = useSettings((s) => s.reduceMotion)
-  const systemReduce = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, [])
-  const { rest, breathe } = useMemo(() => {
-    const amps = amplitudes(seed || 'spotifree')
-    // The "breath": the same ribbon with a ripple running through it.
-    const alt = amps.map((a, i) => Math.max(0.04, a * (0.72 + 0.4 * Math.sin(i * 0.45 + 1.3))))
-    return { rest: ribbonPath(amps), breathe: ribbonPath(alt) }
-  }, [seed])
-  const animate = playing && !reduceMotion && !systemReduce
-
   const ref = useRef<HTMLDivElement>(null)
+  // As many bars as fit nicely: the wave stays crisp from phones to wide screens.
+  const [count, setCount] = useState(64)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setCount(barsFor(e.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const bars = useMemo(() => wavePattern(seed || 'spotifree', count), [seed, count])
   const [hover, setHover] = useState<number | null>(null)
   const [drag, setDrag] = useState<number | null>(null)
+  // Right after a seek the player still reports the old time for a moment: hold the new spot meanwhile.
+  const [pending, setPending] = useState<number | null>(null)
 
+  useEffect(() => {
+    if (pending === null) return
+    if (Math.abs(currentTime - pending) < 1.5) return setPending(null)
+    const t = setTimeout(() => setPending(null), 1500)
+    return () => clearTimeout(t)
+  }, [currentTime, pending])
+  useEffect(() => setPending(null), [seed])
+
+  const seekTo = (t: number) => {
+    const to = Math.min(duration, Math.max(0, t))
+    setPending(to)
+    onSeek(to)
+  }
   const at = (e: PointerEvent) => {
     const r = ref.current!.getBoundingClientRect()
     return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
   }
-  const played = duration ? Math.min(1, (drag ?? currentTime / duration) || 0) : 0
+
+  const time = drag !== null ? drag * duration : (pending ?? currentTime)
+  const played = duration ? Math.min(1, time / duration) : 0
   const preview = drag ?? hover
-  useEffect(() => onPreview?.(preview !== null && duration ? preview * duration : null), [preview, duration, onPreview])
+  const loading = !!seed && !duration
 
   const onKey = (e: KeyboardEvent) => {
     if (!duration) return
-    const to =
-      e.key === 'ArrowRight' || e.key === 'ArrowUp'
-        ? currentTime + 5
-        : e.key === 'ArrowLeft' || e.key === 'ArrowDown'
-          ? currentTime - 5
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? duration - 1
-              : null
-    if (to === null) return
+    const keys: Record<string, number> = {
+      ArrowRight: time + 5,
+      ArrowUp: time + 5,
+      ArrowLeft: time - 5,
+      ArrowDown: time - 5,
+      Home: 0,
+      End: duration - 1,
+    }
+    if (!(e.key in keys)) return
     e.preventDefault()
     e.stopPropagation()
-    onSeek(Math.min(duration, Math.max(0, to)))
+    seekTo(keys[e.key])
   }
 
-  /** One layer of the ribbon, shown from the start up to `upTo` (0..1). */
-  const layer = (fill: string, upTo: number, className = '') => (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      preserveAspectRatio="none"
+  // One gradient across the whole wave; each bar shows its own slice of it.
+  const slice = (i: number) => `${(i / (count - 1)) * 100}% 0 / ${count * 100}% 100%`
+  /** One layer of the wave; every layer has the same bars, only colour and mask differ. */
+  const layer = (name: string, barClass: string, extra = '', style?: CSSProperties, barStyle?: (i: number) => CSSProperties) => (
+    <div
+      key={`${name}-${seed}`}
       aria-hidden
-      className={`pointer-events-none absolute inset-0 h-full w-full overflow-visible ${className}`}
-      style={{ clipPath: `inset(-40% ${(1 - upTo) * 100}% -40% 0)` }}
+      className={`pointer-events-none absolute inset-0 flex items-center gap-[2px] ${extra}`}
+      style={style}
     >
-      <path d={rest} fill={fill}>
-        {animate && (
-          <animate
-            attributeName="d"
-            values={`${rest};${breathe};${rest}`}
-            dur="2.6s"
-            repeatCount="indefinite"
-            calcMode="spline"
-            keySplines="0.45 0 0.55 1;0.45 0 0.55 1"
-          />
-        )}
-      </path>
-    </svg>
+      {bars.map((v, i) => (
+        <span
+          key={i}
+          className={`wave-bar min-w-px flex-1 rounded-full ${barClass}`}
+          style={{ height: `${v * 100}%`, animationDelay: `${i * 6}ms`, ...barStyle?.(i) }}
+        />
+      ))}
+    </div>
   )
 
-  return (
+  const slider = (
     <div
       role="slider"
       tabIndex={duration ? 0 : -1}
       aria-label="Tiến trình"
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
-      aria-valuenow={Math.round(currentTime)}
-      aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration || undefined)}`}
+      aria-valuenow={Math.round(time)}
+      aria-valuetext={`${formatTime(time)} / ${formatTime(duration || undefined)}`}
       onKeyDown={onKey}
       onPointerMove={(e) => {
         const f = at(e)
@@ -165,51 +156,88 @@ export function WaveProgress({
       }}
       onPointerUp={(e) => {
         if (drag === null) return
-        onSeek(at(e) * duration)
+        seekTo(at(e) * duration)
         setDrag(null)
       }}
       onPointerCancel={() => setDrag(null)}
-      className="group relative h-10 flex-1 cursor-pointer touch-none rounded-full px-2 outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="group relative h-9 min-w-0 flex-1 cursor-pointer touch-none rounded-lg outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <svg width="0" height="0" className="absolute" aria-hidden>
-        <defs>
-          <linearGradient id={gradId} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="var(--color-accent)" />
-            <stop offset="1" stopColor="var(--color-accent-2)" />
-          </linearGradient>
-        </defs>
-      </svg>
-
-      <div ref={ref} className="relative h-full">
-        {/* A hairline through the middle, so the length of the song is always visible. */}
-        <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/10" />
-        {layer('rgb(255 240 225 / 0.15)', 1)}
-        {preview !== null && preview > played && layer('rgb(255 240 225 / 0.38)', preview)}
-        {layer(`url(#${gradId})`, played, 'drop-shadow-[0_0_6px_color-mix(in_srgb,var(--color-accent)_55%,transparent)]')}
-
-        {/* Where a click would land. */}
-        {hover !== null && drag === null && (
-          <span aria-hidden className="pointer-events-none absolute inset-y-1 w-px bg-white/50" style={{ left: `${hover * 100}%` }} />
+      <div
+        ref={ref}
+        className="relative h-full"
+        style={
+          {
+            '--wave-p': `${played * 100}%`,
+            '--wave-h': `${(preview ?? 0) * 100}%`,
+            // Follows the song smoothly; follows the pointer exactly while dragging.
+            transition: drag !== null ? 'none' : '--wave-p 0.3s linear',
+          } as CSSProperties
+        }
+      >
+        {/* Not played yet: soft charcoal, a touch brighter under the pointer; pulses while loading. */}
+        {layer(
+          'rest',
+          'bg-[rgb(255_240_225/0.16)] transition-colors duration-200 group-hover:bg-[rgb(255_240_225/0.22)]',
+          loading ? 'animate-pulse' : '',
         )}
 
-        {/* Playhead: a beam of light and a glowing orb. */}
+        {/* From the playhead to the pointer: where a click would take the song. */}
+        {preview !== null &&
+          preview > played &&
+          layer('preview', 'bg-[rgb(255_240_225/0.4)]', '', {
+            maskImage:
+              'linear-gradient(90deg, transparent var(--wave-p), #000 var(--wave-p), #000 var(--wave-h), transparent var(--wave-h))',
+          })}
+
+        {/* Played: amber → sunset with a soft edge, and a slow sheen sweeping across while the song plays. */}
+        {layer(
+          'played',
+          '',
+          playing ? 'wave-shine' : '',
+          { maskImage: 'linear-gradient(90deg, #000 calc(var(--wave-p) - 8px), transparent calc(var(--wave-p) + 1px))' },
+          (i) => ({
+            background: `linear-gradient(100deg, transparent calc(var(--shine) - 7%), rgb(255 248 235 / 0.6) var(--shine), transparent calc(var(--shine) + 7%)) ${slice(i)}, linear-gradient(90deg, #ffc35a, var(--color-accent) 45%, var(--color-accent-2)) ${slice(i)}`,
+          }),
+        )}
+
+        {/* A light that follows the pointer. */}
+        {hover !== null &&
+          layer('spot', 'bg-white/40', '', { maskImage: 'radial-gradient(44px 140% at var(--wave-h) 50%, #000, transparent)' })}
+
+        {/* Seek handle: small and quiet at rest, larger under the pointer, brightest while dragging. */}
         {duration > 0 && (
-          <>
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-[linear-gradient(transparent,rgb(255_255_255/0.85),transparent)]"
-              style={{ left: `${played * 100}%` }}
-            />
-            <span
-              aria-hidden
-              className={`pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-accent)_30%,transparent),0_0_18px_4px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] transition-transform duration-150 group-hover:scale-125 ${
-                drag !== null ? 'scale-125' : ''
-              }`}
-              style={{ left: `${played * 100}%` }}
-            />
-          </>
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute top-1/2 left-[var(--wave-p)] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white transition-[scale,box-shadow] duration-200 ${
+              drag !== null
+                ? 'scale-125 shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-accent)_35%,transparent),0_0_16px_3px_color-mix(in_srgb,var(--color-accent)_60%,transparent)]'
+                : 'scale-75 shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_25%,transparent),0_0_10px_1px_color-mix(in_srgb,var(--color-accent)_40%,transparent)] group-hover:scale-110 group-focus-visible:scale-110'
+            }`}
+          />
+        )}
+
+        {/* Time under the pointer: a glass chip floating on the wave beside the pointer (it flips to the
+            left near the end), so it never covers the controls above. */}
+        {preview !== null && duration > 0 && (
+          <span
+            aria-hidden
+            className={`tooltip-in pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 rounded-lg bg-popover/85 px-2 py-1 text-xs font-semibold text-white tabular-nums shadow-[0_8px_24px_-8px_rgba(0,0,0,0.9)] ring-1 ring-white/15 backdrop-blur-md ${
+              preview > 0.82 ? 'right-[calc(100%-var(--wave-h)+12px)]' : 'left-[calc(var(--wave-h)+12px)]'
+            }`}
+          >
+            {formatTime(preview * duration)}
+          </span>
         )}
       </div>
+    </div>
+  )
+
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      {/* Fixed widths and tabular digits: the wave never shifts as the time ticks. */}
+      {times && <span className="w-11 shrink-0 text-right text-[13px] font-semibold text-white/90 tabular-nums">{formatTime(time)}</span>}
+      {slider}
+      {times && <span className="w-11 shrink-0 text-[13px] text-white/45 tabular-nums">{formatTime(duration || undefined)}</span>}
     </div>
   )
 }

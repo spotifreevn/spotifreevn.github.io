@@ -2,7 +2,6 @@ import { ChevronDown, Compass, House, Library, ListMusic, Pause, Play, Repeat, R
 import { useEffect, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
-import { formatTime } from '../lib/format'
 import { usePlayer, usePlayingFrom, useProgress } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
@@ -10,7 +9,7 @@ import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { AdNotice } from './PlayerBar'
-import { RangeSlider } from './RangeSlider'
+import { WaveProgress } from './WaveProgress'
 import { VideoSlot } from './Video'
 
 /** Bottom tab bar on phones. */
@@ -154,13 +153,7 @@ export function FullPlayer() {
         <LikeButton trackId={track.id} size={26} />
       </div>
 
-      <div className="mt-5">
-        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} />
-        <div className="mt-1 flex justify-between text-xs text-white/70 tabular-nums">
-          <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration || undefined)}</span>
-        </div>
-      </div>
+      <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} className="mt-5" />
 
       <div className="mt-3 flex items-center justify-between">
         <button aria-label="Trộn bài" onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white'}>

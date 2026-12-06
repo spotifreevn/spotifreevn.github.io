@@ -2,7 +2,6 @@ import { Minimize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useCoverColor } from '../lib/color'
-import { formatTime } from '../lib/format'
 import { usePlayer, useProgress } from '../store/player'
 import { isElectron } from '../lib/platform'
 import { useDuration, useTrack } from '../store/tracks'
@@ -11,7 +10,7 @@ import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { AdNotice } from './PlayerBar'
-import { RangeSlider } from './RangeSlider'
+import { WaveProgress } from './WaveProgress'
 import { VideoSlot } from './Video'
 
 /** Current track, progress and the actions used by both views. */
@@ -110,11 +109,7 @@ export function FullscreenView() {
       </div>
 
       <div>
-        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} />
-        <div className="mt-2 flex justify-between text-sm text-white/70 tabular-nums">
-          <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration || undefined)}</span>
-        </div>
+        <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} />
         <div className="mt-4 flex items-center justify-center gap-10">
           <button aria-label="Trộn bài" onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white/80 hover:text-white'}>
             <Shuffle size={26} />
@@ -216,11 +211,7 @@ function MiniPlayerWindow() {
         <LikeButton trackId={track.id} size={20} />
       </div>
       <div>
-        <RangeSlider label="Tiến trình" value={currentTime} max={duration} onCommit={seek} />
-        <div className="mt-1 flex justify-between text-[11px] text-white/60 tabular-nums">
-          <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration || undefined)}</span>
-        </div>
+        <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} />
       </div>
       <div className="flex items-center justify-center gap-6">
         <button aria-label="Trước" onClick={prev}>
