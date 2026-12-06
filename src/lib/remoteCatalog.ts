@@ -116,8 +116,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
   const artists: Artist[] = dbArtists.map((x) => {
     const id = `db-ar-${x.id}`
     const own = visibleAlbums.filter((al) => al.artistId === id)
-    // No own picture: the wide cover photo, then an album cover.
-    const image = x.image_url || x.banner_url || own.find((al) => al.cover.image)?.cover.image
+    const image = x.image_url ?? own.find((al) => al.cover.image)?.cover.image
     return {
       id,
       name: x.name,
