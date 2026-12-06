@@ -19,7 +19,6 @@ import {
   Pencil,
   Radio,
   Settings,
-  ShieldCheck,
   Sparkles,
   UserRoundCog,
 } from 'lucide-react'
@@ -563,11 +562,6 @@ export function CopyrightPage() {
           </Card>
         </div>
         <div className="space-y-4">
-          <Card title="Khi tải nhạc lên" icon={<ShieldCheck size={17} />}>
-            <p className="text-sm leading-relaxed text-subdued">
-              Quản trị viên chỉ tải lên bài hát và hình ảnh mà mình có quyền chia sẻ, hoặc đã được tác giả cho phép.
-            </p>
-          </Card>
           <Card title="Không liên kết" icon={<Heart size={17} />}>
             <p className="text-sm leading-relaxed text-subdued">
               Spotifree là dự án độc lập, không liên kết, không được tài trợ hay xác nhận bởi Spotify hoặc bất kỳ nền tảng âm nhạc nào. Hãy
