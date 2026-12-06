@@ -1239,14 +1239,27 @@ function ArtistInput({
   )
 }
 
+/** Genres grouped under their headings, in list order. */
+const GENRE_SECTIONS = VN_GENRES.reduce<[string, typeof VN_GENRES][]>((acc, g) => {
+  const name = g.section ?? 'Khác'
+  const last = acc[acc.length - 1]
+  if (last?.[0] === name) last[1].push(g)
+  else acc.push([name, [g]])
+  return acc
+}, [])
+
 function GenreSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
       <option value="">— Không chọn —</option>
-      {VN_GENRES.map((g) => (
-        <option key={g.id} value={g.id}>
-          {g.name}
-        </option>
+      {GENRE_SECTIONS.map(([section, list]) => (
+        <optgroup key={section} label={section}>
+          {list.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </optgroup>
       ))}
     </select>
   )

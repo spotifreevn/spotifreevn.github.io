@@ -85,6 +85,8 @@ export interface Genre {
   id: string
   name: string
   color: string
-  /** vn: Vietnamese music (YouTube); cc: free Creative Commons music (Jamendo). */
+  /** vn: Vietnamese music (uploaded by the admin); cc: free Creative Commons music (Jamendo). */
   group: 'vn' | 'cc'
+  /** Heading the admin's genre list files it under. */
+  section?: string
 }

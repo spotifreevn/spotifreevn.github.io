@@ -6,7 +6,7 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { ActionBar } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albumsByGenre, artistsByGenre, genreById, genres, tracksByGenre } from '../data/catalog'
+import { albumsByGenre, artistsByGenre, ccGenres, genreById, tracksByGenre, vnGenres } from '../data/catalog'
 import { useContextState, usePlayer } from '../store/player'
 import { useHeaderColor } from '../store/ui'
 import NotFound from './NotFound'
@@ -65,8 +65,9 @@ export default function GenrePage() {
           onClick={() => usePlayer.getState().playContextOrToggle(tracks.map((t) => t.id), context)}
         />
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {genres
-            .filter((g) => g.id !== id && g.group === genre.group)
+          {/* Other genres with music in them. */}
+          {(genre.group === 'vn' ? vnGenres : ccGenres)
+            .filter((g) => g.id !== id)
             .map((g) => (
               <Chip key={g.id} to={`/genre/${g.id}`}>
                 {g.name}

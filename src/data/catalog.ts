@@ -13,22 +13,57 @@ import raw from './catalog.json'
  */
 export const catalogSource = raw.source
 
-/** Genres the admin can pick for uploaded songs and albums. */
+/** Genres the admin can pick for uploaded songs and albums, by section.
+ * Pages only show genres that have music, so long lists cost nothing. Keep ids:
+ * songs and albums store them. */
 export const VN_GENRES: Genre[] = [
-  { id: 'vpop', name: 'V-Pop', color: '#e8115b', group: 'vn' },
-  { id: 'genz', name: 'Gen Z Việt', color: '#8c1932', group: 'vn' },
-  { id: 'rap', name: 'Rap Việt', color: '#ba5d07', group: 'vn' },
-  { id: 'indie', name: 'Indie Việt', color: '#477d95', group: 'vn' },
-  { id: 'ballad', name: 'Ballad', color: '#8d67ab', group: 'vn' },
-  { id: 'rnb', name: 'R&B & Soul', color: '#1e3264', group: 'vn' },
-  { id: 'chill', name: 'Chill & Lo-fi', color: '#27856a', group: 'vn' },
-  { id: 'folk', name: 'Dân gian đương đại', color: '#e13300', group: 'vn' },
-  { id: 'bolero', name: 'Bolero & Trữ tình', color: '#a56752', group: 'vn' },
-  { id: 'trinh', name: 'Nhạc Trịnh', color: '#503750', group: 'vn' },
-  { id: 'edm', name: 'EDM Việt', color: '#0d73ec', group: 'vn' },
-  { id: 'rock', name: 'Rock Việt', color: '#e91429', group: 'vn' },
-  { id: 'tet', name: 'Nhạc Tết', color: '#d84000', group: 'vn' },
-  { id: 'vn', name: 'Nhạc Việt khác', color: '#3d5a80', group: 'vn' },
+  // Thịnh hành
+  { id: 'vpop', name: 'V-Pop', color: '#e8115b', group: 'vn', section: 'Thịnh hành' },
+  { id: 'nhactre', name: 'Nhạc Trẻ', color: '#dc148c', group: 'vn', section: 'Thịnh hành' },
+  { id: 'genz', name: 'Gen Z Việt', color: '#8c1932', group: 'vn', section: 'Thịnh hành' },
+  { id: 'ballad', name: 'Ballad', color: '#8d67ab', group: 'vn', section: 'Thịnh hành' },
+  { id: 'rnb', name: 'R&B & Soul', color: '#1e3264', group: 'vn', section: 'Thịnh hành' },
+  { id: 'indie', name: 'Indie Việt', color: '#477d95', group: 'vn', section: 'Thịnh hành' },
+  { id: 'acoustic', name: 'Acoustic', color: '#7d4b32', group: 'vn', section: 'Thịnh hành' },
+  { id: 'cover', name: 'Nhạc Cover', color: '#608108', group: 'vn', section: 'Thịnh hành' },
+  { id: 'ost', name: 'Nhạc phim (OST)', color: '#2d46b9', group: 'vn', section: 'Thịnh hành' },
+  // Rap & Điện tử
+  { id: 'rap', name: 'Rap Việt', color: '#ba5d07', group: 'vn', section: 'Rap & Điện tử' },
+  { id: 'hiphop', name: 'Hip-hop & Trap', color: '#5f8109', group: 'vn', section: 'Rap & Điện tử' },
+  { id: 'remix', name: 'Nhạc Remix', color: '#af2896', group: 'vn', section: 'Rap & Điện tử' },
+  { id: 'vinahouse', name: 'Vinahouse', color: '#e91e63', group: 'vn', section: 'Rap & Điện tử' },
+  { id: 'edm', name: 'EDM Việt', color: '#0d73ec', group: 'vn', section: 'Rap & Điện tử' },
+  { id: 'tiktok', name: 'Nhạc hot TikTok', color: '#ff0050', group: 'vn', section: 'Rap & Điện tử' },
+  // Tâm trạng
+  { id: 'chill', name: 'Chill & Lo-fi', color: '#27856a', group: 'vn', section: 'Tâm trạng' },
+  { id: 'tamtrang', name: 'Nhạc buồn, tâm trạng', color: '#535f8c', group: 'vn', section: 'Tâm trạng' },
+  { id: 'tinhyeu', name: 'Nhạc tình yêu', color: '#e1118c', group: 'vn', section: 'Tâm trạng' },
+  { id: 'khongloi', name: 'Nhạc không lời', color: '#148a08', group: 'vn', section: 'Tâm trạng' },
+  { id: 'rock', name: 'Rock Việt', color: '#e91429', group: 'vn', section: 'Tâm trạng' },
+  { id: 'jazz', name: 'Jazz & Blues', color: '#7358ff', group: 'vn', section: 'Tâm trạng' },
+  // Nhạc xưa & Trữ tình
+  { id: 'bolero', name: 'Bolero & Trữ tình', color: '#a56752', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: 'nhacvang', name: 'Nhạc vàng', color: '#c8a200', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: 'quehuong', name: 'Nhạc quê hương', color: '#509bf5', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: 'trinh', name: 'Nhạc Trịnh', color: '#503750', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: 'tienchien', name: 'Nhạc tiền chiến', color: '#6b4a2e', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: 'haingoai', name: 'Nhạc hải ngoại', color: '#1d6e8c', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: '8x9x', name: 'Nhạc 8x 9x', color: '#b06239', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: 'hoaloiviet', name: 'Nhạc Hoa lời Việt', color: '#c32b2b', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  { id: 'nhacxua', name: 'Nhạc xưa', color: '#8a6a4a', group: 'vn', section: 'Nhạc xưa & Trữ tình' },
+  // Truyền thống
+  { id: 'folk', name: 'Dân gian đương đại', color: '#e13300', group: 'vn', section: 'Truyền thống' },
+  { id: 'danca', name: 'Dân ca ba miền', color: '#bc5900', group: 'vn', section: 'Truyền thống' },
+  { id: 'cotruyen', name: 'Nhạc cổ truyền', color: '#7a3f17', group: 'vn', section: 'Truyền thống' },
+  { id: 'cailuong', name: 'Cải lương', color: '#9b2f4b', group: 'vn', section: 'Truyền thống' },
+  { id: 'cachmang', name: 'Nhạc cách mạng', color: '#b3001b', group: 'vn', section: 'Truyền thống' },
+  // Theo dịp
+  { id: 'tet', name: 'Nhạc Tết', color: '#d84000', group: 'vn', section: 'Theo dịp' },
+  { id: 'giangsinh', name: 'Nhạc Giáng sinh', color: '#0b7a3b', group: 'vn', section: 'Theo dịp' },
+  { id: 'thieunhi', name: 'Nhạc thiếu nhi', color: '#f59b23', group: 'vn', section: 'Theo dịp' },
+  { id: 'thanhca', name: 'Thánh ca & Nhạc Phật', color: '#8c6a3f', group: 'vn', section: 'Theo dịp' },
+  // Khác
+  { id: 'vn', name: 'Nhạc Việt khác', color: '#3d5a80', group: 'vn', section: 'Khác' },
 ]
 
 const ccGenreList: Genre[] = raw.genres.map((g) => ({ ...g, group: 'cc' as const }))
