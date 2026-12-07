@@ -95,8 +95,6 @@ export default function AlbumPage() {
       <TrackList
         rows={rows}
         context={context}
-        showAlbum={false}
-        showCover={false}
         defaultOrder="Thứ tự trong album"
         showPlays={rows.some((r) => r.track.plays !== undefined)}
       />

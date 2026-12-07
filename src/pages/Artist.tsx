@@ -226,7 +226,7 @@ export default function ArtistPage() {
       {menu.element}
 
       <h2 className="mt-3 mb-3 px-4 text-[22px] font-extrabold tracking-[-0.01em] md:mt-5 md:mb-4 md:px-7 md:text-[26px]">Phổ biến</h2>
-      <TrackList rows={rows} context={context} showAlbum={!hasPlays} showPlays={hasPlays} presorted defaultOrder="Phổ biến nhất" />
+      <TrackList rows={rows} context={context} showPlays={hasPlays} presorted defaultOrder="Phổ biến nhất" />
       {all.length > 5 && (
         <button
           onClick={() => setExpanded(!expanded)}
