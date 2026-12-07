@@ -16,6 +16,7 @@ export const UPDATES: Update[] = [
       'Hòa trộn đúng lúc bài hát kết thúc: bỏ qua khoảng lặng ở đầu và cuối bài, kéo dài theo đoạn nhạc nhỏ dần, rút ngắn khi hai bài lệch tông.',
       'Hiệu ứng chuyển bài: ảnh bìa bài cũ lùi lại, bài mới tiến lên, dòng ánh sáng chảy theo làn sóng âm nối hai bài, kèm tông và nhịp (BPM).',
       'Studio phân tích nhịp, tông và năng lượng của từng bài; bài mới tải lên được phân tích tự động.',
+      'Studio: Nhập hàng loạt, thả nhiều file nhạc và ảnh một lần, tự đọc tên bài, nghệ sĩ, album, năm, ảnh bìa; tự tạo nghệ sĩ, album còn thiếu.',
       'Trang album có ảnh bìa làm nền, danh sách bài hiện ảnh và tên album; Studio trên điện thoại có nút quay lại trang nghe nhạc.',
     ],
   },
