@@ -17,6 +17,7 @@ export const coverOf = (id: string, image: string | null | undefined): CoverSpec
 
 export const albumPath = (id: string) => `/discover/album/${id}`
 export const artistPath = (id: string) => `/discover/artist/${id}`
+export const trackPath = (id: string) => `/discover/track/${id}`
 
 /** Apple's official badge, linking to the song, album or artist on Apple Music. */
 export function AppleMusicBadge({ href, className = '' }: { href: string | null | undefined; className?: string }) {
@@ -199,8 +200,8 @@ function Title({ row }: { row: SongRow }) {
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 items-center gap-2">
-        {t?.album_id ? (
-          <Link to={albumPath(t.album_id)} className="truncate text-white hover:underline">
+        {t ? (
+          <Link to={trackPath(t.id)} className="truncate text-white hover:underline">
             {row.name}
           </Link>
         ) : (
@@ -387,21 +388,34 @@ export function CatalogNotice({
 }
 
 /** Where the data comes from, as the providers' terms ask. */
-export function CatalogCredits({ lastfm = false }: { lastfm?: boolean }) {
+export function CatalogCredits({ musicbrainz = false }: { musicbrainz?: boolean }) {
   return (
     <p className="mx-4 mt-6 text-xs leading-relaxed text-subdued md:mx-7">
       Bảng xếp hạng, thông tin bài hát, ảnh bìa và đoạn nghe thử từ Apple Music.
-      {lastfm && (
+      {musicbrainz && (
         <>
           {' '}
-          Bảng xếp hạng lượt nghe từ{' '}
-          <a href="https://www.last.fm" target="_blank" rel="noreferrer" className="underline hover:text-white">
-            Last.fm
+          Mã bản thu, quốc gia và bí danh từ{' '}
+          <a href="https://musicbrainz.org" target="_blank" rel="noreferrer" className="underline hover:text-white">
+            MusicBrainz
           </a>
           .
         </>
       )}{' '}
       Spotifree chưa có quyền phát trọn các bài này; nghe đầy đủ trên dịch vụ của nhà cung cấp.
     </p>
+  )
+}
+
+/** A link to the same thing in Spotifree's own library (uploaded in Studio), where it plays in full. */
+export function OnSpotifree({ to, children = 'Nghe trên Spotifree' }: { to: string; children?: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent shadow-lg transition hover:scale-[1.03]"
+    >
+      <Play size={16} fill="currentColor" />
+      {children}
+    </Link>
   )
 }

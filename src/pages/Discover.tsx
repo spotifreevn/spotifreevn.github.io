@@ -11,15 +11,20 @@ import {
   CatalogNotice,
   coverOf,
   entryRows,
+  OnSpotifree,
+  PreviewButton,
   SongList,
   SongListSkeleton,
   trackRows,
 } from '../components/MusicCatalog'
 import { PageHeader } from '../components/PageHeader'
 import { useCoverColor } from '../lib/color'
+import { formatTime } from '../lib/format'
 import {
   ago,
+  ARTIST_TYPES,
   chartId,
+  COUNTRY_NAMES,
   longDate,
   STOREFRONT_NAMES,
   storefrontsOf,
@@ -27,8 +32,17 @@ import {
   useCharts,
   useMusicAlbum,
   useMusicArtist,
+  useMusicBrowse,
+  useMusicRecent,
+  useMusicTrack,
+  VERSION_NAMES,
   year,
+  type BrowseKind,
+  type BrowseOrder,
   type Chart,
+  type MusicAlbum,
+  type MusicArtist,
+  type MusicTrack,
 } from '../lib/music'
 import { useHeaderColor } from '../store/ui'
 
@@ -54,7 +68,6 @@ export default function DiscoverPage() {
   const albums = charts[chartId('apple', sf, 'albums')]
   const fresh = charts[chartId('apple', sf, 'new-albums')]
   const artists = charts[chartId('apple', sf, 'artists')]
-  const lastfm = [charts['lastfm:vn:tracks'], charts['lastfm:global:tracks']].filter((c): c is Chart => !!c && c.entries.length > 0)
   const genres = useMemo(() => {
     const count = new Map<string, number>()
     for (const e of songs?.entries ?? []) if (e.track?.genre) count.set(e.track.genre, (count.get(e.track.genre) ?? 0) + 1)
@@ -182,18 +195,8 @@ export default function DiscoverPage() {
               )}
             </Shelf>
           )}
-          {lastfm.map((c) => (
-            <section key={c.id} className="mb-10">
-              <div className="mb-3 flex items-end justify-between gap-3 px-4 md:px-7">
-                <h2 className="text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em] md:text-[26px]">{c.title}</h2>
-                <Link to={`/discover/chart/${c.id}`} className="text-[13px] font-semibold text-subdued hover:text-white">
-                  Xem tất cả
-                </Link>
-              </div>
-              <SongList rows={entryRows(c.entries.slice(0, 10))} />
-            </section>
-          ))}
-          <CatalogCredits lastfm={lastfm.length > 0} />
+          <MoreToDiscover />
+          <CatalogCredits />
         </>
       )}
     </div>
@@ -251,9 +254,7 @@ export function ChartPage() {
         }}
       />
       <header className="fade-up relative mb-6 px-4 pt-20 md:px-7">
-        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">
-          {chart.provider === 'lastfm' ? 'Last.fm' : 'Apple Music'} • {place}
-        </div>
+        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Apple Music • {place}</div>
         <h1 className="mt-1 text-[30px] leading-[1.25] font-black tracking-[-0.01em] md:text-[44px]">{chart.title}</h1>
         <p className="mt-1 text-sm text-subdued">
           {chart.entries.length} mục • <Updated chart={chart} />
@@ -289,7 +290,7 @@ export function ChartPage() {
           <AppleMusicBadge href={top?.track?.external_url ?? top?.album?.external_url ?? 'https://music.apple.com/'} />
         </div>
       )}
-      <CatalogCredits lastfm={chart.provider === 'lastfm'} />
+      <CatalogCredits />
     </div>
   )
 }
@@ -333,6 +334,7 @@ export function MusicAlbumPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-5 md:px-7 md:py-6">
+        {album.local_album_id && <OnSpotifree to={`/album/db-al-${album.local_album_id}`} />}
         <AppleMusicBadge href={album.external_url} />
         <p className="max-w-md text-sm text-subdued">
           {previews > 0
@@ -348,6 +350,19 @@ export function MusicAlbumPage() {
       <div className="mt-6 space-y-0.5 px-4 text-xs text-subdued md:px-7">
         {album.release_date && <p>{longDate(album.release_date)}</p>}
         {album.copyright && <p>{album.copyright}</p>}
+        {album.mbid && (
+          <p>
+            <a
+              href={`https://musicbrainz.org/release-group/${album.mbid}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-white"
+            >
+              Xem trên MusicBrainz
+            </a>
+            {album.release_type ? ` • ${album.release_type}` : ''}
+          </p>
+        )}
       </div>
       {more.length > 0 && (
         <div className="mt-10">
@@ -358,7 +373,7 @@ export function MusicAlbumPage() {
           </Shelf>
         </div>
       )}
-      <CatalogCredits />
+      <CatalogCredits musicbrainz={!!album.mbid} />
     </div>
   )
 }
@@ -394,16 +409,21 @@ export function MusicArtistPage() {
         cover={<Cover spec={coverOf(artist.id, picture)} round eager className="h-full w-full" />}
         meta={
           <>
-            {artist.genre && <span>{artist.genre}</span>}
-            <span>
-              {artist.genre ? '• ' : ''}
-              {albums.length} bản phát hành
-            </span>
+            {[
+              artist.artist_type ? (ARTIST_TYPES[artist.artist_type] ?? artist.artist_type) : null,
+              artist.country ? (COUNTRY_NAMES[artist.country] ?? artist.country) : null,
+              artist.genre,
+              `${albums.length} bản phát hành`,
+            ]
+              .filter(Boolean)
+              .join(' • ')}
           </>
         }
       />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-5 md:px-7 md:py-6">
+        {artist.local_artist_id && <OnSpotifree to={`/artist/db-ar-${artist.local_artist_id}`}>Nghe trên Spotifree</OnSpotifree>}
         <AppleMusicBadge href={artist.external_url} />
+        {!!artist.aliases?.length && <p className="text-sm text-subdued">Còn được biết đến là {artist.aliases.slice(0, 5).join(', ')}</p>}
       </div>
       {songs.length > 0 && (
         <section className="mb-10">
@@ -426,8 +446,247 @@ export function MusicArtistPage() {
         </Shelf>
       )}
       {!songs.length && !albums.length && <CatalogNotice title="Chưa có bài hát nào của nghệ sĩ này" />}
+      <CatalogCredits musicbrainz={!!artist.mbid} />
+    </div>
+  )
+}
+
+/** /discover/track/:id — one song: details, its sample, other versions, the same song on Spotifree. */
+export function MusicTrackPage() {
+  const { id = '' } = useParams()
+  const res = useMusicTrack(id)
+  const data = res.state === 'ready' ? res.data : null
+  const color = useCoverColor(coverOf(id, data?.track.artwork_url))
+  if (res.state === 'loading') return <Loading />
+  if (res.state === 'off' || (res.state === 'ready' && !res.data)) return <Missing what="bài hát" />
+  if (res.state === 'error') return <Failed onRetry={res.retry} />
+  const { track, album, artist, others, local } = data!
+  const version = track.version && track.version !== 'original' ? VERSION_NAMES[track.version] : null
+  const facts: [string, string][] = [
+    ['Nghệ sĩ', track.artist_name],
+    ['Album', album?.title ?? track.album_title ?? ''],
+    ['Phát hành', track.release_date ? longDate(track.release_date) : ''],
+    ['Thời lượng', track.duration_ms ? formatTime(track.duration_ms / 1000) : ''],
+    ['Thể loại', track.genre ?? ''],
+    ['Phiên bản', track.version ? VERSION_NAMES[track.version] : ''],
+    ['ISRC', track.isrc ?? ''],
+  ]
+  return (
+    <div className="pb-10">
+      <PageHeader
+        color={color}
+        kind={version ? `Bài hát • ${version}` : 'Bài hát'}
+        title={track.title}
+        cover={<Cover spec={coverOf(track.id, track.artwork_url)} eager className="h-full w-full" />}
+        meta={
+          <>
+            {artist ? (
+              <Link to={`/discover/artist/${artist.id}`} className="font-bold hover:underline">
+                {track.artist_name}
+              </Link>
+            ) : (
+              <span className="font-bold">{track.artist_name}</span>
+            )}
+            {album && (
+              <>
+                <span>•</span>
+                <Link to={`/discover/album/${album.id}`} className="hover:underline">
+                  {album.title}
+                </Link>
+              </>
+            )}
+            {track.release_date && <span>• {year(track.release_date)}</span>}
+            {track.duration_ms ? <span>• {formatTime(track.duration_ms / 1000)}</span> : null}
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-5 md:px-7 md:py-6">
+        {local && <OnSpotifree to={local.albumPath} />}
+        {track.preview_url && (
+          <span className="flex items-center gap-2.5 text-sm text-subdued">
+            <PreviewButton track={track} size={44} /> Nghe thử 30 giây
+          </span>
+        )}
+        <AppleMusicBadge href={track.external_url} />
+      </div>
+      <dl className="mx-4 grid max-w-2xl grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm md:mx-7">
+        {facts
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-subdued">{k}</dt>
+              <dd className="min-w-0 break-words">{v}</dd>
+            </div>
+          ))}
+      </dl>
+      {track.mbid && (
+        <p className="mx-4 mt-3 text-xs text-subdued md:mx-7">
+          <a
+            href={`https://musicbrainz.org/recording/${track.mbid}`}
+            target="_blank"
+            rel="noreferrer"
+            className="underline hover:text-white"
+          >
+            Bản thu này trên MusicBrainz
+          </a>
+        </p>
+      )}
+      {others.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-3 px-4 text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em] md:px-7 md:text-[26px]">
+            Phiên bản và bản phát hành khác
+          </h2>
+          <SongList rows={trackRows(others)} />
+        </section>
+      )}
+      <CatalogCredits musicbrainz={!!track.mbid} />
+    </div>
+  )
+}
+
+/** Khám phá, under the charts: what was added to the catalog lately, followed artists, and the whole catalog. */
+function MoreToDiscover() {
+  const res = useMusicRecent()
+  if (res.state !== 'ready') return null
+  const { albums, followed } = res.data
+  return (
+    <>
+      {albums.length > 0 && (
+        <Shelf title="Vừa thêm vào kho nhạc" subtitle="Từ lượt đồng bộ gần nhất" to="/discover/browse/albums">
+          {albums.map((a) => (
+            <AlbumCard key={a.id} album={a} />
+          ))}
+        </Shelf>
+      )}
+      {followed.length > 0 && (
+        <Shelf title="Nghệ sĩ trong kho nhạc" subtitle="Toàn bộ bản phát hành, tự cập nhật" to="/discover/browse/artists">
+          {followed.map((a) => (
+            <ArtistCard key={a.id} artist={a} subtitle={a.genre ?? 'Nghệ sĩ'} />
+          ))}
+        </Shelf>
+      )}
+      <div className="mx-4 mb-8 flex flex-wrap gap-2 md:mx-7">
+        <span className="mr-1 self-center text-sm font-semibold text-subdued">Duyệt toàn bộ kho nhạc:</span>
+        {(['artists', 'albums', 'tracks'] as const).map((k) => (
+          <Link
+            key={k}
+            to={`/discover/browse/${k}`}
+            className="rounded-full bg-white/[0.06] px-4 py-1.5 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/[0.12]"
+          >
+            {BROWSE_NAMES[k]}
+          </Link>
+        ))}
+      </div>
+    </>
+  )
+}
+
+const BROWSE_NAMES: Record<BrowseKind, string> = { artists: 'Nghệ sĩ', albums: 'Album', tracks: 'Bài hát' }
+
+/** /discover/browse/:kind — every artist, album or song in the catalog, newest first or A–Z. */
+export function MusicBrowsePage() {
+  const { kind: raw = 'albums' } = useParams()
+  const kind: BrowseKind = raw === 'artists' || raw === 'tracks' ? raw : 'albums'
+  const [order, setOrder] = useState<BrowseOrder>('new')
+  const [pages, setPages] = useState(1)
+  return (
+    <div className="relative pb-10">
+      <header className="fade-up relative mb-5 px-4 pt-20 md:px-7">
+        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Kho nhạc</div>
+        <h1 className="mt-1 text-[30px] leading-[1.25] font-black tracking-[-0.01em] md:text-[44px]">{BROWSE_NAMES[kind]}</h1>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(['artists', 'albums', 'tracks'] as const).map((k) => (
+            <Link
+              key={k}
+              to={`/discover/browse/${k}`}
+              onClick={() => setPages(1)}
+              aria-current={k === kind ? 'page' : undefined}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${
+                k === kind ? 'bg-white text-black ring-white' : 'bg-white/[0.06] ring-white/10 hover:bg-white/[0.12]'
+              }`}
+            >
+              {BROWSE_NAMES[k]}
+            </Link>
+          ))}
+          <span className="mx-1 w-px self-stretch bg-white/10" />
+          {(
+            [
+              ['new', 'Mới thêm'],
+              ['name', 'A–Z'],
+            ] as const
+          ).map(([o, label]) => (
+            <button
+              key={o}
+              onClick={() => {
+                setOrder(o)
+                setPages(1)
+              }}
+              aria-pressed={order === o}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${
+                order === o ? 'bg-accent text-on-accent ring-accent' : 'bg-white/[0.06] ring-white/10 hover:bg-white/[0.12]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
+      {Array.from({ length: pages }, (_, p) => (
+        <BrowsePage
+          key={`${kind}:${order}:${p}`}
+          kind={kind}
+          order={order}
+          page={p}
+          last={p === pages - 1}
+          onMore={() => setPages(p + 2)}
+        />
+      ))}
       <CatalogCredits />
     </div>
+  )
+}
+
+function BrowsePage({
+  kind,
+  order,
+  page,
+  last,
+  onMore,
+}: {
+  kind: BrowseKind
+  order: BrowseOrder
+  page: number
+  last: boolean
+  onMore: () => void
+}) {
+  const res = useMusicBrowse(kind, order, page)
+  if (res.state === 'loading') return <SongListSkeleton rows={6} />
+  if (res.state === 'off') return <CatalogNotice title="Kho nhạc tự động chưa được bật" />
+  if (res.state === 'error') return <CatalogNotice tone="error" title="Không tải được" onRetry={res.retry} />
+  const { rows, more } = res.data
+  if (!rows.length && page === 0) return <CatalogNotice title="Kho nhạc chưa có gì" />
+  return (
+    <>
+      {kind === 'tracks' ? (
+        <SongList rows={trackRows(rows as MusicTrack[]).map((r, i) => ({ ...r, position: page * 48 + i + 1 }))} head={page === 0} />
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] px-2 *:w-auto! *:max-w-none! md:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] md:px-4">
+          {kind === 'albums'
+            ? (rows as MusicAlbum[]).map((a) => <AlbumCard key={a.id} album={a} />)
+            : (rows as MusicArtist[]).map((a) => <ArtistCard key={a.id} artist={a} subtitle={a.genre ?? 'Nghệ sĩ'} />)}
+        </div>
+      )}
+      {last && more && (
+        <div className="mt-4 flex justify-center">
+          <button
+            onClick={onMore}
+            className="rounded-full bg-white/[0.08] px-5 py-2.5 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/[0.14]"
+          >
+            Xem thêm
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 

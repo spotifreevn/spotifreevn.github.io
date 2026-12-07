@@ -8,6 +8,19 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.2.0',
+    date: '2026-12-07',
+    title: 'Kho nhạc tự cập nhật',
+    items: [
+      'Spotifree tự bổ sung nghệ sĩ, album, EP, đĩa đơn và bài hát mới từ iTunes và Apple Music theo lịch: nhạc mới mỗi 12 giờ, nghệ sĩ, album và thông tin bài hát mỗi 24 giờ. Không cần nhập tay.',
+      'Mỗi bài hát có trang riêng: album, nghệ sĩ, thời lượng, phiên bản (Remix, Live, Acoustic, Không lời, Remaster) và các phiên bản khác của cùng bài.',
+      'Khám phá có thêm "Vừa thêm vào kho nhạc", "Nghệ sĩ trong kho nhạc" và trang duyệt toàn bộ nghệ sĩ, album, bài hát.',
+      'Album và nghệ sĩ đã có trong thư viện Spotifree hiện nút mở thẳng bản trên Spotifree.',
+      'Studio → Nguồn dữ liệu: đồng bộ tất cả hoặc từng phần, chạy lại khi lỗi, tìm và nhập nghệ sĩ / album / bài từ iTunes, theo dõi nghệ sĩ, danh sách "Cần xác minh" cho mục có thể trùng, lịch riêng cho từng việc.',
+      'Bỏ Last.fm (khóa API hiện cần gói trả phí). Thông tin bổ sung lấy từ MusicBrainz, miễn phí.',
+    ],
+  },
+  {
     version: '1.1.0',
     date: '2026-12-07',
     title: 'Bảng xếp hạng tự động',

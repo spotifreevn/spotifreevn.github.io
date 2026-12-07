@@ -32,6 +32,22 @@ export interface MusicTrack {
   preview_source: string | null
   external_url: string | null
   availability: Availability
+  /** Detail pages only (and only once music-catalog.sql is up to date). */
+  version?: Version
+  mbid?: string | null
+  local_song_id?: string | null
+}
+
+/** Which recording: the original or another version. Different versions are never merged. */
+export type Version = 'original' | 'remix' | 'live' | 'acoustic' | 'instrumental' | 'remastered' | 'other'
+export const VERSION_NAMES: Record<Version, string> = {
+  original: 'Bản gốc',
+  remix: 'Remix',
+  live: 'Trực tiếp',
+  acoustic: 'Acoustic',
+  instrumental: 'Không lời',
+  remastered: 'Remaster',
+  other: 'Phiên bản khác',
 }
 export interface MusicAlbum {
   id: string
@@ -45,6 +61,10 @@ export interface MusicAlbum {
   genre: string | null
   copyright: string | null
   external_url: string | null
+  mbid?: string | null
+  release_type?: string | null
+  local_album_id?: string | null
+  created_at?: string
 }
 export interface MusicArtist {
   id: string
@@ -52,6 +72,12 @@ export interface MusicArtist {
   genre: string | null
   image_url: string | null
   external_url: string | null
+  mbid?: string | null
+  country?: string | null
+  artist_type?: string | null
+  aliases?: string[]
+  followed?: boolean
+  local_artist_id?: string | null
 }
 export interface ChartEntry {
   position: number
@@ -64,7 +90,7 @@ export interface ChartEntry {
 }
 export interface Chart {
   id: string
-  provider: 'apple' | 'lastfm' | string
+  provider: 'apple' | string
   storefront: string
   kind: 'songs' | 'albums' | 'artists'
   title: string
@@ -236,11 +262,11 @@ export interface AlbumDetail {
 export function useMusicAlbum(id: string) {
   return useRemote<AlbumDetail | null>(`album:${id}`, async () => {
     if (!supabase) throw OFF
-    const album = must(await supabase.from('music_albums').select(ALBUM_COLS).eq('id', id).maybeSingle()) as MusicAlbum | null
+    const album = must(await supabase.from('music_albums').select('*').eq('id', id).maybeSingle()) as MusicAlbum | null
     if (!album) return null
     const [tracks, artist, more] = await Promise.all([
-      supabase.from('music_tracks').select(TRACK_COLS).eq('album_id', id).order('disc_number').order('track_number'),
-      album.artist_id ? supabase.from('music_artists').select(ARTIST_COLS).eq('id', album.artist_id).maybeSingle() : null,
+      supabase.from('music_tracks').select('*').eq('album_id', id).order('disc_number').order('track_number'),
+      album.artist_id ? supabase.from('music_artists').select('*').eq('id', album.artist_id).maybeSingle() : null,
       album.artist_id
         ? supabase
             .from('music_albums')
@@ -269,11 +295,11 @@ export interface ArtistDetail {
 export function useMusicArtist(id: string) {
   return useRemote<ArtistDetail | null>(`artist:${id}`, async () => {
     if (!supabase) throw OFF
-    const artist = must(await supabase.from('music_artists').select(ARTIST_COLS).eq('id', id).maybeSingle()) as MusicArtist | null
+    const artist = must(await supabase.from('music_artists').select('*').eq('id', id).maybeSingle()) as MusicArtist | null
     if (!artist) return null
     const [albums, tracks] = await Promise.all([
-      supabase.from('music_albums').select(ALBUM_COLS).eq('artist_id', id).order('release_date', { ascending: false }).limit(60),
-      supabase.from('music_tracks').select(TRACK_COLS).eq('artist_id', id).order('release_date', { ascending: false }).limit(50),
+      supabase.from('music_albums').select(ALBUM_COLS).eq('artist_id', id).order('release_date', { ascending: false }).limit(200),
+      supabase.from('music_tracks').select(TRACK_COLS).eq('artist_id', id).order('release_date', { ascending: false }).limit(60),
     ])
     return { artist, albums: must(albums) as MusicAlbum[], tracks: must(tracks) as MusicTrack[] }
   })
@@ -298,6 +324,114 @@ export function useMusicSearch(q: string) {
     ])
     return { tracks: must(tracks) as MusicTrack[], albums: must(albums) as MusicAlbum[], artists: must(artists) as MusicArtist[] }
   })
+}
+
+export interface TrackDetail {
+  track: MusicTrack
+  album: MusicAlbum | null
+  artist: MusicArtist | null
+  /** Other recordings of the same song (remix, live, the single…), never merged with this one. */
+  others: MusicTrack[]
+  /** The same recording uploaded in Studio, playable in full on Spotifree. */
+  local: { songId: string; albumPath: string } | null
+}
+
+export function useMusicTrack(id: string) {
+  return useRemote<TrackDetail | null>(`track:${id}`, async () => {
+    if (!supabase) throw OFF
+    const track = must(await supabase.from('music_tracks').select('*').eq('id', id).maybeSingle()) as
+      (MusicTrack & { match_key?: string }) | null
+    if (!track) return null
+    const [album, artist, others, local] = await Promise.all([
+      track.album_id ? supabase.from('music_albums').select('*').eq('id', track.album_id).maybeSingle() : null,
+      track.artist_id ? supabase.from('music_artists').select('*').eq('id', track.artist_id).maybeSingle() : null,
+      track.artist_id
+        ? supabase
+            .from('music_tracks')
+            .select(TRACK_COLS)
+            .eq('artist_id', track.artist_id)
+            .ilike('search', `${baseTitle(track.title)}%`)
+            .neq('id', id)
+            .order('release_date', { ascending: false })
+            .limit(12)
+        : null,
+      track.local_song_id ? supabase.from('songs').select('id, album_id').eq('id', track.local_song_id).maybeSingle() : null,
+    ])
+    const song = local && !local.error ? (local.data as { id: string; album_id: string | null } | null) : null
+    return {
+      track,
+      album: album ? (must(album) as MusicAlbum | null) : null,
+      artist: artist ? (must(artist) as MusicArtist | null) : null,
+      // The same song name once brackets and " - Live" are set aside, not any title that starts alike.
+      others: others ? (must(others) as MusicTrack[]).filter((t) => baseTitle(t.title) === baseTitle(track.title)) : [],
+      local: song ? { songId: song.id, albumPath: song.album_id ? `/album/db-al-${song.album_id}` : `/album/db-single-${song.id}` } : null,
+    }
+  })
+}
+
+/** "Lạc Trôi (Triple D Remix)", "Lạc Trôi - Live" → "lac troi". */
+const baseTitle = (title: string) => fold(title.replace(/\s*[([].*$/, '').replace(/\s[-–]\s.*$/, ''))
+
+export type BrowseKind = 'artists' | 'albums' | 'tracks'
+export type BrowseOrder = 'new' | 'name'
+
+/** A page of the whole catalog: newest first or A–Z. */
+export function useMusicBrowse(kind: BrowseKind, order: BrowseOrder, page: number, pageSize = 48) {
+  return useRemote<{ rows: (MusicArtist | MusicAlbum | MusicTrack)[]; more: boolean }>(`browse:${kind}:${order}:${page}`, async () => {
+    if (!supabase) throw OFF
+    const table = kind === 'artists' ? 'music_artists' : kind === 'albums' ? 'music_albums' : 'music_tracks'
+    const cols = kind === 'artists' ? ARTIST_COLS : kind === 'albums' ? ALBUM_COLS : TRACK_COLS
+    const nameCol = kind === 'artists' ? 'name' : 'title'
+    let q = supabase.from(table).select(cols)
+    q = order === 'name' ? q.order(nameCol) : q.order('created_at', { ascending: false }).order(nameCol)
+    // One more than a page tells whether there is a next one.
+    const rows = must(await q.range(page * pageSize, page * pageSize + pageSize)) as unknown as (MusicArtist | MusicAlbum | MusicTrack)[]
+    return { rows: rows.slice(0, pageSize), more: rows.length > pageSize }
+  })
+}
+
+/** Albums and artists most recently added to the catalog (Khám phá). */
+export function useMusicRecent() {
+  return useRemote<{ albums: MusicAlbum[]; followed: MusicArtist[] }>('recent', async () => {
+    if (!supabase) throw OFF
+    const [albums, followed] = await Promise.all([
+      supabase.from('music_albums').select(ALBUM_COLS).order('created_at', { ascending: false }).limit(24),
+      supabase.from('music_artists').select('*').eq('followed', true).order('name').limit(30),
+    ])
+    return {
+      albums: must(albums) as MusicAlbum[],
+      // Before the database has "followed", there are simply none.
+      followed: followed.error ? [] : (followed.data as MusicArtist[]),
+    }
+  })
+}
+
+/** Country codes MusicBrainz gives, in Vietnamese for the common ones. */
+export const COUNTRY_NAMES: Record<string, string> = {
+  VN: 'Việt Nam',
+  US: 'Mỹ',
+  GB: 'Anh',
+  KR: 'Hàn Quốc',
+  JP: 'Nhật Bản',
+  TH: 'Thái Lan',
+  SG: 'Singapore',
+  PH: 'Philippines',
+  CA: 'Canada',
+  AU: 'Úc',
+  FR: 'Pháp',
+  DE: 'Đức',
+  CN: 'Trung Quốc',
+  TW: 'Đài Loan',
+  HK: 'Hồng Kông',
+  SE: 'Thụy Điển',
+  XW: 'Toàn cầu',
+}
+export const ARTIST_TYPES: Record<string, string> = {
+  Person: 'Ca sĩ / nghệ sĩ',
+  Group: 'Nhóm nhạc',
+  Orchestra: 'Dàn nhạc',
+  Choir: 'Hợp xướng',
+  Character: 'Nhân vật',
 }
 
 // ---------- small helpers ----------

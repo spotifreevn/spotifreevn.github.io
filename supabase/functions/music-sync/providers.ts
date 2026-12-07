@@ -1,10 +1,11 @@
 /**
- * Music API providers for the catalog sync: HTTP with retries, per-provider rate limits and a cache,
- * plus Apple (charts feed + iTunes lookup), Last.fm and MusicBrainz, normalised to one shape.
+ * Music API providers for the catalog sync, both free and without a key: Apple (iTunes Search and
+ * lookup, and the Apple Music charts feed) and MusicBrainz. HTTP with retries, per-provider pacing,
+ * a cache and a time budget, and the providers' answers normalised to one shape.
  * Plain fetch only, so it runs in the Edge Function (Deno) and in Node (scripts/music-sync-check.ts).
  */
 
-export type ProviderId = 'apple' | 'lastfm' | 'musicbrainz'
+export type ProviderId = 'apple' | 'musicbrainz'
 
 export interface Cache {
   get(key: string): Promise<unknown | undefined>
@@ -18,15 +19,15 @@ export interface HttpStats {
 
 /** Minimum time between two calls to the same provider (their published or observed limits). */
 const MIN_INTERVAL: Record<ProviderId, number> = {
-  // iTunes Search/lookup: Apple publishes no number; ~20 calls a minute is what holds without 403s.
+  // iTunes Search/lookup: Apple publishes "about 20 calls per minute".
   apple: 3100,
-  // Last.fm: "several calls per second" gets accounts suspended; stay well under.
-  lastfm: 350,
   // MusicBrainz: 1 request per second per client.
   musicbrainz: 1100,
 }
+/** A call is only started if this much time is left: the fetch timeout plus room to save. */
+const CALL_ROOM = 22_000
 
-const USER_AGENT = 'Spotifree/1.0 (+https://spotifreevn.github.io)'
+const USER_AGENT = 'Spotifree/1.1 (+https://spotifreevn.github.io)'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export class HttpError extends Error {
@@ -39,18 +40,32 @@ export class HttpError extends Error {
   }
 }
 
-/** GET JSON with a cache, a per-provider pace, a timeout and up to 3 retries (429, 5xx, network). */
+/** The run's time is up: stop here, save what is done, carry on in the next run. */
+export class OutOfTime extends Error {
+  constructor() {
+    super('Hết thời gian của lượt chạy')
+  }
+}
+
+/** GET JSON with a cache, a per-provider pace, a timeout, up to 3 retries and a deadline. */
 export class Http {
   stats: HttpStats = { calls: 0, cacheHits: 0 }
   private last: Partial<Record<ProviderId, number>> = {}
   private cache?: Cache
+  private deadline: number
 
-  constructor(cache?: Cache) {
+  constructor(cache?: Cache, deadline = Infinity) {
     this.cache = cache
+    this.deadline = deadline
   }
 
-  async json(provider: ProviderId, url: string, ttlSeconds: number, cacheKey = url): Promise<unknown> {
-    const key = `${provider}:${cacheKey}`
+  /** Whether there is time for another call. */
+  hasTime(room = CALL_ROOM) {
+    return Date.now() + room < this.deadline
+  }
+
+  async json(provider: ProviderId, url: string, ttlSeconds: number): Promise<unknown> {
+    const key = `${provider}:${url}`
     if (this.cache && ttlSeconds > 0) {
       const hit = await this.cache.get(key)
       if (hit !== undefined) {
@@ -61,7 +76,9 @@ export class Http {
     let lastError: unknown
     for (let attempt = 0; attempt < 4; attempt++) {
       await this.pace(provider)
+      if (!this.hasTime()) throw new OutOfTime()
       this.stats.calls++
+      let wait = 1500 * 3 ** attempt
       try {
         const res = await fetch(url, {
           headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
@@ -76,10 +93,13 @@ export class Http {
         lastError = new HttpError(res.status, url, `${provider}: HTTP ${res.status}`)
         if (!retryable) break
         const after = Number(res.headers.get('retry-after'))
-        await sleep(after > 0 ? Math.min(after, 30) * 1000 : 1500 * 3 ** attempt)
+        if (after > 0) wait = Math.min(after, 30) * 1000
       } catch (e) {
         lastError = e
-        await sleep(1500 * 3 ** attempt)
+      }
+      if (attempt < 3) {
+        if (!this.hasTime(CALL_ROOM + wait)) throw new OutOfTime()
+        await sleep(wait)
       }
     }
     throw lastError instanceof Error ? lastError : new Error(String(lastError))
@@ -95,6 +115,7 @@ export class Http {
 // ---------- shared shapes ----------
 
 export type ReleaseKind = 'Album' | 'EP' | 'Đĩa đơn'
+export type Version = 'original' | 'remix' | 'live' | 'acoustic' | 'instrumental' | 'remastered' | 'other'
 
 export interface NArtist {
   externalId: string
@@ -150,13 +171,35 @@ export function firstArtist(credit: string) {
   return credit.split(/\s*(?:&|,|;|\s+feat\.?\s+|\s+ft\.?\s+|\s+featuring\s+|\s+x\s+|\s+và\s+)\s*/i)[0] ?? credit
 }
 
-/** "title|first artist" without accents: links a chart row to a song; never used to merge recordings. */
+/** "title|first artist" without accents: finds a song of the same name; never used to merge recordings. */
 export const matchKey = (title: string, artist: string) => `${fold(title)}|${fold(firstArtist(artist))}`
 
-// ---------- Apple: charts feed + iTunes lookup (no key) ----------
+/**
+ * Which version of a song a title names, from what is in brackets or after " - ":
+ * "Lạc Trôi (Triple D Remix)" → remix, "Hãy Trao Cho Anh - Live" → live. A plain title is the original.
+ * Words in the song's own name ("Live Your Life") don't count.
+ */
+export function versionOf(title: string): Version {
+  const parts = [...title.matchAll(/\(([^)]*)\)|\[([^\]]*)\]|\s[-–]\s(.+)$/g)]
+    .map((m) => fold(m[1] ?? m[2] ?? m[3] ?? ''))
+    // "(feat. Beat Boy)", "(From 'Phim')": names, not versions.
+    .filter((p) => p && !/^(feat|ft|featuring|with|from|tu phim)\b/.test(p))
+  const has = (re: RegExp) => parts.some((p) => re.test(p))
+  if (has(/\boriginal (mix|version)\b/)) return 'original'
+  if (has(/\b(remix|rmx|mix|vinahouse|bootleg|flip)\b/)) return 'remix'
+  if (has(/\bunplugged\b/)) return 'acoustic'
+  if (has(/\b(live|concert|live session)\b/)) return 'live'
+  if (has(/\bacoustic\b/)) return 'acoustic'
+  if (has(/\b(instrumental|karaoke|backing track|beat)\b/)) return 'instrumental'
+  if (has(/\bremaster(ed)?\b/)) return 'remastered'
+  if (has(/\b(sped up|speed up|slowed|reverb|lofi|lo fi|8d|edit|piano version|version|ver)\b/)) return 'other'
+  return 'original'
+}
+
+// ---------- Apple: charts feed, iTunes Search and lookup (no key) ----------
 
 const APPLE_FEED = 'https://rss.marketingtools.apple.com/api/v2'
-const ITUNES = 'https://itunes.apple.com/lookup'
+const ITUNES = 'https://itunes.apple.com'
 
 /** Apple artwork URLs end in "/100x100bb.jpg": ask for a size that looks sharp on big screens. */
 export const appleArtwork = (url: string | undefined, size = 600) => url?.replace(/\/\d+x\d+(bb)?(\.\w+)$/, `/${size}x${size}bb$2`)
@@ -175,13 +218,9 @@ export interface FeedItem {
   artistName: string
   artistId?: string
   url?: string
-  artworkUrl?: string
-  releaseDate?: string
 }
 export interface Feed {
-  title: string
   url: string
-  updated?: string
   items: FeedItem[]
 }
 
@@ -189,28 +228,22 @@ export interface Feed {
 export async function appleChart(http: Http, storefront: string, kind: 'songs' | 'albums', size: number): Promise<Feed> {
   const url = `${APPLE_FEED}/${storefront}/music/most-played/${size}/${kind}.json`
   // The feed updates about once a day.
-  const body = (await http.json('apple', url, 3 * 3600)) as {
-    feed?: { title?: string; updated?: string; results?: Record<string, unknown>[] }
-  }
+  const body = (await http.json('apple', url, 3 * 3600)) as { feed?: { results?: Record<string, unknown>[] } }
   const results = body.feed?.results
-  if (!Array.isArray(results)) throw new Error(`apple: feed ${storefront}/${kind} has no results`)
+  if (!Array.isArray(results)) throw new Error(`apple: bảng xếp hạng ${storefront}/${kind} không có dữ liệu`)
   return {
-    title: body.feed?.title ?? '',
     url,
-    updated: body.feed?.updated,
     items: results.map((r) => ({
       id: String(r.id),
       name: String(r.name ?? ''),
       artistName: String(r.artistName ?? ''),
       artistId: r.artistId ? String(r.artistId) : undefined,
       url: r.url ? String(r.url) : undefined,
-      artworkUrl: appleArtwork(r.artworkUrl100 as string | undefined),
-      releaseDate: r.releaseDate ? String(r.releaseDate) : undefined,
     })),
   }
 }
 
-type ItunesResult = Record<string, unknown> & { wrapperType?: string; kind?: string }
+export type ItunesResult = Record<string, unknown> & { wrapperType?: string; kind?: string }
 
 /** iTunes lookup for many ids at once (artists, albums or songs), in batches. */
 export async function itunesLookup(
@@ -225,11 +258,24 @@ export async function itunesLookup(
   for (let i = 0; i < unique.length; i += batch) {
     const chunk = unique.slice(i, i + batch)
     const params = new URLSearchParams({ id: chunk.join(','), country: storefront, ...extra })
-    // Lookups change rarely; a day keeps re-runs cheap.
-    const body = (await http.json('apple', `${ITUNES}?${params}`, 24 * 3600)) as { results?: ItunesResult[] }
+    // Lookups change rarely; half a day keeps re-runs cheap and still sees new releases.
+    const body = (await http.json('apple', `${ITUNES}/lookup?${params}`, 12 * 3600)) as { results?: ItunesResult[] }
     out.push(...(body.results ?? []))
   }
   return out
+}
+
+/** iTunes Search: artists, albums or songs whose name matches the words given. */
+export async function itunesSearch(
+  http: Http,
+  term: string,
+  entity: 'musicArtist' | 'album' | 'song',
+  storefront: string,
+  limit: number,
+): Promise<ItunesResult[]> {
+  const params = new URLSearchParams({ term, entity, country: storefront, media: 'music', limit: String(limit) })
+  const body = (await http.json('apple', `${ITUNES}/search?${params}`, 3600)) as { results?: ItunesResult[] }
+  return body.results ?? []
 }
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
@@ -291,50 +337,17 @@ export function appleTrackFrom(r: ItunesResult): NTrack | null {
   }
 }
 
-// ---------- Last.fm (needs LASTFM_API_KEY) ----------
-
-const LASTFM = 'https://ws.audioscrobbler.com/2.0/'
-
-export interface LastfmRow {
-  name: string
-  artist: string
-  url?: string
-}
-
-async function lastfm(http: Http, key: string, params: Record<string, string>) {
-  const q = new URLSearchParams({ ...params, api_key: key, format: 'json' })
-  // The key must never reach the cache key (the cache table is server-only, but keep it clean anyway).
-  const cacheKey = `${LASTFM}?${new URLSearchParams({ ...params, format: 'json' })}`
-  const body = (await http.json('lastfm', `${LASTFM}?${q}`, 6 * 3600, cacheKey)) as Record<string, unknown> & {
-    error?: number
-    message?: string
-  }
-  if (body.error) throw new Error(`lastfm: ${body.message ?? `error ${body.error}`}`)
-  return body
-}
-
-/** Weekly top tracks for a country (ISO 3166 English name, e.g. "Viet Nam"), or worldwide. */
-export async function lastfmTopTracks(http: Http, key: string, country: string | null, limit: number): Promise<LastfmRow[]> {
-  const body = country
-    ? await lastfm(http, key, { method: 'geo.gettoptracks', country, limit: String(limit) })
-    : await lastfm(http, key, { method: 'chart.gettoptracks', limit: String(limit) })
-  const list = ((body.tracks as { track?: unknown[] } | undefined)?.track ?? []) as Record<string, unknown>[]
-  return list.map((t) => ({
-    name: String(t.name ?? ''),
-    artist: String((t.artist as { name?: string } | undefined)?.name ?? ''),
-    url: str(t.url),
-  }))
-}
-
-export async function lastfmTopArtists(http: Http, key: string, country: string | null, limit: number): Promise<LastfmRow[]> {
-  const body = country
-    ? await lastfm(http, key, { method: 'geo.gettopartists', country, limit: String(limit) })
-    : await lastfm(http, key, { method: 'chart.gettopartists', limit: String(limit) })
-  const list = ((body.topartists ?? body.artists) as { artist?: unknown[] } | undefined)?.artist ?? []
-  return (list as Record<string, unknown>[]).map((a) => ({ name: String(a.name ?? ''), artist: String(a.name ?? ''), url: str(a.url) }))
+/** An artist as an album or song names them, for artists not looked up on their own. */
+export function appleArtistOf(r: ItunesResult): NArtist | null {
+  if (!r.artistId || !r.artistName) return null
+  return { externalId: String(r.artistId), name: String(r.artistName) }
 }
 
 // ---------- MusicBrainz (no key, 1 request per second) ----------
+
+const MB = 'https://musicbrainz.org/ws/2'
+const esc = (s: string) => s.replace(/(["\\])/g, '\\$1')
+const WEEK = 7 * 24 * 3600
 
 export interface MbMatch {
   mbid: string
@@ -352,17 +365,15 @@ export async function musicbrainzRecording(
   artist: string,
   durationMs: number | undefined,
 ): Promise<MbMatch | null> {
-  const esc = (s: string) => s.replace(/(["\\])/g, '\\$1')
   const query = `recording:"${esc(title)}" AND artist:"${esc(firstArtist(artist))}"`
-  const url = `https://musicbrainz.org/ws/2/recording?${new URLSearchParams({ query, fmt: 'json', limit: '5' })}`
-  const body = (await http.json('musicbrainz', url, 7 * 24 * 3600)) as { recordings?: Record<string, unknown>[] }
+  const url = `${MB}/recording?${new URLSearchParams({ query, fmt: 'json', limit: '5' })}`
+  const body = (await http.json('musicbrainz', url, WEEK)) as { recordings?: Record<string, unknown>[] }
   const want = matchKey(title, artist)
   const fits = (body.recordings ?? []).filter((r) => {
     const credit = ((r['artist-credit'] as { name?: string }[] | undefined) ?? []).map((c) => c.name ?? '').join(', ')
     const length = num(r.length)
     return (
-      num(r.score) !== undefined &&
-      (r.score as number) >= 95 &&
+      (num(r.score) ?? 0) >= 95 &&
       matchKey(String(r.title ?? ''), credit) === want &&
       (durationMs === undefined || length === undefined || Math.abs(length - durationMs) <= 3000)
     )
@@ -370,4 +381,58 @@ export async function musicbrainzRecording(
   if (fits.length !== 1) return null
   const isrcs = (fits[0].isrcs as string[] | undefined) ?? []
   return { mbid: String(fits[0].id), isrc: isrcs.length === 1 ? isrcs[0] : undefined }
+}
+
+export interface MbArtist {
+  mbid: string
+  /** ISO country code, e.g. VN. */
+  country?: string
+  /** Person, Group, … */
+  type?: string
+  aliases: string[]
+}
+
+/**
+ * The MusicBrainz artist with exactly this name (or alias), when only one fits with a top score.
+ * Many artists share a name; a guess would attach someone else's details, so no guess.
+ */
+export async function musicbrainzArtist(http: Http, name: string): Promise<MbArtist | null> {
+  const url = `${MB}/artist?${new URLSearchParams({ query: `artist:"${esc(name)}"`, fmt: 'json', limit: '5' })}`
+  const body = (await http.json('musicbrainz', url, WEEK)) as { artists?: Record<string, unknown>[] }
+  const want = fold(name)
+  const aliasesOf = (a: Record<string, unknown>) =>
+    ((a.aliases as { name?: string }[] | undefined) ?? []).map((x) => x.name ?? '').filter(Boolean)
+  const fits = (body.artists ?? []).filter(
+    (a) => (num(a.score) ?? 0) >= 95 && (fold(String(a.name ?? '')) === want || aliasesOf(a).some((x) => fold(x) === want)),
+  )
+  if (fits.length !== 1) return null
+  const a = fits[0]
+  return {
+    mbid: String(a.id),
+    country: str(a.country),
+    type: str(a.type),
+    aliases: [...new Set(aliasesOf(a))].slice(0, 12),
+  }
+}
+
+export interface MbReleaseGroup {
+  mbid: string
+  /** Album, Single, EP, … */
+  type?: string
+}
+
+/** The MusicBrainz release group of an album: same title, same artist (by MusicBrainz id when known), only one. */
+export async function musicbrainzReleaseGroup(
+  http: Http,
+  title: string,
+  artist: string,
+  artistMbid: string | null,
+): Promise<MbReleaseGroup | null> {
+  const who = artistMbid ? `arid:${artistMbid}` : `artist:"${esc(firstArtist(artist))}"`
+  const url = `${MB}/release-group?${new URLSearchParams({ query: `releasegroup:"${esc(title)}" AND ${who}`, fmt: 'json', limit: '5' })}`
+  const body = (await http.json('musicbrainz', url, WEEK)) as { 'release-groups'?: Record<string, unknown>[] }
+  const want = fold(title)
+  const fits = (body['release-groups'] ?? []).filter((g) => (num(g.score) ?? 0) >= 95 && fold(String(g.title ?? '')) === want)
+  if (fits.length !== 1) return null
+  return { mbid: String(fits[0].id), type: str(fits[0]['primary-type']) }
 }

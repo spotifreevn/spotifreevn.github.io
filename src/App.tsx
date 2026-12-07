@@ -45,6 +45,8 @@ const DiscoverPage = lazy(() => import('./pages/Discover'))
 const ChartPage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.ChartPage })))
 const MusicAlbumPage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.MusicAlbumPage })))
 const MusicArtistPage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.MusicArtistPage })))
+const MusicTrackPage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.MusicTrackPage })))
+const MusicBrowsePage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.MusicBrowsePage })))
 const lazyPage = (page: ReactNode) => <Suspense fallback={null}>{page}</Suspense>
 
 export default function App() {
@@ -117,6 +119,8 @@ export default function App() {
                 <Route path="/discover/chart/:id" element={lazyPage(<ChartPage />)} />
                 <Route path="/discover/album/:id" element={lazyPage(<MusicAlbumPage />)} />
                 <Route path="/discover/artist/:id" element={lazyPage(<MusicArtistPage />)} />
+                <Route path="/discover/track/:id" element={lazyPage(<MusicTrackPage />)} />
+                <Route path="/discover/browse/:kind" element={lazyPage(<MusicBrowsePage />)} />
                 <Route path="/album/:id" element={<AlbumPage />} />
                 <Route path="/artist/:id" element={<ArtistPage />} />
                 <Route path="/playlist/:id" element={<PlaylistPage />} />
