@@ -8,6 +8,17 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.22.0',
+    date: '2026-12-07',
+    title: 'Thanh cuộn mới',
+    items: [
+      'Thanh cuộn tự vẽ, không còn mũi tên và màu xám của Windows; nằm gọn bên trong góc bo của khung.',
+      'Lúc đọc chỉ là một vạch mảnh; rê chuột vào khung thì hiện rõ, rê lên thanh thì to ra, đang cuộn thì sáng lên.',
+      'Cổ điển: giọt sơn mài đổi màu từ vàng hổ phách sang cam san hô rồi hồng khi cuộn xuống cuối trang.',
+      'Kính lỏng: viên kính trong có viền sáng, bắt ánh sáng theo con trỏ như các nút kính.',
+    ],
+  },
+  {
     version: '0.21.3',
     date: '2026-12-07',
     title: 'Kính lỏng trong thật sự',

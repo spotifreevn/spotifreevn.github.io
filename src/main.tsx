@@ -11,6 +11,7 @@ import { UpdateBanner } from './components/UpdateBanner'
 import './index.css'
 import './store/settings'
 import { startLiquidGlass } from './lib/liquidGlass'
+import { startScrollbars } from './lib/scrollbars'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
@@ -31,6 +32,8 @@ catalogReady.finally(initBlends)
 initPlayCounts()
 // Giao diện Kính lỏng: lenses that bend what is behind them, light that follows the pointer.
 startLiquidGlass()
+// Scrollbars that light up while their panel scrolls.
+startScrollbars()
 
 // Pages scroll inside their own panels; the window itself never should. Focusing a
 // hidden field (file pickers…) can still push it, leaving the page shifted with a
