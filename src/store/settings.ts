@@ -17,6 +17,8 @@ interface Settings {
   highContrast: boolean
   /** Turn off animations (also follows the system "reduce motion" setting). */
   reduceMotion: boolean
+  /** Giảm độ trong suốt: solid panels instead of see-through glass. */
+  reduceTransparency: boolean
   /** Chế độ nghe riêng tư: nothing played is added to "Gần đây" or counted as this listener. */
   privateSession: boolean
   /** Tự động phát: when a list ends (repeat off), keep going with similar songs. */
@@ -39,6 +41,7 @@ export const useSettings = create<Settings>()(
       textSize: 'normal',
       highContrast: false,
       reduceMotion: false,
+      reduceTransparency: false,
       privateSession: false,
       autoplay: true,
       crossfadeOn: true,
@@ -72,7 +75,10 @@ function apply(s: Settings) {
   else delete root.dataset.contrast
   if (s.reduceMotion) root.dataset.motion = 'reduce'
   else delete root.dataset.motion
+  // Only the app's own switch, not the system's "reduce transparency": Windows reports it whenever
+  // Hiệu ứng trong suốt is off (often for speed, not eyesight), which would turn the glass solid unasked.
+  if (s.reduceTransparency) root.dataset.transparency = 'reduce'
+  else delete root.dataset.transparency
 }
-// Glass that bends what's behind it needs SVG filters in backdrop-filter: Chromium only (Chrome, Edge, the Windows app).
 apply(useSettings.getState())
 useSettings.subscribe(apply)

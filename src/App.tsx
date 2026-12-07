@@ -91,7 +91,7 @@ export default function App() {
       <div className="flex min-h-0 flex-1 md:gap-3">
         <Sidebar />
         {/* The top bar floats over the page (outside the scrolling panel), so glass can show what scrolls under it. */}
-        <div className="relative flex min-w-0 flex-1">
+        <div className="panel relative flex min-w-0 flex-1">
           <main
             id="main"
             tabIndex={-1}
@@ -161,6 +161,12 @@ export default function App() {
 function Aurora() {
   const track = useTrack(usePlayer((s) => s.currentId))
   const color = useCoverColor(track?.cover)
+  // The glass picks up the song's colour too (Kính lỏng): one colour, never the artwork itself.
+  useEffect(() => {
+    const root = document.documentElement
+    if (track) root.style.setProperty('--ambient', color)
+    else root.style.removeProperty('--ambient')
+  }, [track, color])
   // Only a colour from the artwork, never the artwork itself (Kính lỏng included).
   return <div className="aurora" style={{ '--tint': track ? color : undefined } as CSSProperties} aria-hidden />
 }

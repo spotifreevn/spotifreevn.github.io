@@ -8,6 +8,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.0.2',
+    date: '2026-12-07',
+    title: 'Kính trong suốt hơn',
+    items: [
+      'Kính lỏng trong hơn: khung thanh bên, trang và bảng Đang phát gần như không phủ màu, ánh sáng phía sau hiện xuyên qua; độ dày của kính nằm ở viền sáng và bóng đổ nhiều lớp.',
+      'Viền kính bắt sáng theo con trỏ, mặt kính có vệt phản chiếu dịu chạy theo.',
+      'Núm âm lượng và núm thanh tua là giọt kính, phồng lên khi kéo rồi nảy lại.',
+      'Kính ngả nhẹ theo màu chủ đạo của bài đang phát (chỉ một màu, không có ảnh bìa phía sau).',
+      'Thêm "Giảm độ trong suốt" trong Cài đặt nhanh → Hiển thị (giao diện Kính lỏng): khung đặc, viền rõ, chữ dễ đọc hơn.',
+    ],
+  },
+  {
     version: '1.0.1',
     date: '2026-12-07',
     title: 'Bỏ hình nền từ ảnh bìa',

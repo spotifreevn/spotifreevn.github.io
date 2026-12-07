@@ -137,7 +137,7 @@ export function Toggle({
 
 /** Text size, contrast and motion: in the top-bar popover and on the Settings page. */
 export function DisplayControls() {
-  const { theme, textSize, highContrast, reduceMotion, set } = useSettings()
+  const { theme, textSize, highContrast, reduceMotion, reduceTransparency, set } = useSettings()
   return (
     <>
       <div className="mb-2 text-sm font-bold">Giao diện</div>
@@ -191,6 +191,14 @@ export function DisplayControls() {
         checked={reduceMotion}
         onChange={(v) => set({ reduceMotion: v })}
       />
+      {theme === 'liquid' && (
+        <Toggle
+          label="Giảm độ trong suốt"
+          hint="Khung đặc thay cho kính trong, chữ rõ hơn"
+          checked={reduceTransparency}
+          onChange={(v) => set({ reduceTransparency: v })}
+        />
+      )}
     </>
   )
 }

@@ -29,7 +29,7 @@ export function NowPlayingPanel() {
   if (!track) return null
 
   return (
-    <div className="relative hidden shrink-0 xl:flex" style={{ width }}>
+    <div className="panel relative hidden shrink-0 xl:flex" style={{ width }}>
       <ResizeHandle
         edge="left"
         width={width}

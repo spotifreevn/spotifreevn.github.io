@@ -51,7 +51,10 @@ export function Sidebar() {
   const navIndex = ['/', '/search'].indexOf(useLocation().pathname)
   return (
     <div className="relative hidden shrink-0 md:flex" style={{ width: wide ? width : SIDEBAR.collapsed }}>
-      <aside aria-label="Điều hướng và thư viện" className="glass flex w-full min-w-0 flex-col rounded-[var(--radius-panel)]">
+      <aside
+        aria-label="Điều hướng và thư viện"
+        className="glass panel relative flex w-full min-w-0 flex-col rounded-[var(--radius-panel)]"
+      >
         <Link to="/" aria-label="Spotifree — Trang chủ" className={`mt-5 mb-6 block w-fit ${wide ? 'mx-5' : 'mx-4'}`}>
           <Logo withText={wide} />
         </Link>

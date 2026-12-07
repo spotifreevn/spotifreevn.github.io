@@ -28,7 +28,7 @@ export function GuestBar() {
     )
 
   return (
-    <div className="glass relative flex h-[88px] shrink-0 items-center gap-5 overflow-hidden rounded-[var(--radius-panel)] px-5">
+    <div className="glass panel relative flex h-[88px] shrink-0 items-center gap-5 overflow-hidden rounded-[var(--radius-panel)] px-5">
       <div
         className="pointer-events-none absolute inset-0 opacity-70"
         style={{

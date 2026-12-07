@@ -208,7 +208,8 @@ export function WaveProgress({
         {duration > 0 && (
           <span
             aria-hidden
-            className={`pointer-events-none absolute top-1/2 left-[var(--wave-p)] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white transition-[scale,box-shadow] duration-200 ${
+            data-drag={drag !== null || undefined}
+            className={`wave-knob pointer-events-none absolute top-1/2 left-[var(--wave-p)] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white transition-[scale,box-shadow] duration-200 ${
               drag !== null
                 ? 'scale-125 shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-accent)_35%,transparent),0_0_16px_3px_color-mix(in_srgb,var(--color-accent)_60%,transparent)]'
                 : 'scale-75 shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_25%,transparent),0_0_10px_1px_color-mix(in_srgb,var(--color-accent)_40%,transparent)] group-hover:scale-110 group-focus-visible:scale-110'
