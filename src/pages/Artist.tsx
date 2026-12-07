@@ -132,7 +132,7 @@ export default function ArtistPage() {
         <BannerHeader artist={artist} color={color} statLine={statLine} />
       ) : (
         <header className="grain @container relative isolate flex min-h-[340px] items-end overflow-hidden md:min-h-[420px] md:rounded-t-[var(--radius-panel)]">
-          <div className="absolute inset-0 -z-20" style={{ background: color }} />
+          <div className="lg-wash absolute inset-0 -z-20" style={{ background: color, ['--wash' as string]: color }} />
           {artist.cover.image && (
             <img
               src={artist.cover.image}
@@ -141,7 +141,7 @@ export default function ArtistPage() {
               className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_25%] opacity-60 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]"
             />
           )}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-canvas via-transparent to-black/30" />
+          <div className="artist-shade lg-fade-b absolute inset-0 -z-10 bg-gradient-to-t from-canvas via-transparent to-black/30" />
           <div className="flex w-full flex-col items-center gap-5 px-4 pt-24 pb-7 md:flex-row md:items-end md:gap-7 md:px-7">
             <div className="bg-brand fade-up shrink-0 rounded-full p-[3px] shadow-[0_20px_60px_-10px_rgba(0,0,0,0.7)]">
               <Cover spec={artist.cover} round eager className="h-36 w-36 ring-4 ring-canvas md:h-48 md:w-48" />
@@ -310,9 +310,14 @@ export default function ArtistPage() {
 function BannerHeader({ artist, color, statLine }: { artist: Artist; color: string; statLine: string }) {
   return (
     <header className="grain @container relative isolate flex min-h-[360px] items-end overflow-hidden md:min-h-[min(48vh,480px)] md:rounded-t-[var(--radius-panel)]">
-      <div className="absolute inset-0 -z-20" style={{ background: color }} />
-      <img src={artist.banner} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
+      <div className="lg-wash absolute inset-0 -z-20" style={{ background: color, ['--wash' as string]: color }} />
+      <img
+        src={artist.banner}
+        alt=""
+        aria-hidden
+        className="lg-fade-b absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]"
+      />
+      <div className="lg-fade-b absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
       <div className="flex w-full flex-col items-start gap-5 px-4 pt-28 pb-7 md:flex-row md:items-end md:gap-7 md:px-7 md:pb-8">
         {/* The artist's own photo in front of the wide banner; without one, the banner photo itself
             (never an album cover standing in for the artist). */}

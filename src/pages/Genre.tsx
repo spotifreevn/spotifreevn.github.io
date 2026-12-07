@@ -31,8 +31,11 @@ export default function GenrePage() {
   return (
     <div className="pb-10">
       <header
-        className="grain relative isolate min-h-[300px] overflow-hidden px-4 pt-24 pb-8 md:min-h-[360px] md:rounded-t-[var(--radius-panel)] md:px-7 md:pt-32"
-        style={{ background: `linear-gradient(150deg, ${genre.color}, color-mix(in srgb, ${genre.color} 30%, transparent) 80%)` }}
+        className="lg-wash grain relative isolate min-h-[300px] overflow-hidden px-4 pt-24 pb-8 md:min-h-[360px] md:rounded-t-[var(--radius-panel)] md:px-7 md:pt-32"
+        style={{
+          background: `linear-gradient(150deg, ${genre.color}, color-mix(in srgb, ${genre.color} 30%, transparent) 80%)`,
+          ['--wash' as string]: genre.color,
+        }}
       >
         {/* Fan of album covers on the right, like a playlist cover collage. */}
         <div className="pointer-events-none absolute top-10 -right-10 hidden md:block">

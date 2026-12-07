@@ -64,8 +64,11 @@ function SimpleHeader({
   useHeaderColor(color)
   return (
     <header
-      className="grain relative isolate overflow-hidden px-4 pt-20 pb-8 md:rounded-t-[var(--radius-panel)] md:px-7 md:pt-24"
-      style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${color} 70%, var(--color-canvas)), transparent)` }}
+      className="lg-wash grain relative isolate overflow-hidden px-4 pt-20 pb-8 md:rounded-t-[var(--radius-panel)] md:px-7 md:pt-24"
+      style={{
+        background: `linear-gradient(180deg, color-mix(in srgb, ${color} 70%, var(--color-canvas)), transparent)`,
+        ['--wash' as string]: color,
+      }}
     >
       <div className="fade-up flex items-end gap-5">
         <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-black/25 text-white ring-1 ring-white/15 backdrop-blur md:h-24 md:w-24">
@@ -126,8 +129,9 @@ export function ProfilePage() {
   return (
     <div>
       <header
-        className="grain relative isolate overflow-hidden md:rounded-t-[var(--radius-panel)]"
+        className="lg-wash grain relative isolate overflow-hidden md:rounded-t-[var(--radius-panel)]"
         style={{
+          ['--wash' as string]: 'var(--color-accent)',
           background:
             'radial-gradient(80% 120% at 0% 0%, color-mix(in srgb, var(--color-accent) 55%, transparent), transparent 70%), radial-gradient(70% 120% at 100% 100%, color-mix(in srgb, var(--color-violet) 45%, transparent), transparent 70%), linear-gradient(180deg, #123c34, transparent)',
         }}

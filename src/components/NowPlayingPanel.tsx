@@ -40,12 +40,13 @@ export function NowPlayingPanel() {
         onReset={() => useLayout.setState({ panelWidth: PANEL.def })}
       />
       <aside
-        className="scroll-area glass w-full min-w-0 overflow-y-auto rounded-[var(--radius-panel)]"
+        className="np-wash scroll-area glass w-full min-w-0 overflow-y-auto rounded-[var(--radius-panel)]"
         style={{
           backgroundImage: `linear-gradient(to bottom, color-mix(in srgb, ${color} 45%, transparent), transparent 440px)`,
+          ['--wash' as string]: color,
         }}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 backdrop-blur-xl">
+        <div className="np-head sticky top-0 z-10 flex items-center justify-between px-5 py-4 backdrop-blur-xl">
           <div className="min-w-0">
             <div className="text-[10px] font-bold tracking-[0.18em] text-white/55 uppercase">{from.label}</div>
             <div className="truncate text-sm font-bold">{from.name}</div>

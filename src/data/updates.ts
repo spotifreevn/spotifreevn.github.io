@@ -8,6 +8,16 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.0.3',
+    date: '2026-12-07',
+    title: 'Kính lỏng đồng bộ',
+    items: [
+      'Mọi khung trong Kính lỏng giờ là cùng một loại kính: đầu trang chủ, album, nghệ sĩ, danh sách phát, thể loại, hồ sơ và thẻ "Nghệ sĩ nổi bật" chỉ còn một lớp màu mỏng, không còn mảng màu đặc che kính.',
+      'Ảnh lớn ở đầu trang tan dần xuống kính, không còn đường cắt ngang.',
+      'Tiêu đề "Đang phát từ" trên bảng Đang phát hết viền cứng: nội dung cuộn mờ dần phía sau nó.',
+    ],
+  },
+  {
     version: '1.0.2',
     date: '2026-12-07',
     title: 'Kính trong suốt hơn',

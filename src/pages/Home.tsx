@@ -70,8 +70,11 @@ export default function Home() {
     <div className="relative pb-8">
       {/* Color wash behind the top of the page, taken from the featured artist. */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] transition-colors duration-700"
-        style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${heroColor} 55%, transparent), transparent)` }}
+        className="lg-wash pointer-events-none absolute inset-x-0 top-0 h-[520px] transition-colors duration-700"
+        style={{
+          background: `linear-gradient(to bottom, color-mix(in srgb, ${heroColor} 55%, transparent), transparent)`,
+          ['--wash' as string]: heroColor,
+        }}
       />
 
       <div className="relative px-4 pt-20 md:px-7">

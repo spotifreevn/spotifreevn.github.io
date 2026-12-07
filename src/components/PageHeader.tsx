@@ -50,20 +50,25 @@ export function PageHeader({
   if (hero)
     return (
       <header
-        className="grain @container relative isolate flex min-h-[400px] items-end overflow-hidden transition-colors duration-700 md:min-h-[min(50vh,480px)] md:rounded-t-[var(--radius-panel)]"
-        style={{ background: `color-mix(in srgb, ${color} 70%, var(--color-canvas))` }}
+        className="lg-wash grain @container relative isolate flex min-h-[400px] items-end overflow-hidden transition-colors duration-700 md:min-h-[min(50vh,480px)] md:rounded-t-[var(--radius-panel)]"
+        style={{ background: `color-mix(in srgb, ${color} 70%, var(--color-canvas))`, ['--wash' as string]: color }}
       >
         {/* The artwork's colours everywhere, softly... */}
-        <img src={hero} alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full scale-125 object-cover opacity-60 blur-3xl" />
+        <img
+          src={hero}
+          alt=""
+          aria-hidden
+          className="lg-art-blur absolute inset-0 -z-20 h-full w-full scale-125 object-cover opacity-60 blur-3xl"
+        />
         {/* ...and the artwork itself: the whole header on phones, a big square fading in from the right on wider screens. */}
         <img
           src={hero}
           alt=""
           aria-hidden
-          className="backdrop-in absolute inset-0 -z-10 h-full w-full object-cover md:left-auto md:aspect-square md:w-auto md:[mask-image:linear-gradient(90deg,transparent,#000_55%)]"
+          className="lg-fade-b lg-fade-l backdrop-in absolute inset-0 -z-10 h-full w-full object-cover md:left-auto md:aspect-square md:w-auto md:[mask-image:linear-gradient(90deg,transparent,#000_55%)]"
         />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/10 to-black/35" />
-        <div className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-black/35 via-transparent to-transparent md:block" />
+        <div className="lg-fade-b absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/10 to-black/35" />
+        <div className="lg-fade-b absolute inset-0 -z-10 hidden bg-gradient-to-r from-black/35 via-transparent to-transparent md:block" />
         <div className="fade-up w-full px-4 pt-28 pb-7 md:max-w-[min(72%,900px)] md:px-7 md:pb-8">
           {badge}
           {heading}
@@ -74,9 +79,10 @@ export function PageHeader({
 
   return (
     <header
-      className="grain @container relative isolate overflow-hidden transition-colors duration-700 md:rounded-t-[var(--radius-panel)]"
+      className="lg-wash grain @container relative isolate overflow-hidden transition-colors duration-700 md:rounded-t-[var(--radius-panel)]"
       style={{
         background: `linear-gradient(180deg, color-mix(in srgb, ${color} 85%, var(--color-canvas)), color-mix(in srgb, ${color} 30%, transparent))`,
+        ['--wash' as string]: color,
       }}
     >
       {backdrop && (
@@ -84,7 +90,7 @@ export function PageHeader({
           src={backdrop}
           alt=""
           aria-hidden
-          className="absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-40 blur-3xl"
+          className="lg-art-blur absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-40 blur-3xl"
         />
       )}
       <div className="flex flex-col gap-5 px-4 pt-20 pb-6 md:flex-row md:items-end md:gap-8 md:px-7 md:pt-24 md:pb-8">
@@ -104,7 +110,10 @@ export function PageHeader({
 /** Row under the header holding the big play button and other actions. */
 export function ActionBar({ color, children }: { color: string; children: ReactNode }) {
   return (
-    <div style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 22%, transparent), transparent 220px)` }}>
+    <div
+      className="lg-nowash"
+      style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 22%, transparent), transparent 220px)` }}
+    >
       <div className="flex items-center gap-3 px-4 py-5 sm:gap-4 md:gap-5 md:px-7 md:py-6">{children}</div>
     </div>
   )

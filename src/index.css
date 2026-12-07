@@ -1138,6 +1138,67 @@ html[data-theme='liquid'] .wave-knob[data-drag] {
   transition-duration: 0.2s;
 }
 
+/* ---- Colour washes inside the glass (page tops, the featured card, Now Playing) ----
+   Cổ điển mixes the song's colour into the solid canvas; on clear glass that paints an opaque band
+   over the glass. Here they are a thin tint that fades to nothing, so every surface reads as the same
+   glass, and the blurred-artwork layers behind them go (only the artwork itself stays, as content). */
+html[data-theme='liquid']:not([data-transparency='reduce']) .lg-wash {
+  background-color: transparent !important;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--wash) 32%, transparent), transparent) !important;
+}
+html[data-theme='liquid']:not([data-transparency='reduce']) .np-wash {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--wash) 22%, transparent), transparent 420px) !important;
+}
+html[data-theme='liquid']:not([data-transparency='reduce']) .lg-wash-card {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--wash) 34%, transparent), rgb(255 255 255 / 0.02) 80%) !important;
+  box-shadow:
+    var(--lg-edge),
+    0 24px 50px -28px rgb(0 0 0 / 0.7);
+  --tw-ring-shadow: 0 0 #0000;
+}
+html[data-theme='liquid']:not([data-transparency='reduce']) .lg-art-blur {
+  display: none;
+}
+html[data-theme='liquid']:not([data-transparency='reduce']) .lg-nowash {
+  background: none !important;
+}
+/* Big header photos and their shading melt into the glass at the bottom, instead of stopping in a line. */
+html[data-theme='liquid']:not([data-transparency='reduce']) .lg-fade-b {
+  -webkit-mask-image: linear-gradient(#000 55%, transparent) !important;
+  mask-image: linear-gradient(#000 55%, transparent) !important;
+}
+@media (min-width: 768px) {
+  html[data-theme='liquid']:not([data-transparency='reduce']) .lg-fade-b.lg-fade-l {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%), linear-gradient(#000 55%, transparent) !important;
+    mask-image: linear-gradient(90deg, transparent, #000 55%), linear-gradient(#000 55%, transparent) !important;
+    -webkit-mask-composite: source-in !important;
+    mask-composite: intersect !important;
+  }
+}
+html[data-theme='liquid'] .grain::after {
+  -webkit-mask-image: linear-gradient(#000 40%, transparent);
+  mask-image: linear-gradient(#000 40%, transparent);
+}
+html[data-theme='liquid']:not([data-transparency='reduce']) .artist-shade {
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.45), transparent 60%, rgb(0 0 0 / 0.25)) !important;
+}
+/* Now Playing's title row: the page scrolls softly out under it, with no hard edge. */
+html[data-theme='liquid'] .np-head {
+  backdrop-filter: none !important;
+  isolation: isolate;
+}
+html[data-theme='liquid'] .np-head::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -22px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(rgb(12 10 9 / 0.3), rgb(12 10 9 / 0));
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(#000 50%, transparent);
+  mask-image: linear-gradient(#000 50%, transparent);
+}
+
 /* ---- Giảm độ trong suốt (Cài đặt nhanh → Hiển thị):
    solid panels with clear edges instead of see-through glass, for contrast. ---- */
 html[data-theme='liquid'][data-transparency='reduce'] {

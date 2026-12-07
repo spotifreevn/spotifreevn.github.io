@@ -199,8 +199,11 @@ export function HeroBanner({
 
   return (
     <div
-      className="grain relative isolate overflow-hidden rounded-[28px] ring-1 ring-white/[0.07]"
-      style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${color} 75%, var(--color-canvas)), var(--color-canvas) 85%)` }}
+      className="lg-wash-card grain relative isolate overflow-hidden rounded-[28px] ring-1 ring-white/[0.07]"
+      style={{
+        background: `linear-gradient(115deg, color-mix(in srgb, ${color} 75%, var(--color-canvas)), var(--color-canvas) 85%)`,
+        ['--wash' as string]: color,
+      }}
     >
       {cover.image && (
         <>
@@ -208,7 +211,7 @@ export function HeroBanner({
             src={cover.image}
             alt=""
             aria-hidden
-            className="absolute inset-0 -z-20 h-full w-full scale-125 object-cover opacity-30 blur-3xl"
+            className="lg-art-blur absolute inset-0 -z-20 h-full w-full scale-125 object-cover opacity-30 blur-3xl"
           />
           {/* Phones: the artwork fills the banner behind the text. */}
           <img
