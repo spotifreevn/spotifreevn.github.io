@@ -8,6 +8,17 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.3.0',
+    date: '2026-12-07',
+    title: 'Nghe cả bài miễn phí từ video chính thức',
+    items: [
+      'Bài trên bảng xếp hạng, album và trang nghệ sĩ giờ nghe được cả bài ngay trong trình phát Spotifree, miễn phí: phát từ video chính thức trên YouTube (kênh của nghệ sĩ, VEVO hoặc kênh "Topic" của hãng đĩa), có thanh thời gian, tua, hàng đợi và tự sang bài kế.',
+      'Video hiện trong khung Đang phát theo điều khoản của YouTube; YouTube có thể chèn quảng cáo. Khung "Nguồn" ghi rõ bài đang phát từ kênh nào.',
+      'Chỉ nhận video chính chủ, đúng bài: không lấy bản cover, karaoke, remix, live hay video đăng lại. Bài chưa có video chính thức vẫn là nghe thử 30 giây và được ghi rõ.',
+      'Bài đã tải lên Studio vẫn phát từ bản của Spotifree trước tiên.',
+    ],
+  },
+  {
     version: '1.2.1',
     date: '2026-12-07',
     title: 'Phát cả bài từ bảng xếp hạng',
