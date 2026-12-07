@@ -97,6 +97,8 @@ Không có Mac thì có thể:
 
 ```
 supabase/setup.sql     Bảng dữ liệu, kho file và quyền (chạy một lần trên Supabase)
+supabase/music-catalog.sql  Bảng xếp hạng tự động: bảng, quyền, lịch chạy (chạy sau setup.sql)
+supabase/functions/music-sync/  Edge Function đồng bộ bảng xếp hạng (Apple, Last.fm, MusicBrainz)
 src/
   pages/Admin.tsx      Trang quản trị: đăng nhập, thêm bài hát, thêm album
   pages/Auth.tsx       Đăng nhập / đăng ký thành viên
@@ -150,6 +152,39 @@ Thành viên không sửa được nhạc: chỉ tài khoản trong `public.admi
 
 Chỉ tải lên nhạc bạn có quyền phát hành (nhạc của bạn, nhạc được cấp phép, nhạc Creative Commons…): đăng nhạc
 có bản quyền của người khác lên web công khai là vi phạm bản quyền.
+
+### Bảng xếp hạng tự động
+
+Trang chủ, Khám phá (`/discover`) và Tìm kiếm hiện bảng xếp hạng, album mới và nghệ sĩ nổi bật lấy từ:
+
+| Nguồn | Khóa | Dùng cho |
+| --- | --- | --- |
+| Bảng xếp hạng Apple Music (RSS) + iTunes Lookup | Không cần | Bảng xếp hạng theo khu vực, bài hát, album, ảnh bìa, đoạn nghe thử 30 giây |
+| Last.fm | `LASTFM_API_KEY` (miễn phí, chỉ dùng phi thương mại) | Bảng xếp hạng Last.fm Việt Nam và toàn cầu |
+| MusicBrainz | Không cần (1 yêu cầu/giây) | Mã MusicBrainz và ISRC khi khớp chắc chắn |
+
+Đây chỉ là **thông tin bài hát**: Spotifree phát được đoạn nghe thử 30 giây Apple cung cấp, luôn kèm huy hiệu
+Apple Music; bài đầy đủ mở ở Apple Music. Không tải, không lưu, không phát lại âm thanh đầy đủ từ các nguồn này.
+
+Cài đặt một lần:
+
+1. **SQL Editor**: dán và chạy `supabase/music-catalog.sql` (sau `setup.sql`). File này tạo bảng, quyền và lịch
+   chạy (pg_cron): bảng xếp hạng ở phút 17, phần bổ sung ở phút 47, mặc định mỗi 6 giờ.
+2. Triển khai Edge Function (cần Node, đăng nhập Supabase trong trình duyệt khi được hỏi):
+   ```bash
+   npx supabase login
+   npx supabase functions deploy music-sync --project-ref <mã dự án> --no-verify-jwt
+   ```
+   (`--no-verify-jwt` vì lịch chạy gửi token riêng; function tự kiểm tra token đó hoặc tài khoản quản trị.)
+3. Tùy chọn, bật Last.fm: lấy khóa ở https://www.last.fm/api/account/create, rồi
+   **Edge Functions → Secrets** thêm `LASTFM_API_KEY`. Khóa chỉ nằm trên máy chủ, không vào trình duyệt hay GitHub.
+4. **Studio → Nguồn dữ liệu** → **Đồng bộ bảng xếp hạng** để có dữ liệu ngay (khoảng 2 phút), không cần chờ lịch.
+
+Thử đồng bộ trên máy, không cần Supabase (gọi API thật, lưu trong bộ nhớ, chạy 2 lần để kiểm tra trùng lặp):
+
+```bash
+node scripts/music-sync-check.ts vn,us 50
+```
 
 ### Nhạc quốc tế tự do
 

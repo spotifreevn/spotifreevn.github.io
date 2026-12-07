@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Clock3,
+  Database,
   Disc3,
   Headphones,
   ImagePlus,
@@ -19,28 +20,62 @@ import {
   Trash2,
   Upload,
   X,
-} from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { Link, useNavigate } from 'react-router'
-import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
-import { Logo } from '../components/Logo'
-import { VN_GENRES } from '../data/catalog'
-import { signIn, signOut, useAuth } from '../store/auth'
-import { toast } from '../store/ui'
-import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
-import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
-import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
-import { BulkImport } from './StudioBulk'
-import { audioDuration, ensureArtist, ensureReleaseOwner, findArtist, uploadFile } from '../lib/studio'
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { Link, useNavigate } from "react-router";
+import { ConfirmHost, confirmDialog } from "../components/ConfirmDialog";
+import { Logo } from "../components/Logo";
+import { VN_GENRES } from "../data/catalog";
+import { signIn, signOut, useAuth } from "../store/auth";
+import { toast } from "../store/ui";
+import { SourcesPanel } from "./AdminSources";
+import {
+  featNames,
+  isFeatured,
+  joinNames,
+  splitFeat,
+  splitNames,
+  withFeat,
+} from "../lib/names";
+import {
+  supabase,
+  type DbAlbum,
+  type DbArtist,
+  type DbSong,
+  type DbSongArtist,
+} from "../lib/supabase";
+import { AnalysisPanel, analyseAndStore } from "./StudioAnalysis";
+import { BulkImport } from "./StudioBulk";
+import {
+  audioDuration,
+  ensureArtist,
+  ensureReleaseOwner,
+  findArtist,
+  uploadFile,
+} from "../lib/studio";
 
 // ---------- helpers ----------
 
 /** How many real artists a combined "A, B, C" artist stands for (0 when it's one artist). */
 function groupSize(lists: Lists, a: DbArtist) {
-  const names = splitNames(a.name)
-  const known = new Set(lists.artists.filter((x) => x.id !== a.id).map((x) => x.name.trim().toLowerCase()))
-  return names.length > 1 && names.every((n) => known.has(n.toLowerCase())) ? names.length : 0
+  const names = splitNames(a.name);
+  const known = new Set(
+    lists.artists
+      .filter((x) => x.id !== a.id)
+      .map((x) => x.name.trim().toLowerCase()),
+  );
+  return names.length > 1 && names.every((n) => known.has(n.toLowerCase()))
+    ? names.length
+    : 0;
 }
 
 /**
@@ -48,54 +83,71 @@ function groupSize(lists: Lists, a: DbArtist) {
  * database stores "this release belongs to A, B and C": Studio never lists it.
  */
 function isStandIn(lists: Lists, a: DbArtist) {
-  return groupSize(lists, a) > 0 && !lists.links.some((l) => l.artist_id === a.id)
+  return (
+    groupSize(lists, a) > 0 && !lists.links.some((l) => l.artist_id === a.id)
+  );
 }
 
 /** Artists to show and suggest in Studio: real artists only. */
-const realArtists = (lists: Lists) => lists.artists.filter((a) => !isStandIn(lists, a))
+const realArtists = (lists: Lists) =>
+  lists.artists.filter((a) => !isStandIn(lists, a));
 
 /** The real main artists of a release: its owner, or each artist of a shared release (not "feat." guests). */
 function releaseArtistIds(lists: Lists, album: DbAlbum) {
-  const owner = lists.artists.find((a) => a.id === album.artist_id)
-  if (!owner || !isStandIn(lists, owner)) return [album.artist_id]
-  const idOf = new Map(lists.artists.map((a) => [a.name.trim().toLowerCase(), a.id]))
-  const names = splitNames(owner.name)
-  const main = names.filter((n) => !isFeatured(album.title, n))
-  return (main.length ? main : names).map((n) => idOf.get(n.toLowerCase())).filter((x): x is string => !!x)
+  const owner = lists.artists.find((a) => a.id === album.artist_id);
+  if (!owner || !isStandIn(lists, owner)) return [album.artist_id];
+  const idOf = new Map(
+    lists.artists.map((a) => [a.name.trim().toLowerCase(), a.id]),
+  );
+  const names = splitNames(owner.name);
+  const main = names.filter((n) => !isFeatured(album.title, n));
+  return (main.length ? main : names)
+    .map((n) => idOf.get(n.toLowerCase()))
+    .filter((x): x is string => !!x);
 }
 
 /**
  * A combined "A, B" artist left with nothing (its release now belongs to other
  * artists) is deleted, so it doesn't linger in Studio. Real artists are never touched.
  */
-async function dropUnusedStandIn(lists: Lists, id: string, movedAlbumId: string) {
-  const a = lists.artists.find((x) => x.id === id)
-  if (!a || !groupSize(lists, a) || a.image_path || a.banner_path) return
-  if (lists.albums.some((al) => al.artist_id === id && al.id !== movedAlbumId) || lists.links.some((l) => l.artist_id === id)) return
-  await supabase!.from('artists').delete().eq('id', id)
+async function dropUnusedStandIn(
+  lists: Lists,
+  id: string,
+  movedAlbumId: string,
+) {
+  const a = lists.artists.find((x) => x.id === id);
+  if (!a || !groupSize(lists, a) || a.image_path || a.banner_path) return;
+  if (
+    lists.albums.some((al) => al.artist_id === id && al.id !== movedAlbumId) ||
+    lists.links.some((l) => l.artist_id === id)
+  )
+    return;
+  await supabase!.from("artists").delete().eq("id", id);
 }
 
 /** Featured guests typed in their own field, minus anyone already a main artist. */
 function guestsOf(main: string, guests: string) {
-  const mains = new Set(splitNames(main).map((n) => n.toLowerCase()))
-  return splitNames(guests).filter((n) => !mains.has(n.toLowerCase()))
+  const mains = new Set(splitNames(main).map((n) => n.toLowerCase()));
+  return splitNames(guests).filter((n) => !mains.has(n.toLowerCase()));
 }
 
 /** Errors from columns added later (cover photo, bio, release type…) explained. */
 function schemaError(message: string) {
-  return /column|schema cache/i.test(message) && /banner|bio|verified|type/i.test(message)
-    ? 'Cơ sở dữ liệu chưa cập nhật: mở Supabase → SQL Editor, dán lại toàn bộ file supabase/setup.sql rồi bấm Run, sau đó thử lại.'
-    : message
+  return /column|schema cache/i.test(message) &&
+    /banner|bio|verified|type/i.test(message)
+    ? "Cơ sở dữ liệu chưa cập nhật: mở Supabase → SQL Editor, dán lại toàn bộ file supabase/setup.sql rồi bấm Run, sau đó thử lại."
+    : message;
 }
 
-const RELEASE_TYPES = ['Album', 'EP', 'Đĩa đơn'] as const
-type ReleaseType = (typeof RELEASE_TYPES)[number]
+const RELEASE_TYPES = ["Album", "EP", "Đĩa đơn"] as const;
+type ReleaseType = (typeof RELEASE_TYPES)[number];
 const asReleaseType = (t: string | null | undefined): ReleaseType =>
-  RELEASE_TYPES.includes(t as ReleaseType) ? (t as ReleaseType) : 'Album'
+  RELEASE_TYPES.includes(t as ReleaseType) ? (t as ReleaseType) : "Album";
 
 /** Length of an audio file in seconds, read in the browser before uploading. */
-const fmtSize = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`
-const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+const fmtSize = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
+const fmtTime = (s: number) =>
+  `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 // ---------- page ----------
 
@@ -104,40 +156,44 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(
  * music app). Listener accounts that open it are sent back to the app.
  */
 export default function AdminPage() {
-  const { ready, user, isAdmin, adminChecked } = useAuth()
-  const navigate = useNavigate()
+  const { ready, user, isAdmin, adminChecked } = useAuth();
+  const navigate = useNavigate();
   /** Signed in with the Studio form (not already signed in as a listener). */
-  const [viaStudio, setViaStudio] = useState(false)
-  const [denied, setDenied] = useState(false)
+  const [viaStudio, setViaStudio] = useState(false);
+  const [denied, setDenied] = useState(false);
 
   useEffect(() => {
-    if (!user || !adminChecked || isAdmin) return
+    if (!user || !adminChecked || isAdmin) return;
     if (viaStudio) {
       // A listener account tried the Studio sign-in: not allowed here.
-      setViaStudio(false)
-      setDenied(true)
-      void signOut()
+      setViaStudio(false);
+      setDenied(true);
+      void signOut();
     } else {
-      toast('Trang quản trị chỉ dành cho tài khoản quản trị viên.')
-      navigate('/', { replace: true })
+      toast("Trang quản trị chỉ dành cho tài khoản quản trị viên.");
+      navigate("/", { replace: true });
     }
-  }, [user, adminChecked, isAdmin, viaStudio, navigate])
+  }, [user, adminChecked, isAdmin, viaStudio, navigate]);
 
   useEffect(() => {
-    document.title = 'Spotifree Studio'
+    document.title = "Spotifree Studio";
     return () => {
-      document.title = 'Spotifree – Nghe nhạc miễn phí'
-    }
-  }, [])
+      document.title = "Spotifree – Nghe nhạc miễn phí";
+    };
+  }, []);
 
-  const admin = !!user && adminChecked && isAdmin
+  const admin = !!user && adminChecked && isAdmin;
 
   return (
     <div className="admin-bg scroll-area h-full overflow-y-auto bg-canvas">
       <ConfirmHost />
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 md:px-8">
-          <Link to="/admin" aria-label="Spotifree Studio" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <Link
+            to="/admin"
+            aria-label="Spotifree Studio"
+            className="flex shrink-0 items-center gap-2.5 sm:gap-3"
+          >
             {/* Phones: just the mark, so "Nghe nhạc" and the account fit beside it. */}
             <span className="sm:hidden">
               <Logo withText={false} />
@@ -163,9 +219,12 @@ export default function AdminPage() {
               </Link>
               <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
                 <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-on-accent uppercase">
-                  {user.email?.[0] ?? 'A'}
+                  {user.email?.[0] ?? "A"}
                 </span>
-                <span className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block" title={user.email}>
+                <span
+                  className="hidden max-w-[220px] min-w-0 truncate text-sm font-medium sm:block"
+                  title={user.email}
+                >
                   {user.email}
                 </span>
                 <span className="hidden rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent md:block">
@@ -177,7 +236,8 @@ export default function AdminPage() {
                   title="Đăng xuất"
                   className="flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white"
                 >
-                  <LogOut size={15} /> <span className="hidden lg:inline">Đăng xuất</span>
+                  <LogOut size={15} />{" "}
+                  <span className="hidden lg:inline">Đăng xuất</span>
                 </button>
               </div>
             </div>
@@ -187,10 +247,20 @@ export default function AdminPage() {
       <div className="mx-auto max-w-[1400px] px-4 pt-8 pb-16 md:px-8">
         {!supabase ? (
           <Notice title="Chưa kết nối Supabase">
-            Trang quản trị cần một dự án Supabase để lưu tài khoản, bài hát và file nhạc. Làm theo hướng dẫn trong{' '}
-            <code className="rounded bg-white/10 px-1.5 py-0.5">supabase/setup.sql</code> rồi đặt{' '}
-            <code className="rounded bg-white/10 px-1.5 py-0.5">VITE_SUPABASE_URL</code> và{' '}
-            <code className="rounded bg-white/10 px-1.5 py-0.5">VITE_SUPABASE_ANON_KEY</code>.
+            Trang quản trị cần một dự án Supabase để lưu tài khoản, bài hát và
+            file nhạc. Làm theo hướng dẫn trong{" "}
+            <code className="rounded bg-white/10 px-1.5 py-0.5">
+              supabase/setup.sql
+            </code>{" "}
+            rồi đặt{" "}
+            <code className="rounded bg-white/10 px-1.5 py-0.5">
+              VITE_SUPABASE_URL
+            </code>{" "}
+            và{" "}
+            <code className="rounded bg-white/10 px-1.5 py-0.5">
+              VITE_SUPABASE_ANON_KEY
+            </code>
+            .
           </Notice>
         ) : !ready ? (
           <Spinner />
@@ -198,8 +268,8 @@ export default function AdminPage() {
           <LoginForm
             denied={denied}
             onAttempt={() => {
-              setDenied(false)
-              setViaStudio(true)
+              setDenied(false);
+              setViaStudio(true);
             }}
           />
         ) : !admin ? (
@@ -209,38 +279,54 @@ export default function AdminPage() {
         )}
       </div>
     </div>
-  )
+  );
 }
 
-function LoginForm({ denied, onAttempt }: { denied: boolean; onAttempt: () => void }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+function LoginForm({
+  denied,
+  onAttempt,
+}: {
+  denied: boolean;
+  onAttempt: () => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    onAttempt()
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    onAttempt();
     try {
-      await signIn(email, password)
+      await signIn(email, password);
     } catch (err) {
-      setError((err as Error).message)
+      setError((err as Error).message);
     }
-    setBusy(false)
-  }
+    setBusy(false);
+  };
 
-  const message = error || (denied ? 'Tài khoản này là tài khoản nghe nhạc, không có quyền quản trị.' : '')
+  const message =
+    error ||
+    (denied
+      ? "Tài khoản này là tài khoản nghe nhạc, không có quyền quản trị."
+      : "");
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-6 max-w-[400px] rounded-[28px] bg-surface/80 p-7 ring-1 ring-white/10 md:mt-12 md:p-9">
+    <form
+      onSubmit={submit}
+      className="mx-auto mt-6 max-w-[400px] rounded-[28px] bg-surface/80 p-7 ring-1 ring-white/10 md:mt-12 md:p-9"
+    >
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
         <ShieldCheck size={24} />
       </span>
-      <h1 className="mt-5 text-2xl font-black tracking-tight">Đăng nhập Studio</h1>
+      <h1 className="mt-5 text-2xl font-black tracking-tight">
+        Đăng nhập Studio
+      </h1>
       <p className="mt-1 mb-7 text-sm leading-relaxed text-subdued">
-        Khu vực quản lý nhạc, chỉ dành cho quản trị viên Spotifree. Tài khoản nghe nhạc thông thường không đăng nhập được ở đây.
+        Khu vực quản lý nhạc, chỉ dành cho quản trị viên Spotifree. Tài khoản
+        nghe nhạc thông thường không đăng nhập được ở đây.
       </p>
       <Field label="Email">
         <input
@@ -264,85 +350,137 @@ function LoginForm({ denied, onAttempt }: { denied: boolean; onAttempt: () => vo
         />
       </Field>
       {message && (
-        <p role="alert" className="mt-4 rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">
+        <p
+          role="alert"
+          className="mt-4 rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200"
+        >
           {message}
         </p>
       )}
-      <button disabled={busy} className={primaryBtn + ' mt-6 w-full'}>
+      <button disabled={busy} className={primaryBtn + " mt-6 w-full"}>
         {busy && <Loader2 size={18} className="animate-spin" />} Đăng nhập
       </button>
       <p className="mt-6 text-center text-sm text-subdued">
-        Bạn muốn nghe nhạc?{' '}
-        <Link to="/" className="font-bold text-white hover:text-accent hover:underline">
+        Bạn muốn nghe nhạc?{" "}
+        <Link
+          to="/"
+          className="font-bold text-white hover:text-accent hover:underline"
+        >
           Về Spotifree
         </Link>
       </p>
     </form>
-  )
+  );
 }
 
 // ---------- dashboard ----------
 
 interface Lists {
-  artists: DbArtist[]
-  albums: DbAlbum[]
-  songs: (DbSong & { performers: string })[]
-  links: DbSongArtist[]
+  artists: DbArtist[];
+  albums: DbAlbum[];
+  songs: (DbSong & { performers: string })[];
+  links: DbSongArtist[];
 }
 
 function Dashboard() {
-  const [tab, setTab] = useState<'song' | 'album' | 'artist'>('song')
-  const [lists, setLists] = useState<Lists>({ artists: [], albums: [], songs: [], links: [] })
-  const [loaded, setLoaded] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
+  const [tab, setTab] = useState<"song" | "album" | "artist" | "sources">(
+    "song",
+  );
+  const [lists, setLists] = useState<Lists>({
+    artists: [],
+    albums: [],
+    songs: [],
+    links: [],
+  });
+  const [loaded, setLoaded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const refresh = useCallback(async () => {
-    const db = supabase!
+    const db = supabase!;
     const [a, al, s, sa] = await Promise.all([
-      db.from('artists').select('*').order('name'),
-      db.from('albums').select('*').order('created_at', { ascending: false }),
-      db.from('songs').select('*').order('created_at', { ascending: false }).limit(2000),
-      db.from('song_artists').select('*'),
-    ])
-    const artists = (a.data ?? []) as DbArtist[]
-    const name = new Map(artists.map((x) => [x.id, x.name]))
-    const links = (sa.data ?? []) as DbSongArtist[]
+      db.from("artists").select("*").order("name"),
+      db.from("albums").select("*").order("created_at", { ascending: false }),
+      db
+        .from("songs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(2000),
+      db.from("song_artists").select("*"),
+    ]);
+    const artists = (a.data ?? []) as DbArtist[];
+    const name = new Map(artists.map((x) => [x.id, x.name]));
+    const links = (sa.data ?? []) as DbSongArtist[];
     const songs = ((s.data ?? []) as DbSong[]).map((song) => ({
       ...song,
       performers: links
         .filter((l) => l.song_id === song.id)
         .sort((x, y) => x.position - y.position)
         .map((l) => name.get(l.artist_id))
-        .join(', '),
-    }))
-    setLists({ artists, albums: (al.data ?? []) as DbAlbum[], songs, links })
-  }, [])
+        .join(", "),
+    }));
+    setLists({ artists, albums: (al.data ?? []) as DbAlbum[], songs, links });
+  }, []);
 
   useEffect(() => {
-    void refresh().finally(() => setLoaded(true))
-  }, [refresh])
+    void refresh().finally(() => setLoaded(true));
+  }, [refresh]);
 
   const reload = async () => {
-    setRefreshing(true)
-    await refresh()
-    setRefreshing(false)
-  }
-  const plays = lists.songs.reduce((n, s) => n + (s.plays ?? 0), 0)
-  const stats: { key: typeof tab | null; label: string; value: number; icon: ReactNode; tint: string }[] = [
-    { key: 'song', label: 'Bài hát', value: lists.songs.length, icon: <Music2 size={20} />, tint: 'var(--color-accent)' },
-    { key: 'album', label: 'Album', value: lists.albums.length, icon: <Disc3 size={20} />, tint: 'var(--color-accent-2)' },
-    { key: 'artist', label: 'Nghệ sĩ', value: realArtists(lists).length, icon: <Mic2 size={20} />, tint: 'var(--color-violet)' },
-    { key: null, label: 'Lượt nghe', value: plays, icon: <Headphones size={20} />, tint: 'var(--color-jade)' },
-  ]
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
+  const plays = lists.songs.reduce((n, s) => n + (s.plays ?? 0), 0);
+  const stats: {
+    key: typeof tab | null;
+    label: string;
+    value: number;
+    icon: ReactNode;
+    tint: string;
+  }[] = [
+    {
+      key: "song",
+      label: "Bài hát",
+      value: lists.songs.length,
+      icon: <Music2 size={20} />,
+      tint: "var(--color-accent)",
+    },
+    {
+      key: "album",
+      label: "Album",
+      value: lists.albums.length,
+      icon: <Disc3 size={20} />,
+      tint: "var(--color-accent-2)",
+    },
+    {
+      key: "artist",
+      label: "Nghệ sĩ",
+      value: realArtists(lists).length,
+      icon: <Mic2 size={20} />,
+      tint: "var(--color-violet)",
+    },
+    {
+      key: null,
+      label: "Lượt nghe",
+      value: plays,
+      icon: <Headphones size={20} />,
+      tint: "var(--color-jade)",
+    },
+  ];
 
   return (
     <>
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold tracking-[0.14em] text-accent uppercase">Spotifree Studio</p>
-          <h1 className="mt-1 text-3xl font-black tracking-tight md:text-4xl">Quản lý thư viện nhạc</h1>
+          <p className="text-xs font-bold tracking-[0.14em] text-accent uppercase">
+            Spotifree Studio
+          </p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight md:text-4xl">
+            Quản lý thư viện nhạc
+          </h1>
           <p className="mt-1.5 text-sm text-subdued">
-            Thêm, sửa và xóa bài hát, album, nghệ sĩ. Thay đổi hiện trên trang nghe nhạc sau khi tải lại (F5).
+            Thêm, sửa và xóa bài hát, album, nghệ sĩ. Thay đổi hiện trên trang
+            nghe nhạc sau khi tải lại (F5).
           </p>
         </div>
         <button
@@ -350,7 +488,8 @@ function Dashboard() {
           disabled={refreshing}
           className="flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2.5 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/10 disabled:opacity-60"
         >
-          <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> Làm mới
+          <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />{" "}
+          Làm mới
         </button>
       </div>
 
@@ -360,171 +499,249 @@ function Dashboard() {
             <>
               <span
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-                style={{ background: `color-mix(in srgb, ${s.tint} 16%, transparent)`, color: s.tint }}
+                style={{
+                  background: `color-mix(in srgb, ${s.tint} 16%, transparent)`,
+                  color: s.tint,
+                }}
               >
                 {s.icon}
               </span>
               <span className="min-w-0 text-left">
-                <span className="block text-[13px] font-medium text-subdued">{s.label}</span>
+                <span className="block text-[13px] font-medium text-subdued">
+                  {s.label}
+                </span>
                 <span className="block text-2xl font-black tracking-tight tabular-nums">
                   {loaded ? (
-                    s.value.toLocaleString('vi-VN')
+                    s.value.toLocaleString("vi-VN")
                   ) : (
                     <span className="inline-block h-6 w-12 animate-pulse rounded-md bg-white/10 align-middle" />
                   )}
                 </span>
               </span>
             </>
-          )
-          const cls = 'relative flex items-center gap-3.5 overflow-hidden rounded-2xl bg-surface/80 p-4 ring-1 ring-white/[0.08] transition'
+          );
+          const cls =
+            "relative flex items-center gap-3.5 overflow-hidden rounded-2xl bg-surface/80 p-4 ring-1 ring-white/[0.08] transition";
           return s.key ? (
             <button
               key={s.label}
               onClick={() => setTab(s.key!)}
-              className={`${cls} hover:bg-elevated hover:ring-white/15 ${tab === s.key ? 'ring-white/25' : ''}`}
+              className={`${cls} hover:bg-elevated hover:ring-white/15 ${tab === s.key ? "ring-white/25" : ""}`}
               aria-label={`${s.label}: ${s.value}. Mở mục ${s.label}`}
             >
-              {tab === s.key && <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: s.tint }} />}
+              {tab === s.key && (
+                <span
+                  className="absolute inset-x-0 top-0 h-0.5"
+                  style={{ background: s.tint }}
+                />
+              )}
               {body}
             </button>
           ) : (
             <div key={s.label} className={cls}>
               {body}
             </div>
-          )
+          );
         })}
       </div>
 
       {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
 
-      <div role="tablist" className="mb-6 flex gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:w-fit">
-        <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
+      <div
+        role="tablist"
+        className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:flex sm:w-fit"
+      >
+        <TabButton
+          active={tab === "song"}
+          onClick={() => setTab("song")}
+          icon={<Music2 size={17} />}
+          count={lists.songs.length}
+        >
           Bài hát
         </TabButton>
-        <TabButton active={tab === 'album'} onClick={() => setTab('album')} icon={<Disc3 size={17} />} count={lists.albums.length}>
+        <TabButton
+          active={tab === "album"}
+          onClick={() => setTab("album")}
+          icon={<Disc3 size={17} />}
+          count={lists.albums.length}
+        >
           Album
         </TabButton>
-        <TabButton active={tab === 'artist'} onClick={() => setTab('artist')} icon={<Mic2 size={17} />} count={realArtists(lists).length}>
+        <TabButton
+          active={tab === "artist"}
+          onClick={() => setTab("artist")}
+          icon={<Mic2 size={17} />}
+          count={realArtists(lists).length}
+        >
           Nghệ sĩ
         </TabButton>
+        <TabButton
+          active={tab === "sources"}
+          onClick={() => setTab("sources")}
+          icon={<Database size={17} />}
+        >
+          Nguồn dữ liệu
+        </TabButton>
       </div>
-      {tab === 'song' ? (
+      {tab === "sources" ? (
+        <SourcesPanel />
+      ) : tab === "song" ? (
         <>
-          <BulkImport artists={lists.artists} albums={lists.albums} songs={lists.songs} onSaved={refresh} />
+          <BulkImport
+            artists={lists.artists}
+            albums={lists.albums}
+            songs={lists.songs}
+            onSaved={refresh}
+          />
           <SongForm lists={lists} onSaved={refresh} />
         </>
-      ) : tab === 'album' ? (
+      ) : tab === "album" ? (
         <AlbumForm lists={lists} onSaved={refresh} />
       ) : (
         <ArtistForm lists={lists} onSaved={refresh} />
       )}
     </>
-  )
+  );
 }
 
 /** Form on the left, the list of what's been added on the right (stays in view while scrolling). */
-const workspaceCls = 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+const workspaceCls =
+  "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
 
 // ---------- add a song ----------
 
-type AlbumMode = 'none' | 'existing' | 'new'
+type AlbumMode = "none" | "existing" | "new";
 
-function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<void> }) {
-  const [title, setTitle] = useState('')
-  const [audio, setAudio] = useState<File | null>(null)
-  const [duration, setDuration] = useState<number | null>(null)
-  const [cover, setCover] = useState<File | null>(null)
-  const [year, setYear] = useState('')
-  const [genre, setGenre] = useState('')
-  const [names, setNames] = useState('')
-  const [guests, setGuests] = useState('')
-  const [albumMode, setAlbumMode] = useState<AlbumMode>('none')
-  const [albumId, setAlbumId] = useState('')
-  const [newAlbumTitle, setNewAlbumTitle] = useState('')
-  const [newAlbumOwner, setNewAlbumOwner] = useState('')
-  const [newAlbumCover, setNewAlbumCover] = useState<File | null>(null)
-  const [newAlbumYear, setNewAlbumYear] = useState('')
-  const [status, setStatus] = useState<{ busy: boolean; msg: string; ok?: boolean }>({ busy: false, msg: '' })
-  const [formKey, setFormKey] = useState(0)
+function SongForm({
+  lists,
+  onSaved,
+}: {
+  lists: Lists;
+  onSaved: () => Promise<void>;
+}) {
+  const [title, setTitle] = useState("");
+  const [audio, setAudio] = useState<File | null>(null);
+  const [duration, setDuration] = useState<number | null>(null);
+  const [cover, setCover] = useState<File | null>(null);
+  const [year, setYear] = useState("");
+  const [genre, setGenre] = useState("");
+  const [names, setNames] = useState("");
+  const [guests, setGuests] = useState("");
+  const [albumMode, setAlbumMode] = useState<AlbumMode>("none");
+  const [albumId, setAlbumId] = useState("");
+  const [newAlbumTitle, setNewAlbumTitle] = useState("");
+  const [newAlbumOwner, setNewAlbumOwner] = useState("");
+  const [newAlbumCover, setNewAlbumCover] = useState<File | null>(null);
+  const [newAlbumYear, setNewAlbumYear] = useState("");
+  const [status, setStatus] = useState<{
+    busy: boolean;
+    msg: string;
+    ok?: boolean;
+  }>({ busy: false, msg: "" });
+  const [formKey, setFormKey] = useState(0);
 
   // Main artists, then featured guests: everyone performing the song, in order.
-  const main = useMemo(() => splitNames(names), [names])
-  const featured = useMemo(() => guestsOf(names, guests), [names, guests])
-  const performers = useMemo(() => [...main, ...featured], [main, featured])
-  const owner = main.includes(newAlbumOwner) ? newAlbumOwner : (main[0] ?? '')
-  const artistName = new Map(lists.artists.map((a) => [a.id, a.name]))
+  const main = useMemo(() => splitNames(names), [names]);
+  const featured = useMemo(() => guestsOf(names, guests), [names, guests]);
+  const performers = useMemo(() => [...main, ...featured], [main, featured]);
+  const owner = main.includes(newAlbumOwner) ? newAlbumOwner : (main[0] ?? "");
+  const artistName = new Map(lists.artists.map((a) => [a.id, a.name]));
 
   const pickAudio = async (f: File | null) => {
-    setAudio(f)
-    setDuration(f ? await audioDuration(f) : null)
+    setAudio(f);
+    setDuration(f ? await audioDuration(f) : null);
     if (f && !title)
       setTitle(
         f.name
-          .replace(/\.[^.]+$/, '')
-          .replace(/[_-]+/g, ' ')
+          .replace(/\.[^.]+$/, "")
+          .replace(/[_-]+/g, " ")
           .trim(),
-      )
-  }
+      );
+  };
 
   const reset = () => {
-    setTitle('')
-    setAudio(null)
-    setDuration(null)
-    setCover(null)
-    setYear('')
-    setGenre('')
-    setNames('')
-    setGuests('')
-    setAlbumMode('none')
-    setAlbumId('')
-    setNewAlbumTitle('')
-    setNewAlbumOwner('')
-    setNewAlbumCover(null)
-    setNewAlbumYear('')
-    setFormKey((k) => k + 1)
-  }
+    setTitle("");
+    setAudio(null);
+    setDuration(null);
+    setCover(null);
+    setYear("");
+    setGenre("");
+    setNames("");
+    setGuests("");
+    setAlbumMode("none");
+    setAlbumId("");
+    setNewAlbumTitle("");
+    setNewAlbumOwner("");
+    setNewAlbumCover(null);
+    setNewAlbumYear("");
+    setFormKey((k) => k + 1);
+  };
 
   const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!audio) return setStatus({ busy: false, msg: 'Chọn file nhạc (MP3).', ok: false })
-    if (!main.length) return setStatus({ busy: false, msg: 'Nhập ít nhất một nghệ sĩ chính.', ok: false })
-    if (albumMode === 'existing' && !albumId) return setStatus({ busy: false, msg: 'Chọn album.', ok: false })
-    if (albumMode === 'new' && !newAlbumTitle.trim()) return setStatus({ busy: false, msg: 'Nhập tên album mới.', ok: false })
-    if (audio.size > 50 * 1024 * 1024) return setStatus({ busy: false, msg: 'File nhạc lớn hơn 50 MB.', ok: false })
+    e.preventDefault();
+    if (!audio)
+      return setStatus({
+        busy: false,
+        msg: "Chọn file nhạc (MP3).",
+        ok: false,
+      });
+    if (!main.length)
+      return setStatus({
+        busy: false,
+        msg: "Nhập ít nhất một nghệ sĩ chính.",
+        ok: false,
+      });
+    if (albumMode === "existing" && !albumId)
+      return setStatus({ busy: false, msg: "Chọn album.", ok: false });
+    if (albumMode === "new" && !newAlbumTitle.trim())
+      return setStatus({ busy: false, msg: "Nhập tên album mới.", ok: false });
+    if (audio.size > 50 * 1024 * 1024)
+      return setStatus({
+        busy: false,
+        msg: "File nhạc lớn hơn 50 MB.",
+        ok: false,
+      });
 
-    const db = supabase!
+    const db = supabase!;
     // Files uploaded so far, removed again if saving fails.
-    const uploaded: { bucket: 'audio' | 'images'; path: string }[] = []
-    const upload = async (bucket: 'audio' | 'images', f: File) => {
-      const res = await uploadFile(bucket, f)
-      uploaded.push({ bucket, path: res.path })
-      return res
-    }
-    let saved = false
-    let newAlbumId: string | null = null
-    const songTitle = featured.length ? withFeat(title, featured) : title.trim()
+    const uploaded: { bucket: "audio" | "images"; path: string }[] = [];
+    const upload = async (bucket: "audio" | "images", f: File) => {
+      const res = await uploadFile(bucket, f);
+      uploaded.push({ bucket, path: res.path });
+      return res;
+    };
+    let saved = false;
+    let newAlbumId: string | null = null;
+    const songTitle = featured.length
+      ? withFeat(title, featured)
+      : title.trim();
     try {
       // Artists first: a problem there shouldn't cost a 50 MB upload.
-      setStatus({ busy: true, msg: 'Đang kiểm tra nghệ sĩ…' })
-      const performerIds: string[] = []
-      for (const name of performers) performerIds.push(await ensureArtist(name))
+      setStatus({ busy: true, msg: "Đang kiểm tra nghệ sĩ…" });
+      const performerIds: string[] = [];
+      for (const name of performers)
+        performerIds.push(await ensureArtist(name));
 
-      setStatus({ busy: true, msg: 'Đang tải file nhạc lên…' })
-      const audioFile = await upload('audio', audio)
-      let coverFile: { path: string; url: string } | null = null
+      setStatus({ busy: true, msg: "Đang tải file nhạc lên…" });
+      const audioFile = await upload("audio", audio);
+      let coverFile: { path: string; url: string } | null = null;
       if (cover) {
-        setStatus({ busy: true, msg: 'Đang tải ảnh bài hát…' })
-        coverFile = await upload('images', cover)
+        setStatus({ busy: true, msg: "Đang tải ảnh bài hát…" });
+        coverFile = await upload("images", cover);
       }
 
-      setStatus({ busy: true, msg: 'Đang lưu thông tin…' })
-      let album: string | null = null
-      if (albumMode === 'existing') album = albumId
-      if (albumMode === 'new') {
-        const ownerId = performerIds[performers.indexOf(owner)] ?? (await ensureArtist(owner))
-        const albumCover = newAlbumCover ? await upload('images', newAlbumCover) : null
+      setStatus({ busy: true, msg: "Đang lưu thông tin…" });
+      let album: string | null = null;
+      if (albumMode === "existing") album = albumId;
+      if (albumMode === "new") {
+        const ownerId =
+          performerIds[performers.indexOf(owner)] ??
+          (await ensureArtist(owner));
+        const albumCover = newAlbumCover
+          ? await upload("images", newAlbumCover)
+          : null;
         const made = await db
-          .from('albums')
+          .from("albums")
           .insert({
             title: newAlbumTitle.trim(),
             artist_id: ownerId,
@@ -533,14 +750,14 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
             year: Number(newAlbumYear) || Number(year) || null,
             genre: genre || null,
           })
-          .select('id')
-          .single()
-        if (made.error) throw new Error(made.error.message)
-        album = newAlbumId = made.data.id
+          .select("id")
+          .single();
+        if (made.error) throw new Error(made.error.message);
+        album = newAlbumId = made.data.id;
       }
 
       const song = await db
-        .from('songs')
+        .from("songs")
         .insert({
           title: songTitle,
           album_id: album,
@@ -552,35 +769,43 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
           year: Number(year) || null,
           genre: genre || null,
         })
-        .select('id')
-        .single()
-      if (song.error) throw new Error(song.error.message)
+        .select("id")
+        .single();
+      if (song.error) throw new Error(song.error.message);
       const links = await db
-        .from('song_artists')
-        .insert(performerIds.map((artist_id, position) => ({ song_id: song.data.id, artist_id, position })))
+        .from("song_artists")
+        .insert(
+          performerIds.map((artist_id, position) => ({
+            song_id: song.data.id,
+            artist_id,
+            position,
+          })),
+        );
       if (links.error) {
-        await db.from('songs').delete().eq('id', song.data.id)
-        throw new Error(links.error.message)
+        await db.from("songs").delete().eq("id", song.data.id);
+        throw new Error(links.error.message);
       }
-      saved = true
+      saved = true;
       // Tempo, key and energy for Hòa trộn thông minh, from the file already here (no download).
-      void analyseAndStore(song.data.id, audio)
+      void analyseAndStore(song.data.id, audio);
 
-      setStatus({ busy: false, msg: `Đã thêm "${songTitle}".`, ok: true })
-      reset()
-      await onSaved()
+      setStatus({ busy: false, msg: `Đã thêm "${songTitle}".`, ok: true });
+      reset();
+      await onSaved();
     } catch (err) {
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: (err as Error).message, ok: false });
       if (!saved) {
         // Don't leave half a song behind: the new album and the uploaded files.
-        if (newAlbumId) await db.from('albums').delete().eq('id', newAlbumId)
-        for (const bucket of ['audio', 'images'] as const) {
-          const paths = uploaded.filter((u) => u.bucket === bucket).map((u) => u.path)
-          if (paths.length) await db.storage.from(bucket).remove(paths)
+        if (newAlbumId) await db.from("albums").delete().eq("id", newAlbumId);
+        for (const bucket of ["audio", "images"] as const) {
+          const paths = uploaded
+            .filter((u) => u.bucket === bucket)
+            .map((u) => u.path);
+          if (paths.length) await db.storage.from(bucket).remove(paths);
         }
       }
     }
-  }
+  };
 
   return (
     <div className={workspaceCls}>
@@ -601,7 +826,11 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
             accept="audio/*,.mp3"
             icon={<Upload size={20} />}
             file={audio}
-            hint={audio ? `${fmtSize(audio.size)}${duration ? ` • ${fmtTime(duration)}` : ''}` : 'MP3, tối đa 50 MB'}
+            hint={
+              audio
+                ? `${fmtSize(audio.size)}${duration ? ` • ${fmtTime(duration)}` : ""}`
+                : "MP3, tối đa 50 MB"
+            }
             onPick={pickAudio}
           />
           <FilePick
@@ -631,7 +860,10 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
           </div>
         </Section>
 
-        <Section title="Nghệ sĩ thể hiện" hint="Ca sĩ, nhóm nhạc hay ban nhạc đều nhập ở đây. Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy.">
+        <Section
+          title="Nghệ sĩ thể hiện"
+          hint="Ca sĩ, nhóm nhạc hay ban nhạc đều nhập ở đây. Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy."
+        >
           <CreditsFields
             title={title}
             main={names}
@@ -647,9 +879,9 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
           <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
             {(
               [
-                ['none', 'Không có (đĩa đơn)'],
-                ['existing', 'Album đã có'],
-                ['new', 'Tạo album mới'],
+                ["none", "Không có (đĩa đơn)"],
+                ["existing", "Album đã có"],
+                ["new", "Tạo album mới"],
               ] as [AlbumMode, string][]
             ).map(([mode, label]) => (
               <button
@@ -659,7 +891,9 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
                 aria-checked={albumMode === mode}
                 onClick={() => setAlbumMode(mode)}
                 className={`rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 transition ${
-                  albumMode === mode ? 'bg-accent text-black ring-accent' : 'bg-elevated ring-white/10 hover:ring-white/25'
+                  albumMode === mode
+                    ? "bg-accent text-black ring-accent"
+                    : "bg-elevated ring-white/10 hover:ring-white/25"
                 }`}
               >
                 {label}
@@ -667,28 +901,46 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
             ))}
           </div>
 
-          {albumMode === 'existing' && (
+          {albumMode === "existing" && (
             <Field label="Chọn album" required>
-              <select value={albumId} onChange={(e) => setAlbumId(e.target.value)} className={inputCls}>
+              <select
+                value={albumId}
+                onChange={(e) => setAlbumId(e.target.value)}
+                className={inputCls}
+              >
                 <option value="">— Chọn album —</option>
                 {lists.albums.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.title} — {artistName.get(a.artist_id) ?? ''}
-                    {a.year ? ` (${a.year})` : ''}
+                    {a.title} — {artistName.get(a.artist_id) ?? ""}
+                    {a.year ? ` (${a.year})` : ""}
                   </option>
                 ))}
               </select>
             </Field>
           )}
 
-          {albumMode === 'new' && (
+          {albumMode === "new" && (
             <>
               <Field label="Tên album" required>
-                <input value={newAlbumTitle} onChange={(e) => setNewAlbumTitle(e.target.value)} className={inputCls} />
+                <input
+                  value={newAlbumTitle}
+                  onChange={(e) => setNewAlbumTitle(e.target.value)}
+                  className={inputCls}
+                />
               </Field>
-              <Field label="Album của" hint="Một trong các nghệ sĩ chính đã nhập ở trên">
-                <select value={owner} onChange={(e) => setNewAlbumOwner(e.target.value)} className={inputCls} disabled={!main.length}>
-                  {!main.length && <option value="">— Nhập nghệ sĩ trước —</option>}
+              <Field
+                label="Album của"
+                hint="Một trong các nghệ sĩ chính đã nhập ở trên"
+              >
+                <select
+                  value={owner}
+                  onChange={(e) => setNewAlbumOwner(e.target.value)}
+                  className={inputCls}
+                  disabled={!main.length}
+                >
+                  {!main.length && (
+                    <option value="">— Nhập nghệ sĩ trước —</option>
+                  )}
                   {main.map((name) => (
                     <option key={name} value={name}>
                       {name}
@@ -713,7 +965,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
                   value={newAlbumYear}
                   onChange={(e) => setNewAlbumYear(e.target.value)}
                   className={inputCls}
-                  placeholder={year || '2024'}
+                  placeholder={year || "2024"}
                 />
               </Field>
             </>
@@ -725,33 +977,46 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
 
       <RecentSongs lists={lists} onDeleted={onSaved} />
     </div>
-  )
+  );
 }
 
 // ---------- add an album ----------
 
-function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<void> }) {
-  const [title, setTitle] = useState('')
-  const [ownerName, setOwnerName] = useState('')
-  const [guests, setGuests] = useState('')
-  const [cover, setCover] = useState<File | null>(null)
-  const [year, setYear] = useState('')
-  const [genre, setGenre] = useState('')
-  const [type, setType] = useState<ReleaseType>('Album')
-  const [status, setStatus] = useState<{ busy: boolean; msg: string; ok?: boolean }>({ busy: false, msg: '' })
-  const [formKey, setFormKey] = useState(0)
+function AlbumForm({
+  lists,
+  onSaved,
+}: {
+  lists: Lists;
+  onSaved: () => Promise<void>;
+}) {
+  const [title, setTitle] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [guests, setGuests] = useState("");
+  const [cover, setCover] = useState<File | null>(null);
+  const [year, setYear] = useState("");
+  const [genre, setGenre] = useState("");
+  const [type, setType] = useState<ReleaseType>("Album");
+  const [status, setStatus] = useState<{
+    busy: boolean;
+    msg: string;
+    ok?: boolean;
+  }>({ busy: false, msg: "" });
+  const [formKey, setFormKey] = useState(0);
 
   const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!cover) return setStatus({ busy: false, msg: 'Chọn hình album.', ok: false })
+    e.preventDefault();
+    if (!cover)
+      return setStatus({ busy: false, msg: "Chọn hình album.", ok: false });
     try {
-      setStatus({ busy: true, msg: 'Đang tải hình album…' })
-      const img = await uploadFile('images', cover)
-      setStatus({ busy: true, msg: 'Đang lưu album…' })
-      const artistId = await ensureReleaseOwner(ownerName)
-      const featured = guestsOf(ownerName, guests)
-      const albumTitle = featured.length ? withFeat(title, featured) : title.trim()
-      const { error } = await supabase!.from('albums').insert({
+      setStatus({ busy: true, msg: "Đang tải hình album…" });
+      const img = await uploadFile("images", cover);
+      setStatus({ busy: true, msg: "Đang lưu album…" });
+      const artistId = await ensureReleaseOwner(ownerName);
+      const featured = guestsOf(ownerName, guests);
+      const albumTitle = featured.length
+        ? withFeat(title, featured)
+        : title.trim();
+      const { error } = await supabase!.from("albums").insert({
         title: albumTitle,
         artist_id: artistId,
         cover_url: img.url,
@@ -759,30 +1024,40 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
         year: Number(year) || null,
         genre: genre || null,
         // 'Album' is the database default: leave it out so older databases still work.
-        ...(type !== 'Album' ? { type } : {}),
-      })
-      if (error) throw new Error(schemaError(error.message))
-      setStatus({ busy: false, msg: `Đã thêm album "${albumTitle}". Giờ có thể chọn album này khi thêm bài hát.`, ok: true })
-      setTitle('')
-      setOwnerName('')
-      setGuests('')
-      setCover(null)
-      setYear('')
-      setGenre('')
-      setType('Album')
-      setFormKey((k) => k + 1)
-      await onSaved()
+        ...(type !== "Album" ? { type } : {}),
+      });
+      if (error) throw new Error(schemaError(error.message));
+      setStatus({
+        busy: false,
+        msg: `Đã thêm album "${albumTitle}". Giờ có thể chọn album này khi thêm bài hát.`,
+        ok: true,
+      });
+      setTitle("");
+      setOwnerName("");
+      setGuests("");
+      setCover(null);
+      setYear("");
+      setGenre("");
+      setType("Album");
+      setFormKey((k) => k + 1);
+      await onSaved();
     } catch (err) {
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: (err as Error).message, ok: false });
     }
-  }
+  };
 
   return (
     <div className={workspaceCls}>
       <form key={formKey} onSubmit={submit} className="space-y-6">
         <Section title="Album">
           <Field label="Tên album" required>
-            <input required value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="Ví dụ: m-tp M-TP" />
+            <input
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className={inputCls}
+              placeholder="Ví dụ: m-tp M-TP"
+            />
           </Field>
           <CreditsFields
             title={title}
@@ -793,7 +1068,10 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
             artists={realArtists(lists)}
             mainHint="Nhiều nghệ sĩ cùng phát hành: cách nhau bằng dấu phẩy, ví dụ Wala, Thắng"
           />
-          <Field label="Loại bản phát hành" hint="Hiện trong mục Danh sách đĩa nhạc của nghệ sĩ.">
+          <Field
+            label="Loại bản phát hành"
+            hint="Hiện trong mục Danh sách đĩa nhạc của nghệ sĩ."
+          >
             <ReleaseTypeSelect value={type} onChange={setType} />
           </Field>
           <FilePick
@@ -828,77 +1106,113 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
 
       <RecentAlbums lists={lists} onDeleted={onSaved} />
     </div>
-  )
+  );
 }
 
 // ---------- add an artist ----------
 
-function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<void> }) {
-  const [name, setName] = useState('')
-  const [image, setImage] = useState<File | null>(null)
-  const [banner, setBanner] = useState<File | null>(null)
-  const [bio, setBio] = useState('')
-  const [verified, setVerified] = useState(false)
-  const [status, setStatus] = useState<{ busy: boolean; msg: string; ok?: boolean }>({ busy: false, msg: '' })
-  const [formKey, setFormKey] = useState(0)
-  const existing = lists.artists.find((a) => a.name.toLowerCase() === name.trim().toLowerCase())
+function ArtistForm({
+  lists,
+  onSaved,
+}: {
+  lists: Lists;
+  onSaved: () => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [image, setImage] = useState<File | null>(null);
+  const [banner, setBanner] = useState<File | null>(null);
+  const [bio, setBio] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [status, setStatus] = useState<{
+    busy: boolean;
+    msg: string;
+    ok?: boolean;
+  }>({ busy: false, msg: "" });
+  const [formKey, setFormKey] = useState(0);
+  const existing = lists.artists.find(
+    (a) => a.name.toLowerCase() === name.trim().toLowerCase(),
+  );
 
   const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const n = name.trim()
-    if (!image && !existing) return setStatus({ busy: false, msg: 'Chọn hình nghệ sĩ.', ok: false })
+    e.preventDefault();
+    const n = name.trim();
+    if (!image && !existing)
+      return setStatus({ busy: false, msg: "Chọn hình nghệ sĩ.", ok: false });
     if ([image, banner].some((x) => x && x.size > 10 * 1024 * 1024))
-      return setStatus({ busy: false, msg: 'Hình lớn hơn 10 MB.', ok: false })
-    const db = supabase!
-    const up = uploads()
+      return setStatus({ busy: false, msg: "Hình lớn hơn 10 MB.", ok: false });
+    const db = supabase!;
+    const up = uploads();
     try {
-      setStatus({ busy: true, msg: 'Đang tải hình lên…' })
-      const img = image ? await up.put('images', image) : null
-      const ban = banner ? await up.put('images', banner) : null
-      setStatus({ busy: true, msg: 'Đang lưu nghệ sĩ…' })
+      setStatus({ busy: true, msg: "Đang tải hình lên…" });
+      const img = image ? await up.put("images", image) : null;
+      const ban = banner ? await up.put("images", banner) : null;
+      setStatus({ busy: true, msg: "Đang lưu nghệ sĩ…" });
       // Only send what was filled in, so a database without the newer columns still works.
       const fields = {
         ...(img ? { image_url: img.url, image_path: img.path } : {}),
         ...(ban ? { banner_url: ban.url, banner_path: ban.path } : {}),
         ...(bio.trim() ? { bio: bio.trim() } : {}),
         ...(verified ? { verified: true } : {}),
-      }
-      const found = await findArtist(n)
+      };
+      const found = await findArtist(n);
       if (found) {
         // Already added (e.g. with a song): update what was filled in.
-        if (!Object.keys(fields).length) throw new Error(`"${found.name}" đã có. Chọn hình, ảnh bìa hoặc nhập giới thiệu để cập nhật.`)
-        const { error } = await db.from('artists').update(fields).eq('id', found.id)
-        if (error) throw new Error(schemaError(error.message))
+        if (!Object.keys(fields).length)
+          throw new Error(
+            `"${found.name}" đã có. Chọn hình, ảnh bìa hoặc nhập giới thiệu để cập nhật.`,
+          );
+        const { error } = await db
+          .from("artists")
+          .update(fields)
+          .eq("id", found.id);
+        if (error) throw new Error(schemaError(error.message));
         await removeFiles([
-          { bucket: 'images', path: img ? found.image_path : null },
-          { bucket: 'images', path: ban ? found.banner_path : null },
-        ])
-        setStatus({ busy: false, msg: `Đã cập nhật "${found.name}".`, ok: true })
+          { bucket: "images", path: img ? found.image_path : null },
+          { bucket: "images", path: ban ? found.banner_path : null },
+        ]);
+        setStatus({
+          busy: false,
+          msg: `Đã cập nhật "${found.name}".`,
+          ok: true,
+        });
       } else {
-        const { error } = await db.from('artists').insert({ name: n, ...fields })
-        if (error) throw new Error(schemaError(error.message))
-        setStatus({ busy: false, msg: `Đã thêm nghệ sĩ "${n}". Giờ có thể chọn nghệ sĩ này khi thêm bài hát, album.`, ok: true })
+        const { error } = await db
+          .from("artists")
+          .insert({ name: n, ...fields });
+        if (error) throw new Error(schemaError(error.message));
+        setStatus({
+          busy: false,
+          msg: `Đã thêm nghệ sĩ "${n}". Giờ có thể chọn nghệ sĩ này khi thêm bài hát, album.`,
+          ok: true,
+        });
       }
-      setName('')
-      setImage(null)
-      setBanner(null)
-      setBio('')
-      setVerified(false)
-      setFormKey((k) => k + 1)
-      await onSaved()
+      setName("");
+      setImage(null);
+      setBanner(null);
+      setBio("");
+      setVerified(false);
+      setFormKey((k) => k + 1);
+      await onSaved();
     } catch (err) {
-      await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      await up.undo();
+      setStatus({ busy: false, msg: (err as Error).message, ok: false });
     }
-  }
+  };
 
   return (
     <div className={workspaceCls}>
       <form key={formKey} onSubmit={submit} className="space-y-6">
-        <Section title="Nghệ sĩ" hint="Ca sĩ, nhóm nhạc hay ban nhạc đều thêm ở đây.">
+        <Section
+          title="Nghệ sĩ"
+          hint="Ca sĩ, nhóm nhạc hay ban nhạc đều thêm ở đây."
+        >
           <ArtistInput
             label="Tên nghệ sĩ"
-            hint={existing ? `"${existing.name}" đã có: những gì bạn chọn hoặc nhập sẽ thay cái cũ.` : undefined}
+            hint={
+              existing
+                ? `"${existing.name}" đã có: những gì bạn chọn hoặc nhập sẽ thay cái cũ.`
+                : undefined
+            }
             value={name}
             onChange={setName}
             artists={realArtists(lists)}
@@ -917,7 +1231,10 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
             onPick={setImage}
           />
         </Section>
-        <Section title="Trang nghệ sĩ" hint="Không bắt buộc. Giúp trang nghệ sĩ trông giống Spotify.">
+        <Section
+          title="Trang nghệ sĩ"
+          hint="Không bắt buộc. Giúp trang nghệ sĩ trông giống Spotify."
+        >
           <FilePick
             label="Ảnh bìa (ảnh ngang ở đầu trang)"
             wide
@@ -931,53 +1248,71 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
           <BioInput value={bio} onChange={setBio} />
           <VerifiedToggle checked={verified} onChange={setVerified} />
         </Section>
-        <SubmitBar status={status} label={existing ? 'Cập nhật nghệ sĩ' : 'Thêm nghệ sĩ'} />
+        <SubmitBar
+          status={status}
+          label={existing ? "Cập nhật nghệ sĩ" : "Thêm nghệ sĩ"}
+        />
       </form>
 
       <ArtistList lists={lists} onDeleted={onSaved} />
     </div>
-  )
+  );
 }
 
-function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promise<void> }) {
-  const [editing, setEditing] = useState<DbArtist | null>(null)
-  const songCount = new Map<string, number>()
-  for (const l of lists.links) songCount.set(l.artist_id, (songCount.get(l.artist_id) ?? 0) + 1)
-  const albumCount = new Map<string, number>()
-  const albumCover = new Map<string, string>()
-  const shared = lists.albums.map((a) => ({ a, ids: releaseArtistIds(lists, a) }))
-  for (const { a, ids } of [...shared].sort((x, y) => x.ids.length - y.ids.length)) {
+function ArtistList({
+  lists,
+  onDeleted,
+}: {
+  lists: Lists;
+  onDeleted: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState<DbArtist | null>(null);
+  const songCount = new Map<string, number>();
+  for (const l of lists.links)
+    songCount.set(l.artist_id, (songCount.get(l.artist_id) ?? 0) + 1);
+  const albumCount = new Map<string, number>();
+  const albumCover = new Map<string, string>();
+  const shared = lists.albums.map((a) => ({
+    a,
+    ids: releaseArtistIds(lists, a),
+  }));
+  for (const { a, ids } of [...shared].sort(
+    (x, y) => x.ids.length - y.ids.length,
+  )) {
     for (const id of ids) {
-      albumCount.set(id, (albumCount.get(id) ?? 0) + 1)
-      if (a.cover_url && !albumCover.has(id)) albumCover.set(id, a.cover_url)
+      albumCount.set(id, (albumCount.get(id) ?? 0) + 1);
+      if (a.cover_url && !albumCover.has(id)) albumCover.set(id, a.cover_url);
     }
   }
-  const artists = realArtists(lists)
+  const artists = realArtists(lists);
 
   const remove = async (a: DbArtist) => {
     const ok = await confirmDialog({
-      title: 'Xóa nghệ sĩ?',
+      title: "Xóa nghệ sĩ?",
       message: (
         <>
-          <b className="text-white">{a.name}</b> sẽ bị xóa cùng hình ảnh. Không hoàn tác được.
+          <b className="text-white">{a.name}</b> sẽ bị xóa cùng hình ảnh. Không
+          hoàn tác được.
         </>
       ),
-      cover: a.image_url ? <img src={a.image_url} alt="" className="h-full w-full object-cover" /> : undefined,
-      confirmLabel: 'Xóa nghệ sĩ',
-    })
-    if (!ok) return
-    const db = supabase!
-    const { error } = await db.from('artists').delete().eq('id', a.id)
-    if (error) return alert(error.message)
+      cover: a.image_url ? (
+        <img src={a.image_url} alt="" className="h-full w-full object-cover" />
+      ) : undefined,
+      confirmLabel: "Xóa nghệ sĩ",
+    });
+    if (!ok) return;
+    const db = supabase!;
+    const { error } = await db.from("artists").delete().eq("id", a.id);
+    if (error) return alert(error.message);
     await removeFiles([
-      { bucket: 'images', path: a.image_path },
-      { bucket: 'images', path: a.banner_path },
-    ])
-    await onDeleted()
-  }
+      { bucket: "images", path: a.image_path },
+      { bucket: "images", path: a.banner_path },
+    ]);
+    await onDeleted();
+  };
 
-  const [query, setQuery] = useState('')
-  const shown = artists.filter((a) => matches(query, a.name))
+  const [query, setQuery] = useState("");
+  const shown = artists.filter((a) => matches(query, a.name));
 
   return (
     <ListPanel
@@ -989,13 +1324,22 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
       onQuery={setQuery}
       placeholder="Tìm nghệ sĩ…"
       empty="Chưa có nghệ sĩ nào."
-      modal={editing && <EditArtist artist={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
+      modal={
+        editing && (
+          <EditArtist
+            artist={editing}
+            lists={lists}
+            onClose={() => setEditing(null)}
+            onSaved={onDeleted}
+          />
+        )
+      }
     >
       {shown.map((a) => {
-        const songs = songCount.get(a.id) ?? 0
-        const albums = albumCount.get(a.id) ?? 0
-        const pic = a.image_url ?? albumCover.get(a.id)
-        const used = songs + albums > 0
+        const songs = songCount.get(a.id) ?? 0;
+        const albums = albumCount.get(a.id) ?? 0;
+        const pic = a.image_url ?? albumCover.get(a.id);
+        const used = songs + albums > 0;
         return (
           <ItemRow
             key={a.id}
@@ -1024,64 +1368,85 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
               </Chip>,
               !a.image_url && (
                 <Chip key="p" tone="warn">
-                  {pic ? 'Dùng hình album' : 'Chưa có hình'}
+                  {pic ? "Dùng hình album" : "Chưa có hình"}
                 </Chip>
               ),
               a.banner_url && <Chip key="b">Có ảnh bìa</Chip>,
             ]}
             actions={
               <>
-                <EditButton label={`Sửa ${a.name}`} onClick={() => setEditing(a)} />
+                <EditButton
+                  label={`Sửa ${a.name}`}
+                  onClick={() => setEditing(a)}
+                />
                 <DeleteButton
-                  label={used ? `Xóa bài hát và album của ${a.name} trước` : `Xóa ${a.name}`}
+                  label={
+                    used
+                      ? `Xóa bài hát và album của ${a.name} trước`
+                      : `Xóa ${a.name}`
+                  }
                   disabled={used}
                   onClick={() => remove(a)}
                 />
               </>
             }
           />
-        )
+        );
       })}
     </ListPanel>
-  )
+  );
 }
 
 // ---------- edit ----------
 
-type Bucket = 'audio' | 'images'
+type Bucket = "audio" | "images";
 
-async function removeFiles(files: { bucket: Bucket; path: string | null | undefined }[]) {
-  for (const bucket of ['audio', 'images'] as const) {
-    const paths = files.filter((f) => f.bucket === bucket && f.path).map((f) => f.path!)
-    if (paths.length) await supabase!.storage.from(bucket).remove(paths)
+async function removeFiles(
+  files: { bucket: Bucket; path: string | null | undefined }[],
+) {
+  for (const bucket of ["audio", "images"] as const) {
+    const paths = files
+      .filter((f) => f.bucket === bucket && f.path)
+      .map((f) => f.path!);
+    if (paths.length) await supabase!.storage.from(bucket).remove(paths);
   }
 }
 
 /** Uploads that can be taken back if saving fails. */
 function uploads() {
-  const done: { bucket: Bucket; path: string }[] = []
+  const done: { bucket: Bucket; path: string }[] = [];
   return {
     async put(bucket: Bucket, f: File) {
-      const res = await uploadFile(bucket, f)
-      done.push({ bucket, path: res.path })
-      return res
+      const res = await uploadFile(bucket, f);
+      done.push({ bucket, path: res.path });
+      return res;
     },
     undo: () => removeFiles(done),
-  }
+  };
 }
 
 /** Another artist already has this name (capital letters don't matter)? */
 const nameTaken = (lists: Lists, name: string, exceptId?: string) =>
-  lists.artists.some((a) => a.id !== exceptId && a.name.toLowerCase() === name.toLowerCase())
+  lists.artists.some(
+    (a) => a.id !== exceptId && a.name.toLowerCase() === name.toLowerCase(),
+  );
 
-type Status = { busy: boolean; msg: string; ok?: boolean }
+type Status = { busy: boolean; msg: string; ok?: boolean };
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
@@ -1094,7 +1459,9 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         className="scroll-area max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-[0_30px_80px_-10px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:rounded-3xl sm:p-7"
       >
         <div className="mb-5 flex items-center justify-between gap-4">
-          <h2 className="truncate text-xl font-black tracking-tight">{title}</h2>
+          <h2 className="truncate text-xl font-black tracking-tight">
+            {title}
+          </h2>
           <button
             type="button"
             aria-label="Đóng"
@@ -1108,91 +1475,140 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       </div>
     </div>,
     document.body,
-  )
+  );
 }
 
-function ModalActions({ status, onClose }: { status: Status; onClose: () => void }) {
+function ModalActions({
+  status,
+  onClose,
+}: {
+  status: Status;
+  onClose: () => void;
+}) {
   return (
     <div className="mt-6 space-y-3">
       {status.msg && (
-        <p role="status" className={`text-sm ${status.busy ? 'text-subdued' : status.ok ? 'text-accent' : 'text-red-300'}`}>
+        <p
+          role="status"
+          className={`text-sm ${status.busy ? "text-subdued" : status.ok ? "text-accent" : "text-red-300"}`}
+        >
           {status.msg}
         </p>
       )}
       <div className="flex justify-end gap-3">
-        <button type="button" onClick={onClose} className="rounded-full px-5 py-3 font-bold text-subdued hover:text-white">
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-full px-5 py-3 font-bold text-subdued hover:text-white"
+        >
           Hủy
         </button>
         <button disabled={status.busy} className={primaryBtn}>
-          {status.busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Lưu thay đổi
+          {status.busy ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Check size={18} />
+          )}{" "}
+          Lưu thay đổi
         </button>
       </div>
     </div>
-  )
+  );
 }
 
-function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: Lists; onClose: () => void; onSaved: () => Promise<void> }) {
-  const nameOf = new Map(lists.artists.map((a) => [a.id, a.name]))
+function EditSong({
+  song,
+  lists,
+  onClose,
+  onSaved,
+}: {
+  song: DbSong;
+  lists: Lists;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const nameOf = new Map(lists.artists.map((a) => [a.id, a.name]));
   // The title without its "(feat. …)" part; the guests named there get their own field.
   const [initial] = useState(() => {
     const credited = lists.links
       .filter((l) => l.song_id === song.id)
       .sort((x, y) => x.position - y.position)
       .map((l) => nameOf.get(l.artist_id))
-      .filter((n): n is string => !!n)
-    const { base, feat } = splitFeat(song.title)
-    const guests = featNames(feat).map((n) => credited.find((c) => c.toLowerCase() === n.toLowerCase()) ?? n)
+      .filter((n): n is string => !!n);
+    const { base, feat } = splitFeat(song.title);
+    const guests = featNames(feat).map(
+      (n) => credited.find((c) => c.toLowerCase() === n.toLowerCase()) ?? n,
+    );
     return {
       title: feat ? base : song.title,
-      names: credited.filter((n) => !isFeatured(song.title, n)).join(', '),
-      guests: guests.join(', '),
-    }
-  })
-  const [title, setTitle] = useState(initial.title)
-  const [names, setNames] = useState(initial.names)
-  const [guests, setGuests] = useState(initial.guests)
-  const [albumId, setAlbumId] = useState(song.album_id ?? '')
-  const [trackNo, setTrackNo] = useState(song.track_number?.toString() ?? '')
-  const [year, setYear] = useState(song.year?.toString() ?? '')
-  const [genre, setGenre] = useState(song.genre ?? '')
-  const [audio, setAudio] = useState<File | null>(null)
-  const [cover, setCover] = useState<File | null>(null)
-  const [dropCover, setDropCover] = useState(false)
-  const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
+      names: credited.filter((n) => !isFeatured(song.title, n)).join(", "),
+      guests: guests.join(", "),
+    };
+  });
+  const [title, setTitle] = useState(initial.title);
+  const [names, setNames] = useState(initial.names);
+  const [guests, setGuests] = useState(initial.guests);
+  const [albumId, setAlbumId] = useState(song.album_id ?? "");
+  const [trackNo, setTrackNo] = useState(song.track_number?.toString() ?? "");
+  const [year, setYear] = useState(song.year?.toString() ?? "");
+  const [genre, setGenre] = useState(song.genre ?? "");
+  const [audio, setAudio] = useState<File | null>(null);
+  const [cover, setCover] = useState<File | null>(null);
+  const [dropCover, setDropCover] = useState(false);
+  const [status, setStatus] = useState<Status>({ busy: false, msg: "" });
 
   const save = async (e: FormEvent) => {
-    e.preventDefault()
-    const featured = guestsOf(names, guests)
-    const performers = [...splitNames(names), ...featured]
+    e.preventDefault();
+    const featured = guestsOf(names, guests);
+    const performers = [...splitNames(names), ...featured];
     // Untouched title and guests keep the title exactly as it was written.
     const songTitle =
-      title === initial.title && guests === initial.guests ? song.title : featured.length ? withFeat(title, featured) : title.trim()
-    if (!title.trim()) return setStatus({ busy: false, msg: 'Nhập tên bài hát.', ok: false })
-    if (!splitNames(names).length) return setStatus({ busy: false, msg: 'Nhập ít nhất một nghệ sĩ chính.', ok: false })
-    if (audio && audio.size > 50 * 1024 * 1024) return setStatus({ busy: false, msg: 'File nhạc lớn hơn 50 MB.', ok: false })
-    const db = supabase!
-    const up = uploads()
+      title === initial.title && guests === initial.guests
+        ? song.title
+        : featured.length
+          ? withFeat(title, featured)
+          : title.trim();
+    if (!title.trim())
+      return setStatus({ busy: false, msg: "Nhập tên bài hát.", ok: false });
+    if (!splitNames(names).length)
+      return setStatus({
+        busy: false,
+        msg: "Nhập ít nhất một nghệ sĩ chính.",
+        ok: false,
+      });
+    if (audio && audio.size > 50 * 1024 * 1024)
+      return setStatus({
+        busy: false,
+        msg: "File nhạc lớn hơn 50 MB.",
+        ok: false,
+      });
+    const db = supabase!;
+    const up = uploads();
     try {
-      setStatus({ busy: true, msg: 'Đang kiểm tra nghệ sĩ…' })
-      const ids: string[] = []
-      for (const name of performers) ids.push(await ensureArtist(name))
+      setStatus({ busy: true, msg: "Đang kiểm tra nghệ sĩ…" });
+      const ids: string[] = [];
+      for (const name of performers) ids.push(await ensureArtist(name));
 
-      let audioPatch = {}
+      let audioPatch = {};
       if (audio) {
-        setStatus({ busy: true, msg: 'Đang tải file nhạc mới…' })
-        const f = await up.put('audio', audio)
-        audioPatch = { audio_url: f.url, audio_path: f.path, duration: (await audioDuration(audio)) ?? song.duration }
+        setStatus({ busy: true, msg: "Đang tải file nhạc mới…" });
+        const f = await up.put("audio", audio);
+        audioPatch = {
+          audio_url: f.url,
+          audio_path: f.path,
+          duration: (await audioDuration(audio)) ?? song.duration,
+        };
       }
-      let coverPatch = {}
+      let coverPatch = {};
       if (cover) {
-        setStatus({ busy: true, msg: 'Đang tải hình mới…' })
-        const f = await up.put('images', cover)
-        coverPatch = { cover_url: f.url, cover_path: f.path }
-      } else if (dropCover) coverPatch = { cover_url: null, cover_path: null }
+        setStatus({ busy: true, msg: "Đang tải hình mới…" });
+        const f = await up.put("images", cover);
+        coverPatch = { cover_url: f.url, cover_path: f.path };
+      } else if (dropCover) coverPatch = { cover_url: null, cover_path: null };
 
-      setStatus({ busy: true, msg: 'Đang lưu…' })
+      setStatus({ busy: true, msg: "Đang lưu…" });
       const { error } = await db
-        .from('songs')
+        .from("songs")
         .update({
           title: songTitle,
           album_id: albumId || null,
@@ -1202,39 +1618,66 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           ...audioPatch,
           ...coverPatch,
         })
-        .eq('id', song.id)
-      if (error) throw new Error(error.message)
+        .eq("id", song.id);
+      if (error) throw new Error(error.message);
 
-      const old = lists.links.filter((l) => l.song_id === song.id)
-      const same = old.length === ids.length && old.every((l) => ids[l.position] === l.artist_id)
+      const old = lists.links.filter((l) => l.song_id === song.id);
+      const same =
+        old.length === ids.length &&
+        old.every((l) => ids[l.position] === l.artist_id);
       if (!same) {
-        const del = await db.from('song_artists').delete().eq('song_id', song.id)
-        if (del.error) throw new Error(del.error.message)
-        const ins = await db.from('song_artists').insert(ids.map((artist_id, position) => ({ song_id: song.id, artist_id, position })))
+        const del = await db
+          .from("song_artists")
+          .delete()
+          .eq("song_id", song.id);
+        if (del.error) throw new Error(del.error.message);
+        const ins = await db
+          .from("song_artists")
+          .insert(
+            ids.map((artist_id, position) => ({
+              song_id: song.id,
+              artist_id,
+              position,
+            })),
+          );
         if (ins.error) {
-          await db.from('song_artists').insert(old.map(({ song_id, artist_id, position }) => ({ song_id, artist_id, position })))
-          throw new Error(ins.error.message)
+          await db
+            .from("song_artists")
+            .insert(
+              old.map(({ song_id, artist_id, position }) => ({
+                song_id,
+                artist_id,
+                position,
+              })),
+            );
+          throw new Error(ins.error.message);
         }
       }
 
       // Saved: the replaced files aren't needed any more.
       await removeFiles([
-        { bucket: 'audio', path: audio ? song.audio_path : null },
-        { bucket: 'images', path: cover || dropCover ? song.cover_path : null },
-      ])
-      await onSaved()
-      onClose()
+        { bucket: "audio", path: audio ? song.audio_path : null },
+        { bucket: "images", path: cover || dropCover ? song.cover_path : null },
+      ]);
+      await onSaved();
+      onClose();
     } catch (err) {
-      await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      await up.undo();
+      setStatus({ busy: false, msg: (err as Error).message, ok: false });
     }
-  }
+  };
 
   return (
     <Modal title={`Sửa bài hát`} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <Field label="Tên bài hát" required>
-          <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
+          <input
+            required
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <CreditsFields
           title={title}
@@ -1247,11 +1690,15 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
         />
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
           <Field label="Album">
-            <select value={albumId} onChange={(e) => setAlbumId(e.target.value)} className={inputCls}>
+            <select
+              value={albumId}
+              onChange={(e) => setAlbumId(e.target.value)}
+              className={inputCls}
+            >
               <option value="">Không có (đĩa đơn)</option>
               {lists.albums.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.title} — {nameOf.get(a.artist_id) ?? ''}
+                  {a.title} — {nameOf.get(a.artist_id) ?? ""}
                 </option>
               ))}
             </select>
@@ -1291,16 +1738,22 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           icon={<ImagePlus size={20} />}
           file={cover}
           current={dropCover ? null : song.cover_url}
-          hint={cover ? 'Hình mới' : !dropCover && song.cover_url ? 'Bấm để đổi hình' : 'Không có hình: dùng hình album'}
+          hint={
+            cover
+              ? "Hình mới"
+              : !dropCover && song.cover_url
+                ? "Bấm để đổi hình"
+                : "Không có hình: dùng hình album"
+          }
           onPick={(f) => {
-            setCover(f)
-            if (f) setDropCover(false)
+            setCover(f);
+            if (f) setDropCover(false);
           }}
           onClear={
             cover || (!dropCover && song.cover_url)
               ? () => {
-                  setCover(null)
-                  setDropCover(true)
+                  setCover(null);
+                  setDropCover(true);
                 }
               : undefined
           }
@@ -1313,14 +1766,14 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           hint={
             audio
               ? `${fmtSize(audio.size)} • thay file hiện tại`
-              : `Giữ file hiện tại${song.duration ? ` (${fmtTime(song.duration)})` : ''}. Bấm để thay.`
+              : `Giữ file hiện tại${song.duration ? ` (${fmtTime(song.duration)})` : ""}. Bấm để thay.`
           }
           onPick={setAudio}
         />
         <ModalActions status={status} onClose={onClose} />
       </form>
     </Modal>
-  )
+  );
 }
 
 function EditAlbum({
@@ -1329,40 +1782,55 @@ function EditAlbum({
   onClose,
   onSaved,
 }: {
-  album: DbAlbum
-  lists: Lists
-  onClose: () => void
-  onSaved: () => Promise<void>
+  album: DbAlbum;
+  lists: Lists;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
 }) {
   // Like songs: the title without "(feat. …)", the guests in their own field.
   const [initial] = useState(() => {
-    const { base, feat } = splitFeat(album.title)
-    const ownerNames = splitNames(lists.artists.find((a) => a.id === album.artist_id)?.name ?? '')
-    const main = ownerNames.filter((n) => !isFeatured(album.title, n))
-    return { title: feat ? base : album.title, owner: (main.length ? main : ownerNames).join(', '), guests: featNames(feat).join(', ') }
-  })
-  const [title, setTitle] = useState(initial.title)
-  const [owner, setOwner] = useState(initial.owner)
-  const [guests, setGuests] = useState(initial.guests)
-  const [year, setYear] = useState(album.year?.toString() ?? '')
-  const [genre, setGenre] = useState(album.genre ?? '')
-  const [type, setType] = useState<ReleaseType>(asReleaseType(album.type))
-  const [cover, setCover] = useState<File | null>(null)
-  const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
+    const { base, feat } = splitFeat(album.title);
+    const ownerNames = splitNames(
+      lists.artists.find((a) => a.id === album.artist_id)?.name ?? "",
+    );
+    const main = ownerNames.filter((n) => !isFeatured(album.title, n));
+    return {
+      title: feat ? base : album.title,
+      owner: (main.length ? main : ownerNames).join(", "),
+      guests: featNames(feat).join(", "),
+    };
+  });
+  const [title, setTitle] = useState(initial.title);
+  const [owner, setOwner] = useState(initial.owner);
+  const [guests, setGuests] = useState(initial.guests);
+  const [year, setYear] = useState(album.year?.toString() ?? "");
+  const [genre, setGenre] = useState(album.genre ?? "");
+  const [type, setType] = useState<ReleaseType>(asReleaseType(album.type));
+  const [cover, setCover] = useState<File | null>(null);
+  const [status, setStatus] = useState<Status>({ busy: false, msg: "" });
 
   const save = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!title.trim() || !owner.trim()) return setStatus({ busy: false, msg: 'Nhập tên album và nghệ sĩ.', ok: false })
-    const up = uploads()
+    e.preventDefault();
+    if (!title.trim() || !owner.trim())
+      return setStatus({
+        busy: false,
+        msg: "Nhập tên album và nghệ sĩ.",
+        ok: false,
+      });
+    const up = uploads();
     try {
-      setStatus({ busy: true, msg: 'Đang lưu…' })
-      const artistId = await ensureReleaseOwner(owner)
-      const featured = guestsOf(owner, guests)
+      setStatus({ busy: true, msg: "Đang lưu…" });
+      const artistId = await ensureReleaseOwner(owner);
+      const featured = guestsOf(owner, guests);
       const albumTitle =
-        title === initial.title && guests === initial.guests ? album.title : featured.length ? withFeat(title, featured) : title.trim()
-      const img = cover ? await up.put('images', cover) : null
+        title === initial.title && guests === initial.guests
+          ? album.title
+          : featured.length
+            ? withFeat(title, featured)
+            : title.trim();
+      const img = cover ? await up.put("images", cover) : null;
       const { error } = await supabase!
-        .from('albums')
+        .from("albums")
         .update({
           title: albumTitle,
           artist_id: artistId,
@@ -1371,23 +1839,31 @@ function EditAlbum({
           ...(type !== asReleaseType(album.type) ? { type } : {}),
           ...(img ? { cover_url: img.url, cover_path: img.path } : {}),
         })
-        .eq('id', album.id)
-      if (error) throw new Error(schemaError(error.message))
-      if (img) await removeFiles([{ bucket: 'images', path: album.cover_path }])
-      if (artistId !== album.artist_id) await dropUnusedStandIn(lists, album.artist_id, album.id)
-      await onSaved()
-      onClose()
+        .eq("id", album.id);
+      if (error) throw new Error(schemaError(error.message));
+      if (img)
+        await removeFiles([{ bucket: "images", path: album.cover_path }]);
+      if (artistId !== album.artist_id)
+        await dropUnusedStandIn(lists, album.artist_id, album.id);
+      await onSaved();
+      onClose();
     } catch (err) {
-      await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      await up.undo();
+      setStatus({ busy: false, msg: (err as Error).message, ok: false });
     }
-  }
+  };
 
   return (
     <Modal title="Sửa album" onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <Field label="Tên album" required>
-          <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
+          <input
+            required
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <CreditsFields
           title={title}
@@ -1424,13 +1900,13 @@ function EditAlbum({
           icon={<ImagePlus size={20} />}
           file={cover}
           current={album.cover_url}
-          hint={cover ? 'Hình mới' : 'Bấm để đổi hình'}
+          hint={cover ? "Hình mới" : "Bấm để đổi hình"}
           onPick={setCover}
         />
         <ModalActions status={status} onClose={onClose} />
       </form>
     </Modal>
-  )
+  );
 }
 
 function EditArtist({
@@ -1439,61 +1915,93 @@ function EditArtist({
   onClose,
   onSaved,
 }: {
-  artist: DbArtist
-  lists: Lists
-  onClose: () => void
-  onSaved: () => Promise<void>
+  artist: DbArtist;
+  lists: Lists;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
 }) {
-  const [name, setName] = useState(artist.name)
-  const [image, setImage] = useState<File | null>(null)
-  const [dropImage, setDropImage] = useState(false)
-  const [banner, setBanner] = useState<File | null>(null)
-  const [dropBanner, setDropBanner] = useState(false)
-  const [bio, setBio] = useState(artist.bio ?? '')
-  const [verified, setVerified] = useState(!!artist.verified)
-  const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
-  const albumCover = lists.albums.find((a) => a.artist_id === artist.id && a.cover_url)?.cover_url
+  const [name, setName] = useState(artist.name);
+  const [image, setImage] = useState<File | null>(null);
+  const [dropImage, setDropImage] = useState(false);
+  const [banner, setBanner] = useState<File | null>(null);
+  const [dropBanner, setDropBanner] = useState(false);
+  const [bio, setBio] = useState(artist.bio ?? "");
+  const [verified, setVerified] = useState(!!artist.verified);
+  const [status, setStatus] = useState<Status>({ busy: false, msg: "" });
+  const albumCover = lists.albums.find(
+    (a) => a.artist_id === artist.id && a.cover_url,
+  )?.cover_url;
 
   const save = async (e: FormEvent) => {
-    e.preventDefault()
-    const n = name.trim()
-    if (!n) return setStatus({ busy: false, msg: 'Nhập tên nghệ sĩ.', ok: false })
-    if (nameTaken(lists, n, artist.id)) return setStatus({ busy: false, msg: `Đã có nghệ sĩ tên "${n}".`, ok: false })
-    const up = uploads()
+    e.preventDefault();
+    const n = name.trim();
+    if (!n)
+      return setStatus({ busy: false, msg: "Nhập tên nghệ sĩ.", ok: false });
+    if (nameTaken(lists, n, artist.id))
+      return setStatus({
+        busy: false,
+        msg: `Đã có nghệ sĩ tên "${n}".`,
+        ok: false,
+      });
+    const up = uploads();
     try {
-      setStatus({ busy: true, msg: 'Đang lưu…' })
-      const img = image ? await up.put('images', image) : null
-      const ban = banner ? await up.put('images', banner) : null
+      setStatus({ busy: true, msg: "Đang lưu…" });
+      const img = image ? await up.put("images", image) : null;
+      const ban = banner ? await up.put("images", banner) : null;
       const { error } = await supabase!
-        .from('artists')
+        .from("artists")
         .update({
           name: n,
-          ...(img ? { image_url: img.url, image_path: img.path } : dropImage ? { image_url: null, image_path: null } : {}),
-          ...(ban ? { banner_url: ban.url, banner_path: ban.path } : dropBanner ? { banner_url: null, banner_path: null } : {}),
+          ...(img
+            ? { image_url: img.url, image_path: img.path }
+            : dropImage
+              ? { image_url: null, image_path: null }
+              : {}),
+          ...(ban
+            ? { banner_url: ban.url, banner_path: ban.path }
+            : dropBanner
+              ? { banner_url: null, banner_path: null }
+              : {}),
           // Unchanged fields are left out, so a database without these columns still saves the rest.
-          ...(bio.trim() !== (artist.bio ?? '') ? { bio: bio.trim() || null } : {}),
+          ...(bio.trim() !== (artist.bio ?? "")
+            ? { bio: bio.trim() || null }
+            : {}),
           ...(verified !== !!artist.verified ? { verified } : {}),
         })
-        .eq('id', artist.id)
-      if (error) throw new Error(/duplicate|unique/i.test(error.message) ? `Đã có nghệ sĩ tên "${n}".` : schemaError(error.message))
+        .eq("id", artist.id);
+      if (error)
+        throw new Error(
+          /duplicate|unique/i.test(error.message)
+            ? `Đã có nghệ sĩ tên "${n}".`
+            : schemaError(error.message),
+        );
       await removeFiles([
-        { bucket: 'images', path: img || dropImage ? artist.image_path : null },
-        { bucket: 'images', path: ban || dropBanner ? artist.banner_path : null },
-      ])
-      await onSaved()
-      onClose()
+        { bucket: "images", path: img || dropImage ? artist.image_path : null },
+        {
+          bucket: "images",
+          path: ban || dropBanner ? artist.banner_path : null,
+        },
+      ]);
+      await onSaved();
+      onClose();
     } catch (err) {
-      await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      await up.undo();
+      setStatus({ busy: false, msg: (err as Error).message, ok: false });
     }
-  }
+  };
 
-  const current = dropImage ? null : artist.image_url
+  const current = dropImage ? null : artist.image_url;
   return (
     <Modal title="Sửa nghệ sĩ" onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <Field label="Tên nghệ sĩ" required>
-          <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+          <input
+            required
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <FilePick
           label="Hình nghệ sĩ"
@@ -1505,22 +2013,22 @@ function EditArtist({
           current={current ?? albumCover}
           hint={
             image
-              ? 'Hình mới'
+              ? "Hình mới"
               : current
-                ? 'Bấm để đổi hình'
+                ? "Bấm để đổi hình"
                 : albumCover
-                  ? 'Đang dùng hình album. Bấm để chọn hình riêng.'
-                  : 'Chưa có hình. Bấm để chọn.'
+                  ? "Đang dùng hình album. Bấm để chọn hình riêng."
+                  : "Chưa có hình. Bấm để chọn."
           }
           onPick={(f) => {
-            setImage(f)
-            if (f) setDropImage(false)
+            setImage(f);
+            if (f) setDropImage(false);
           }}
           onClear={
             image || current
               ? () => {
-                  setImage(null)
-                  setDropImage(true)
+                  setImage(null);
+                  setDropImage(true);
                 }
               : undefined
           }
@@ -1533,16 +2041,22 @@ function EditArtist({
           icon={<ImagePlus size={20} />}
           file={banner}
           current={dropBanner ? null : artist.banner_url}
-          hint={banner ? 'Ảnh mới' : !dropBanner && artist.banner_url ? 'Bấm để đổi ảnh' : 'Chưa có. Bấm để chọn ảnh ngang.'}
+          hint={
+            banner
+              ? "Ảnh mới"
+              : !dropBanner && artist.banner_url
+                ? "Bấm để đổi ảnh"
+                : "Chưa có. Bấm để chọn ảnh ngang."
+          }
           onPick={(f) => {
-            setBanner(f)
-            if (f) setDropBanner(false)
+            setBanner(f);
+            if (f) setDropBanner(false);
           }}
           onClear={
             banner || (!dropBanner && artist.banner_url)
               ? () => {
-                  setBanner(null)
-                  setDropBanner(true)
+                  setBanner(null);
+                  setDropBanner(true);
                 }
               : undefined
           }
@@ -1552,56 +2066,72 @@ function EditArtist({
         <ModalActions status={status} onClose={onClose} />
       </form>
     </Modal>
-  )
+  );
 }
 
 // ---------- lists ----------
 
-function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promise<void> }) {
-  const { songs, albums } = lists
-  const [editing, setEditing] = useState<DbSong | null>(null)
-  const albumTitle = new Map(albums.map((a) => [a.id, a.title]))
-  const albumCover = new Map(albums.map((a) => [a.id, a.cover_url]))
+function RecentSongs({
+  lists,
+  onDeleted,
+}: {
+  lists: Lists;
+  onDeleted: () => Promise<void>;
+}) {
+  const { songs, albums } = lists;
+  const [editing, setEditing] = useState<DbSong | null>(null);
+  const albumTitle = new Map(albums.map((a) => [a.id, a.title]));
+  const albumCover = new Map(albums.map((a) => [a.id, a.cover_url]));
   const remove = async (s: DbSong) => {
     const ok = await confirmDialog({
-      title: 'Xóa bài hát?',
+      title: "Xóa bài hát?",
       message: (
         <>
-          <b className="text-white">{s.title}</b> và file nhạc của bài sẽ bị xóa vĩnh viễn. Không hoàn tác được.
+          <b className="text-white">{s.title}</b> và file nhạc của bài sẽ bị xóa
+          vĩnh viễn. Không hoàn tác được.
         </>
       ),
-      cover: s.cover_url ? <img src={s.cover_url} alt="" className="h-full w-full object-cover" /> : undefined,
-      details: [`${(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe`],
-      confirmLabel: 'Xóa bài hát',
-    })
-    if (!ok) return
-    const db = supabase!
-    await db.storage.from('audio').remove([s.audio_path])
-    if (s.cover_path) await db.storage.from('images').remove([s.cover_path])
-    await db.from('songs').delete().eq('id', s.id)
-    await onDeleted()
-  }
-  const [query, setQuery] = useState('')
+      cover: s.cover_url ? (
+        <img src={s.cover_url} alt="" className="h-full w-full object-cover" />
+      ) : undefined,
+      details: [`${(s.plays ?? 0).toLocaleString("vi-VN")} lượt nghe`],
+      confirmLabel: "Xóa bài hát",
+    });
+    if (!ok) return;
+    const db = supabase!;
+    await db.storage.from("audio").remove([s.audio_path]);
+    if (s.cover_path) await db.storage.from("images").remove([s.cover_path]);
+    await db.from("songs").delete().eq("id", s.id);
+    await onDeleted();
+  };
+  const [query, setQuery] = useState("");
   // Groups the admin has opened. While searching, every group with a match is open.
-  const [open, setOpen] = useState<Set<string>>(() => new Set())
-  const groups = groupSongs(lists)
-  const searching = !!query.trim()
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const groups = groupSongs(lists);
+  const searching = !!query.trim();
   const shownGroups = groups
     .map((g) => ({
       ...g,
       songs: matches(query, g.name)
         ? g.songs
-        : g.songs.filter((s) => matches(query, s.title, s.performers, s.album_id && albumTitle.get(s.album_id))),
+        : g.songs.filter((s) =>
+            matches(
+              query,
+              s.title,
+              s.performers,
+              s.album_id && albumTitle.get(s.album_id),
+            ),
+          ),
     }))
-    .filter((g) => g.songs.length)
-  const shownCount = shownGroups.reduce((n, g) => n + g.songs.length, 0)
-  const allOpen = shownGroups.every((g) => open.has(g.key))
+    .filter((g) => g.songs.length);
+  const shownCount = shownGroups.reduce((n, g) => n + g.songs.length, 0);
+  const allOpen = shownGroups.every((g) => open.has(g.key));
   const toggle = (key: string) =>
     setOpen((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
 
   return (
     <ListPanel
@@ -1613,7 +2143,16 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
       onQuery={setQuery}
       placeholder="Tìm theo tên bài, nghệ sĩ, album…"
       empty="Chưa có bài hát nào."
-      modal={editing && <EditSong song={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
+      modal={
+        editing && (
+          <EditSong
+            song={editing}
+            lists={lists}
+            onClose={() => setEditing(null)}
+            onSaved={onDeleted}
+          />
+        )
+      }
     >
       {!searching && groups.length > 1 && (
         <li className="flex items-center justify-between px-2.5 pb-1 text-xs text-subdued">
@@ -1622,22 +2161,30 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
           </span>
           <button
             type="button"
-            onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.key)))}
+            onClick={() =>
+              setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.key)))
+            }
             className="rounded-full px-2.5 py-1 font-semibold text-white/80 transition hover:bg-white/[0.08] hover:text-white"
           >
-            {allOpen ? 'Thu gọn tất cả' : 'Mở tất cả'}
+            {allOpen ? "Thu gọn tất cả" : "Mở tất cả"}
           </button>
         </li>
       )}
       {shownGroups.map((g) => {
-        const expanded = searching || open.has(g.key) || shownGroups.length === 1
-        const plays = g.songs.reduce((n, s) => n + (s.plays ?? 0), 0)
-        const albumCount = new Set(g.songs.map((s) => s.album_id).filter(Boolean)).size
+        const expanded =
+          searching || open.has(g.key) || shownGroups.length === 1;
+        const plays = g.songs.reduce((n, s) => n + (s.plays ?? 0), 0);
+        const albumCount = new Set(
+          g.songs.map((s) => s.album_id).filter(Boolean),
+        ).size;
         return (
-          <li key={g.key} className="rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]">
+          <li
+            key={g.key}
+            className="rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]"
+          >
             <GroupHeader
               group={g}
-              meta={`${g.songs.length} bài hát${albumCount ? ` • ${albumCount} album` : ''} • ${plays.toLocaleString('vi-VN')} lượt nghe`}
+              meta={`${g.songs.length} bài hát${albumCount ? ` • ${albumCount} album` : ""} • ${plays.toLocaleString("vi-VN")} lượt nghe`}
               expanded={expanded}
               collapsible={!searching && shownGroups.length > 1}
               onToggle={() => toggle(g.key)}
@@ -1645,16 +2192,22 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
             {expanded && (
               <ul className="space-y-1 px-1.5 pb-1.5">
                 {byAlbum(g.songs, albums).map(([albumId, list]) => (
-                  <li key={albumId ?? 'single'}>
-                    <GroupLabel>{albumId ? albumTitle.get(albumId) : 'Đĩa đơn'}</GroupLabel>
+                  <li key={albumId ?? "single"}>
+                    <GroupLabel>
+                      {albumId ? albumTitle.get(albumId) : "Đĩa đơn"}
+                    </GroupLabel>
                     <ul className="space-y-1">
                       {list.map((s) => (
                         <ItemRow
                           key={s.id}
-                          cover={s.cover_url || (s.album_id && albumCover.get(s.album_id)) || null}
+                          cover={
+                            s.cover_url ||
+                            (s.album_id && albumCover.get(s.album_id)) ||
+                            null
+                          }
                           fallback={<Music2 size={20} />}
                           title={s.title}
-                          subtitle={s.performers || 'Chưa có nghệ sĩ'}
+                          subtitle={s.performers || "Chưa có nghệ sĩ"}
                           chips={[
                             s.year && (
                               <Chip key="y" icon={<CalendarDays size={12} />}>
@@ -1671,14 +2224,24 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
                                 {genreName.get(s.genre)}
                               </Chip>
                             ),
-                            <Chip key="p" icon={<Headphones size={12} />} tone="accent">
-                              {(s.plays ?? 0).toLocaleString('vi-VN')} lượt nghe
+                            <Chip
+                              key="p"
+                              icon={<Headphones size={12} />}
+                              tone="accent"
+                            >
+                              {(s.plays ?? 0).toLocaleString("vi-VN")} lượt nghe
                             </Chip>,
                           ]}
                           actions={
                             <>
-                              <EditButton label={`Sửa ${s.title}`} onClick={() => setEditing(s)} />
-                              <DeleteButton label={`Xóa ${s.title}`} onClick={() => remove(s)} />
+                              <EditButton
+                                label={`Sửa ${s.title}`}
+                                onClick={() => setEditing(s)}
+                              />
+                              <DeleteButton
+                                label={`Xóa ${s.title}`}
+                                onClick={() => remove(s)}
+                              />
                             </>
                           }
                         />
@@ -1689,10 +2252,10 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
               </ul>
             )}
           </li>
-        )
+        );
       })}
     </ListPanel>
-  )
+  );
 }
 
 /** An artist's row heading a group: picture, name, a summary line; click to open or close. */
@@ -1703,11 +2266,11 @@ function GroupHeader({
   collapsible,
   onToggle,
 }: {
-  group: { name: string; image: string | null; verified: boolean }
-  meta: string
-  expanded: boolean
-  collapsible: boolean
-  onToggle: () => void
+  group: { name: string; image: string | null; verified: boolean };
+  meta: string;
+  expanded: boolean;
+  collapsible: boolean;
+  onToggle: () => void;
 }) {
   return (
     <button
@@ -1718,7 +2281,12 @@ function GroupHeader({
       className="sticky top-0 z-[1] flex w-full items-center gap-3 rounded-2xl bg-surface/95 p-2.5 text-left backdrop-blur transition enabled:hover:bg-elevated"
     >
       {group.image ? (
-        <img src={group.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-white/10" />
+        <img
+          src={group.image}
+          alt=""
+          loading="lazy"
+          className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-white/10"
+        />
       ) : (
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-subdued ring-1 ring-white/10">
           <Mic2 size={18} />
@@ -1727,13 +2295,24 @@ function GroupHeader({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 font-extrabold break-words">
           {group.name}
-          {group.verified && <BadgeCheck size={16} className="shrink-0 text-on-accent" fill="var(--color-accent)" />}
+          {group.verified && (
+            <BadgeCheck
+              size={16}
+              className="shrink-0 text-on-accent"
+              fill="var(--color-accent)"
+            />
+          )}
         </span>
         <span className="block text-xs text-subdued">{meta}</span>
       </span>
-      {collapsible && <ChevronDown size={18} className={`shrink-0 text-subdued transition-transform ${expanded ? 'rotate-180' : ''}`} />}
+      {collapsible && (
+        <ChevronDown
+          size={18}
+          className={`shrink-0 text-subdued transition-transform ${expanded ? "rotate-180" : ""}`}
+        />
+      )}
     </button>
-  )
+  );
 }
 
 /** A small heading inside a group ("Album", "Đĩa đơn và EP", an album's name). */
@@ -1743,92 +2322,130 @@ function GroupLabel({ children }: { children: ReactNode }) {
       <Disc3 size={12} />
       {children}
     </p>
-  )
+  );
 }
 
-type SongWithPerformers = Lists['songs'][number]
+type SongWithPerformers = Lists["songs"][number];
 
 /**
  * Songs grouped under their main artist (the first one credited), artists A→Z,
  * songs without an artist last. A song with guests is listed once, under its main artist.
  */
 function groupSongs({ artists, albums, songs, links }: Lists) {
-  const main = new Map<string, DbSongArtist>()
+  const main = new Map<string, DbSongArtist>();
   for (const l of links) {
-    const cur = main.get(l.song_id)
-    if (!cur || l.position < cur.position) main.set(l.song_id, l)
+    const cur = main.get(l.song_id);
+    if (!cur || l.position < cur.position) main.set(l.song_id, l);
   }
-  const byId = new Map(artists.map((a) => [a.id, a]))
-  const groups = new Map<string, { key: string; name: string; image: string | null; verified: boolean; songs: SongWithPerformers[] }>()
+  const byId = new Map(artists.map((a) => [a.id, a]));
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      name: string;
+      image: string | null;
+      verified: boolean;
+      songs: SongWithPerformers[];
+    }
+  >();
   for (const s of songs) {
-    const artist = byId.get(main.get(s.id)?.artist_id ?? '')
-    const key = artist?.id ?? '__none'
-    let g = groups.get(key)
+    const artist = byId.get(main.get(s.id)?.artist_id ?? "");
+    const key = artist?.id ?? "__none";
+    let g = groups.get(key);
     if (!g) {
       g = {
         key,
-        name: artist?.name ?? 'Chưa có nghệ sĩ',
-        image: artist ? artist.image_url || albums.find((al) => al.artist_id === artist.id && al.cover_url)?.cover_url || null : null,
+        name: artist?.name ?? "Chưa có nghệ sĩ",
+        image: artist
+          ? artist.image_url ||
+            albums.find((al) => al.artist_id === artist.id && al.cover_url)
+              ?.cover_url ||
+            null
+          : null,
         verified: !!artist?.verified,
         songs: [],
-      }
-      groups.set(key, g)
+      };
+      groups.set(key, g);
     }
-    g.songs.push(s)
+    g.songs.push(s);
   }
   return [...groups.values()].sort((a, b) =>
-    a.key === '__none' ? 1 : b.key === '__none' ? -1 : a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }),
-  )
+    a.key === "__none"
+      ? 1
+      : b.key === "__none"
+        ? -1
+        : a.name.localeCompare(b.name, "vi", { sensitivity: "base" }),
+  );
 }
 
 /** One artist's songs split by album (newest album first, singles last), in track order. */
 function byAlbum(songs: SongWithPerformers[], albums: DbAlbum[]) {
-  const album = new Map(albums.map((a) => [a.id, a]))
-  const parts = new Map<string | null, SongWithPerformers[]>()
+  const album = new Map(albums.map((a) => [a.id, a]));
+  const parts = new Map<string | null, SongWithPerformers[]>();
   for (const s of songs) {
-    const id = s.album_id && album.has(s.album_id) ? s.album_id : null
-    parts.set(id, [...(parts.get(id) ?? []), s])
+    const id = s.album_id && album.has(s.album_id) ? s.album_id : null;
+    parts.set(id, [...(parts.get(id) ?? []), s]);
   }
   for (const list of parts.values())
-    list.sort((a, b) => (a.track_number ?? 999) - (b.track_number ?? 999) || a.created_at.localeCompare(b.created_at))
+    list.sort(
+      (a, b) =>
+        (a.track_number ?? 999) - (b.track_number ?? 999) ||
+        a.created_at.localeCompare(b.created_at),
+    );
   return [...parts.entries()].sort(([a], [b]) => {
-    if (!a) return 1
-    if (!b) return -1
-    const x = album.get(a)!
-    const y = album.get(b)!
-    return (y.year ?? 0) - (x.year ?? 0) || x.title.localeCompare(y.title, 'vi')
-  })
+    if (!a) return 1;
+    if (!b) return -1;
+    const x = album.get(a)!;
+    const y = album.get(b)!;
+    return (
+      (y.year ?? 0) - (x.year ?? 0) || x.title.localeCompare(y.title, "vi")
+    );
+  });
 }
 
-function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promise<void> }) {
-  const { albums, artists } = lists
-  const [editing, setEditing] = useState<DbAlbum | null>(null)
-  const owner = new Map(artists.map((a) => [a.id, a]))
+function RecentAlbums({
+  lists,
+  onDeleted,
+}: {
+  lists: Lists;
+  onDeleted: () => Promise<void>;
+}) {
+  const { albums, artists } = lists;
+  const [editing, setEditing] = useState<DbAlbum | null>(null);
+  const owner = new Map(artists.map((a) => [a.id, a]));
   const remove = async (a: DbAlbum) => {
     const ok = await confirmDialog({
-      title: 'Xóa album?',
+      title: "Xóa album?",
       message: (
         <>
-          Album <b className="text-white">{a.title}</b> sẽ bị xóa. Các bài hát bên trong vẫn còn, thành đĩa đơn.
+          Album <b className="text-white">{a.title}</b> sẽ bị xóa. Các bài hát
+          bên trong vẫn còn, thành đĩa đơn.
         </>
       ),
-      cover: a.cover_url ? <img src={a.cover_url} alt="" className="h-full w-full object-cover" /> : undefined,
-      confirmLabel: 'Xóa album',
-    })
-    if (!ok) return
-    if (a.cover_path) await supabase!.storage.from('images').remove([a.cover_path])
-    await supabase!.from('albums').delete().eq('id', a.id)
-    await dropUnusedStandIn(lists, a.artist_id, a.id)
-    await onDeleted()
-  }
-  const trackCount = new Map<string, number>()
-  for (const s of lists.songs) if (s.album_id) trackCount.set(s.album_id, (trackCount.get(s.album_id) ?? 0) + 1)
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState<Set<string>>(() => new Set())
-  const searching = !!query.trim()
+      cover: a.cover_url ? (
+        <img src={a.cover_url} alt="" className="h-full w-full object-cover" />
+      ) : undefined,
+      confirmLabel: "Xóa album",
+    });
+    if (!ok) return;
+    if (a.cover_path)
+      await supabase!.storage.from("images").remove([a.cover_path]);
+    await supabase!.from("albums").delete().eq("id", a.id);
+    await dropUnusedStandIn(lists, a.artist_id, a.id);
+    await onDeleted();
+  };
+  const trackCount = new Map<string, number>();
+  for (const s of lists.songs)
+    if (s.album_id)
+      trackCount.set(s.album_id, (trackCount.get(s.album_id) ?? 0) + 1);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const searching = !!query.trim();
 
   // Each release under each of its main artists (a shared single shows for all of them), artists A→Z.
-  const mainIds = new Map(albums.map((a) => [a.id, releaseArtistIds(lists, a)]))
+  const mainIds = new Map(
+    albums.map((a) => [a.id, releaseArtistIds(lists, a)]),
+  );
   const groups = realArtists(lists)
     .map((artist) => ({
       key: artist.id,
@@ -1838,44 +2455,69 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
       image:
         artist.image_url ||
         [...albums]
-          .filter((al) => mainIds.get(al.id)?.includes(artist.id) && al.cover_url)
-          .sort((x, y) => (mainIds.get(x.id)?.length ?? 0) - (mainIds.get(y.id)?.length ?? 0))[0]?.cover_url ||
+          .filter(
+            (al) => mainIds.get(al.id)?.includes(artist.id) && al.cover_url,
+          )
+          .sort(
+            (x, y) =>
+              (mainIds.get(x.id)?.length ?? 0) -
+              (mainIds.get(y.id)?.length ?? 0),
+          )[0]?.cover_url ||
         null,
       releases: albums.filter((a) => mainIds.get(a.id)?.includes(artist.id)),
     }))
     .filter((g) => g.releases.length)
-    .sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }))
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, "vi", { sensitivity: "base" }),
+    );
   const shownGroups = groups
-    .map((g) => ({ ...g, releases: matches(query, g.name) ? g.releases : g.releases.filter((a) => matches(query, a.title)) }))
-    .filter((g) => g.releases.length)
-  const shownCount = new Set(shownGroups.flatMap((g) => g.releases.map((a) => a.id))).size
-  const allOpen = shownGroups.every((g) => open.has(g.key))
+    .map((g) => ({
+      ...g,
+      releases: matches(query, g.name)
+        ? g.releases
+        : g.releases.filter((a) => matches(query, a.title)),
+    }))
+    .filter((g) => g.releases.length);
+  const shownCount = new Set(
+    shownGroups.flatMap((g) => g.releases.map((a) => a.id)),
+  ).size;
+  const allOpen = shownGroups.every((g) => open.has(g.key));
   const toggle = (key: string) =>
     setOpen((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
-  const isAlbum = (a: DbAlbum) => asReleaseType(a.type) === 'Album'
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const isAlbum = (a: DbAlbum) => asReleaseType(a.type) === "Album";
   const newestFirst = (list: DbAlbum[]) =>
-    [...list].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || b.created_at.localeCompare(a.created_at))
+    [...list].sort(
+      (a, b) =>
+        (b.year ?? 0) - (a.year ?? 0) ||
+        b.created_at.localeCompare(a.created_at),
+    );
   const counts = (list: DbAlbum[]) => {
-    const n = list.filter(isAlbum).length
-    const m = list.length - n
-    return [n && `${n} album`, m && `${m} đĩa đơn & EP`].filter(Boolean).join(' • ')
-  }
+    const n = list.filter(isAlbum).length;
+    const m = list.length - n;
+    return [n && `${n} album`, m && `${m} đĩa đơn & EP`]
+      .filter(Boolean)
+      .join(" • ");
+  };
 
   const row = (a: DbAlbum, artistId: string) => {
-    const others = (mainIds.get(a.id) ?? []).filter((id) => id !== artistId).map((id) => owner.get(id)?.name)
+    const others = (mainIds.get(a.id) ?? [])
+      .filter((id) => id !== artistId)
+      .map((id) => owner.get(id)?.name);
     return (
       <ItemRow
         key={a.id}
         cover={a.cover_url}
         fallback={<Disc3 size={20} />}
         title={a.title}
-        subtitle={others.length ? `Phát hành chung với ${others.join(', ')}` : undefined}
+        subtitle={
+          others.length ? `Phát hành chung với ${others.join(", ")}` : undefined
+        }
         chips={[
-          asReleaseType(a.type) === 'EP' && (
+          asReleaseType(a.type) === "EP" && (
             <Chip key="t" tone="accent">
               EP
             </Chip>
@@ -1896,13 +2538,19 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
         ]}
         actions={
           <>
-            <EditButton label={`Sửa album ${a.title}`} onClick={() => setEditing(a)} />
-            <DeleteButton label={`Xóa album ${a.title}`} onClick={() => remove(a)} />
+            <EditButton
+              label={`Sửa album ${a.title}`}
+              onClick={() => setEditing(a)}
+            />
+            <DeleteButton
+              label={`Xóa album ${a.title}`}
+              onClick={() => remove(a)}
+            />
           </>
         }
       />
-    )
-  }
+    );
+  };
 
   return (
     <ListPanel
@@ -1914,7 +2562,16 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
       onQuery={setQuery}
       placeholder="Tìm theo tên album, nghệ sĩ…"
       empty="Chưa có album nào."
-      modal={editing && <EditAlbum album={editing} lists={lists} onClose={() => setEditing(null)} onSaved={onDeleted} />}
+      modal={
+        editing && (
+          <EditAlbum
+            album={editing}
+            lists={lists}
+            onClose={() => setEditing(null)}
+            onSaved={onDeleted}
+          />
+        )
+      }
     >
       {!searching && groups.length > 1 && (
         <li className="flex items-center justify-between px-2.5 pb-1 text-xs text-subdued">
@@ -1923,19 +2580,25 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
           </span>
           <button
             type="button"
-            onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.key)))}
+            onClick={() =>
+              setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.key)))
+            }
             className="rounded-full px-2.5 py-1 font-semibold text-white/80 transition hover:bg-white/[0.08] hover:text-white"
           >
-            {allOpen ? 'Thu gọn tất cả' : 'Mở tất cả'}
+            {allOpen ? "Thu gọn tất cả" : "Mở tất cả"}
           </button>
         </li>
       )}
       {shownGroups.map((g) => {
-        const expanded = searching || open.has(g.key) || shownGroups.length === 1
-        const full = newestFirst(g.releases.filter(isAlbum))
-        const small = newestFirst(g.releases.filter((a) => !isAlbum(a)))
+        const expanded =
+          searching || open.has(g.key) || shownGroups.length === 1;
+        const full = newestFirst(g.releases.filter(isAlbum));
+        const small = newestFirst(g.releases.filter((a) => !isAlbum(a)));
         return (
-          <li key={g.key} className="rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]">
+          <li
+            key={g.key}
+            className="rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.05]"
+          >
             <GroupHeader
               group={g}
               meta={counts(g.releases)}
@@ -1948,49 +2611,72 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
                 {full.length > 0 && (
                   <li>
                     <GroupLabel>Album</GroupLabel>
-                    <ul className="space-y-1">{full.map((a) => row(a, g.key))}</ul>
+                    <ul className="space-y-1">
+                      {full.map((a) => row(a, g.key))}
+                    </ul>
                   </li>
                 )}
                 {small.length > 0 && (
                   <li>
                     <GroupLabel>Đĩa đơn và EP</GroupLabel>
-                    <ul className="space-y-1">{small.map((a) => row(a, g.key))}</ul>
+                    <ul className="space-y-1">
+                      {small.map((a) => row(a, g.key))}
+                    </ul>
                   </li>
                 )}
               </ul>
             )}
           </li>
-        )
+        );
       })}
     </ListPanel>
-  )
+  );
 }
 
 // ---------- small pieces ----------
 
 const inputCls =
-  'h-11 w-full rounded-xl bg-white/[0.04] px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:bg-white/[0.06] hover:ring-white/20 focus:bg-white/[0.06] focus:ring-2 focus:ring-accent/80 disabled:opacity-50'
+  "h-11 w-full rounded-xl bg-white/[0.04] px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:bg-white/[0.06] hover:ring-white/20 focus:bg-white/[0.06] focus:ring-2 focus:ring-accent/80 disabled:opacity-50";
 const primaryBtn =
-  'bg-brand flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold text-on-accent shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_55%,transparent)] transition enabled:hover:brightness-110 enabled:active:scale-[0.98] disabled:opacity-60'
+  "bg-brand flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold text-on-accent shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_55%,transparent)] transition enabled:hover:brightness-110 enabled:active:scale-[0.98] disabled:opacity-60";
 
 /** Genre id → name, for the lists. */
-const genreName = new Map(VN_GENRES.map((g) => [g.id, g.name]))
+const genreName = new Map(VN_GENRES.map((g) => [g.id, g.name]));
 
 /** Search ignoring capitals and Vietnamese accents ("son tung" finds "Sơn Tùng"). */
-const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
-function matches(query: string, ...fields: (string | null | undefined | false | 0)[]) {
-  const q = fold(query.trim())
-  return !q || fields.some((f) => f && fold(f).includes(q))
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+function matches(
+  query: string,
+  ...fields: (string | null | undefined | false | 0)[]
+) {
+  const q = fold(query.trim());
+  return !q || fields.some((f) => f && fold(f).includes(q));
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="rounded-3xl bg-surface/80 p-5 ring-1 ring-white/[0.08] md:p-6">
       <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
-      {hint && <p className="mt-0.5 text-sm leading-relaxed text-subdued">{hint}</p>}
+      {hint && (
+        <p className="mt-0.5 text-sm leading-relaxed text-subdued">{hint}</p>
+      )}
       <div className="mt-5 space-y-5">{children}</div>
     </section>
-  )
+  );
 }
 
 /** The list of everything added, with search; stays in view beside the form on wide screens. */
@@ -2006,22 +2692,24 @@ function ListPanel({
   modal,
   children,
 }: {
-  title: string
-  icon: ReactNode
-  total: number
-  shown: number
-  query: string
-  onQuery: (q: string) => void
-  placeholder: string
-  empty: string
-  modal?: ReactNode
-  children: ReactNode
+  title: string;
+  icon: ReactNode;
+  total: number;
+  shown: number;
+  query: string;
+  onQuery: (q: string) => void;
+  placeholder: string;
+  empty: string;
+  modal?: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="flex flex-col overflow-hidden rounded-3xl bg-surface/80 ring-1 ring-white/[0.08] xl:sticky xl:top-24 xl:max-h-[calc(100vh-7.5rem)]">
       <div className="border-b border-white/[0.07] p-5 pb-4 md:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent">{icon}</span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent">
+            {icon}
+          </span>
           <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
           <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-xs font-bold tabular-nums text-subdued">
             {query ? `${shown}/${total}` : total}
@@ -2029,7 +2717,10 @@ function ListPanel({
         </div>
         {total > 0 && (
           <label className="relative mt-4 block">
-            <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-subdued" />
+            <Search
+              size={16}
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-subdued"
+            />
             <input
               type="search"
               value={query}
@@ -2044,14 +2735,20 @@ function ListPanel({
       <ul className="scroll-area min-h-0 flex-1 space-y-1 overflow-y-auto p-2.5 md:p-3">
         {children}
         {!total ? (
-          <li className="px-3 py-10 text-center text-sm text-subdued">{empty}</li>
+          <li className="px-3 py-10 text-center text-sm text-subdued">
+            {empty}
+          </li>
         ) : (
-          !shown && <li className="px-3 py-10 text-center text-sm text-subdued">Không tìm thấy “{query}”.</li>
+          !shown && (
+            <li className="px-3 py-10 text-center text-sm text-subdued">
+              Không tìm thấy “{query}”.
+            </li>
+          )
         )}
       </ul>
       {modal}
     </section>
-  )
+  );
 }
 
 /** One row of a list. The whole title and every detail are shown (wrapped, never cut off). */
@@ -2064,46 +2761,85 @@ function ItemRow({
   chips,
   actions,
 }: {
-  cover?: string | null
-  round?: boolean
-  fallback: ReactNode
-  title: ReactNode
-  subtitle?: ReactNode
-  chips: ReactNode[]
-  actions: ReactNode
+  cover?: string | null;
+  round?: boolean;
+  fallback: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  chips: ReactNode[];
+  actions: ReactNode;
 }) {
-  const shape = round ? 'rounded-full' : 'rounded-xl'
+  const shape = round ? "rounded-full" : "rounded-xl";
   return (
     <li className="group flex items-start gap-3.5 rounded-2xl p-2.5 transition hover:bg-white/[0.045]">
       {cover ? (
-        <img src={cover} alt="" loading="lazy" className={`h-14 w-14 shrink-0 object-cover shadow-md ring-1 ring-white/10 ${shape}`} />
+        <img
+          src={cover}
+          alt=""
+          loading="lazy"
+          className={`h-14 w-14 shrink-0 object-cover shadow-md ring-1 ring-white/10 ${shape}`}
+        />
       ) : (
-        <span className={`flex h-14 w-14 shrink-0 items-center justify-center bg-elevated text-subdued ring-1 ring-white/10 ${shape}`}>
+        <span
+          className={`flex h-14 w-14 shrink-0 items-center justify-center bg-elevated text-subdued ring-1 ring-white/10 ${shape}`}
+        >
           {fallback}
         </span>
       )}
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="text-[15px] leading-snug font-bold break-words">{title}</p>
-        {subtitle && <p className="mt-0.5 text-sm leading-snug break-words text-subdued">{subtitle}</p>}
+        <p className="text-[15px] leading-snug font-bold break-words">
+          {title}
+        </p>
+        {subtitle && (
+          <p className="mt-0.5 text-sm leading-snug break-words text-subdued">
+            {subtitle}
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap gap-1.5">{chips}</div>
       </div>
-      <div className="flex shrink-0 gap-0.5 opacity-70 transition group-hover:opacity-100 focus-within:opacity-100">{actions}</div>
+      <div className="flex shrink-0 gap-0.5 opacity-70 transition group-hover:opacity-100 focus-within:opacity-100">
+        {actions}
+      </div>
     </li>
-  )
+  );
 }
 
-function Chip({ icon, tone, children }: { icon?: ReactNode; tone?: 'accent' | 'warn'; children: ReactNode }) {
+function Chip({
+  icon,
+  tone,
+  children,
+}: {
+  icon?: ReactNode;
+  tone?: "accent" | "warn";
+  children: ReactNode;
+}) {
   const color =
-    tone === 'accent' ? 'bg-accent/12 text-accent' : tone === 'warn' ? 'bg-amber-400/12 text-amber-200' : 'bg-white/[0.07] text-white/75'
+    tone === "accent"
+      ? "bg-accent/12 text-accent"
+      : tone === "warn"
+        ? "bg-amber-400/12 text-amber-200"
+        : "bg-white/[0.07] text-white/75";
   return (
-    <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${color}`}>
+    <span
+      className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${color}`}
+    >
       {icon && <span className="shrink-0 opacity-80">{icon}</span>}
       <span className="break-words">{children}</span>
     </span>
-  )
+  );
 }
 
-function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
+function Field({
+  label,
+  hint,
+  required,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
   return (
     <label className="block">
       {label && (
@@ -2115,7 +2851,7 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
       {children}
       {hint && <span className="mt-1 block text-xs text-subdued">{hint}</span>}
     </label>
-  )
+  );
 }
 
 /** Artist name box that suggests the artists already added. */
@@ -2131,22 +2867,22 @@ function CreditsFields({
   onMain,
   onGuests,
   artists,
-  mainHint = 'Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy.',
+  mainHint = "Nhiều nghệ sĩ thì cách nhau bằng dấu phẩy.",
   song,
 }: {
-  title: string
-  main: string
-  guests: string
-  onMain: (v: string) => void
-  onGuests: (v: string) => void
-  artists: DbArtist[]
-  mainHint?: string
+  title: string;
+  main: string;
+  guests: string;
+  onMain: (v: string) => void;
+  onGuests: (v: string) => void;
+  artists: DbArtist[];
+  mainHint?: string;
   /** A song credits everyone (main artists and guests); a release only its main artists. */
-  song?: boolean
+  song?: boolean;
 }) {
-  const mains = splitNames(main)
-  const featured = guestsOf(main, guests)
-  const shownTitle = featured.length ? withFeat(title, featured) : title.trim()
+  const mains = splitNames(main);
+  const featured = guestsOf(main, guests);
+  const shownTitle = featured.length ? withFeat(title, featured) : title.trim();
   return (
     <>
       <ArtistInput
@@ -2168,13 +2904,17 @@ function CreditsFields({
       />
       {shownTitle && mains.length > 0 && (
         <div className="rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-sm ring-1 ring-white/[0.06]">
-          <div className="text-[11px] font-semibold tracking-wide text-subdued uppercase">Sẽ hiện là</div>
+          <div className="text-[11px] font-semibold tracking-wide text-subdued uppercase">
+            Sẽ hiện là
+          </div>
           <div className="mt-0.5 font-bold break-words">{shownTitle}</div>
-          <div className="text-subdued">{song ? [...mains, ...featured].join(', ') : joinNames(mains)}</div>
+          <div className="text-subdued">
+            {song ? [...mains, ...featured].join(", ") : joinNames(mains)}
+          </div>
         </div>
       )}
     </>
-  )
+  );
 }
 
 function ArtistInput({
@@ -2186,15 +2926,15 @@ function ArtistInput({
   placeholder,
   required,
 }: {
-  label: string
-  hint?: string
-  value: string
-  onChange: (v: string) => void
-  artists: DbArtist[]
-  placeholder?: string
-  required?: boolean
+  label: string;
+  hint?: string;
+  value: string;
+  onChange: (v: string) => void;
+  artists: DbArtist[];
+  placeholder?: string;
+  required?: boolean;
 }) {
-  const listId = useId()
+  const listId = useId();
   return (
     <Field label={label} hint={hint} required={required}>
       <input
@@ -2211,21 +2951,34 @@ function ArtistInput({
         ))}
       </datalist>
     </Field>
-  )
+  );
 }
 
 /** Genres grouped under their headings, in list order. */
-const GENRE_SECTIONS = VN_GENRES.reduce<[string, typeof VN_GENRES][]>((acc, g) => {
-  const name = g.section ?? 'Khác'
-  const last = acc[acc.length - 1]
-  if (last?.[0] === name) last[1].push(g)
-  else acc.push([name, [g]])
-  return acc
-}, [])
+const GENRE_SECTIONS = VN_GENRES.reduce<[string, typeof VN_GENRES][]>(
+  (acc, g) => {
+    const name = g.section ?? "Khác";
+    const last = acc[acc.length - 1];
+    if (last?.[0] === name) last[1].push(g);
+    else acc.push([name, [g]]);
+    return acc;
+  },
+  [],
+);
 
-function GenreSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function GenreSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={inputCls}
+    >
       <option value="">— Không chọn —</option>
       {GENRE_SECTIONS.map(([section, list]) => (
         <optgroup key={section} label={section}>
@@ -2237,22 +2990,41 @@ function GenreSelect({ value, onChange }: { value: string; onChange: (v: string)
         </optgroup>
       ))}
     </select>
-  )
+  );
 }
 
-function ReleaseTypeSelect({ value, onChange }: { value: ReleaseType; onChange: (v: ReleaseType) => void }) {
+function ReleaseTypeSelect({
+  value,
+  onChange,
+}: {
+  value: ReleaseType;
+  onChange: (v: ReleaseType) => void;
+}) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as ReleaseType)} className={inputCls}>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as ReleaseType)}
+      className={inputCls}
+    >
       <option value="Album">Album</option>
       <option value="EP">EP (đĩa mở rộng)</option>
       <option value="Đĩa đơn">Đĩa đơn</option>
     </select>
-  )
+  );
 }
 
-function BioInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function BioInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
   return (
-    <Field label="Giới thiệu" hint={`Hiện ở mục Giới thiệu trên trang nghệ sĩ. Xuống dòng để tách đoạn. ${value.length}/3000`}>
+    <Field
+      label="Giới thiệu"
+      hint={`Hiện ở mục Giới thiệu trên trang nghệ sĩ. Xuống dòng để tách đoạn. ${value.length}/3000`}
+    >
       <textarea
         value={value}
         maxLength={3000}
@@ -2262,10 +3034,16 @@ function BioInput({ value, onChange }: { value: string; onChange: (v: string) =>
         placeholder="Vài dòng về nghệ sĩ: quê quán, năm ra mắt, những bài hát nổi bật…"
       />
     </Field>
-  )
+  );
 }
 
-function VerifiedToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+function VerifiedToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-elevated p-3 ring-1 ring-white/10 transition hover:ring-white/20">
       <input
@@ -2274,13 +3052,19 @@ function VerifiedToggle({ checked, onChange }: { checked: boolean; onChange: (v:
         onChange={(e) => onChange(e.target.checked)}
         className="h-5 w-5 accent-[var(--color-accent)]"
       />
-      <BadgeCheck size={22} className="shrink-0 text-on-accent" fill="var(--color-accent)" />
+      <BadgeCheck
+        size={22}
+        className="shrink-0 text-on-accent"
+        fill="var(--color-accent)"
+      />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">Nghệ sĩ đã xác minh</span>
-        <span className="block text-xs text-subdued">Hiện dấu tích xanh cạnh tên, như trên Spotify.</span>
+        <span className="block text-xs text-subdued">
+          Hiện dấu tích xanh cạnh tên, như trên Spotify.
+        </span>
       </span>
     </label>
-  )
+  );
 }
 
 function FilePick({
@@ -2297,26 +3081,29 @@ function FilePick({
   current,
   onClear,
 }: {
-  label: string
-  hint: string
-  accept: string
-  file: File | null
-  onPick: (f: File | null) => void
-  icon: ReactNode
-  image?: boolean
+  label: string;
+  hint: string;
+  accept: string;
+  file: File | null;
+  onPick: (f: File | null) => void;
+  icon: ReactNode;
+  image?: boolean;
   /** Preview as a circle (artist pictures). */
-  round?: boolean
+  round?: boolean;
   /** Preview as a wide picture (artist cover photos). */
-  wide?: boolean
-  required?: boolean
+  wide?: boolean;
+  required?: boolean;
   /** The file already saved (an image URL), shown until a new one is picked. */
-  current?: string | null
+  current?: string | null;
   /** Shows a button to take the picture off. */
-  onClear?: () => void
+  onClear?: () => void;
 }) {
-  const picked = useMemo(() => (file && image ? URL.createObjectURL(file) : null), [file, image])
-  useEffect(() => () => void (picked && URL.revokeObjectURL(picked)), [picked])
-  const preview = picked ?? (image ? current : null)
+  const picked = useMemo(
+    () => (file && image ? URL.createObjectURL(file) : null),
+    [file, image],
+  );
+  useEffect(() => () => void (picked && URL.revokeObjectURL(picked)), [picked]);
+  const preview = picked ?? (image ? current : null);
   return (
     <div>
       <span className="mb-1.5 block text-sm font-semibold">
@@ -2328,25 +3115,27 @@ function FilePick({
           <img
             src={preview}
             alt=""
-            className={`h-16 shrink-0 object-cover ${wide ? 'w-32' : 'w-16'} ${round ? 'rounded-full' : 'rounded-xl'}`}
+            className={`h-16 shrink-0 object-cover ${wide ? "w-32" : "w-16"} ${round ? "rounded-full" : "rounded-xl"}`}
           />
         ) : (
           <span
-            className={`flex h-16 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent transition group-hover/pick:bg-accent/20 ${wide ? 'w-32' : 'w-16'}`}
+            className={`flex h-16 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent transition group-hover/pick:bg-accent/20 ${wide ? "w-32" : "w-16"}`}
           >
             {icon}
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{file ? file.name : current ? 'Đang dùng' : 'Bấm để chọn file'}</span>
+          <span className="block truncate text-sm font-semibold">
+            {file ? file.name : current ? "Đang dùng" : "Bấm để chọn file"}
+          </span>
           <span className="block text-xs text-subdued">{hint}</span>
         </span>
         {onClear && (
           <button
             type="button"
             onClick={(e) => {
-              e.preventDefault()
-              onClear()
+              e.preventDefault();
+              onClear();
             }}
             className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-red-500/20 hover:text-red-200"
           >
@@ -2358,28 +3147,42 @@ function FilePick({
           accept={accept}
           className="sr-only"
           onChange={(e) => {
-            onPick(e.target.files?.[0] ?? null)
-            e.target.value = ''
+            onPick(e.target.files?.[0] ?? null);
+            e.target.value = "";
           }}
         />
       </label>
     </div>
-  )
+  );
 }
 
-function SubmitBar({ status, label }: { status: { busy: boolean; msg: string; ok?: boolean }; label: string }) {
+function SubmitBar({
+  status,
+  label,
+}: {
+  status: { busy: boolean; msg: string; ok?: boolean };
+  label: string;
+}) {
   return (
     <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-4 rounded-2xl bg-elevated/85 p-3 pr-5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10 backdrop-blur-xl">
       <button disabled={status.busy} className={primaryBtn}>
-        {status.busy ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />} {label}
+        {status.busy ? (
+          <Loader2 size={18} className="animate-spin" />
+        ) : (
+          <Upload size={18} />
+        )}{" "}
+        {label}
       </button>
       {status.msg && (
-        <p role="status" className={`text-sm ${status.busy ? 'text-subdued' : status.ok ? 'text-accent' : 'text-red-300'}`}>
+        <p
+          role="status"
+          className={`text-sm ${status.busy ? "text-subdued" : status.ok ? "text-accent" : "text-red-300"}`}
+        >
           {status.msg}
         </p>
       )}
     </div>
-  )
+  );
 }
 
 function TabButton({
@@ -2389,11 +3192,11 @@ function TabButton({
   count,
   children,
 }: {
-  active: boolean
-  onClick: () => void
-  icon: ReactNode
-  count: number
-  children: ReactNode
+  active: boolean;
+  onClick: () => void;
+  icon: ReactNode;
+  count?: number;
+  children: ReactNode;
 }) {
   return (
     <button
@@ -2401,21 +3204,31 @@ function TabButton({
       aria-selected={active}
       onClick={onClick}
       className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 whitespace-nowrap sm:px-3 text-[13px] font-bold transition sm:flex-none sm:gap-2 sm:px-5 sm:text-sm ${
-        active ? 'bg-white text-black shadow-lg' : 'text-white/75 hover:bg-white/[0.07] hover:text-white'
+        active
+          ? "bg-white text-black shadow-lg"
+          : "text-white/75 hover:bg-white/[0.07] hover:text-white"
       }`}
     >
       {icon}
       {children}
-      <span
-        className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${active ? 'bg-black/10 text-black/70' : 'bg-white/10 text-white/60'}`}
-      >
-        {count}
-      </span>
+      {count !== undefined && (
+        <span
+          className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${active ? "bg-black/10 text-black/70" : "bg-white/10 text-white/60"}`}
+        >
+          {count}
+        </span>
+      )}
     </button>
-  )
+  );
 }
 
-function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
+function EditButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
   return (
     <button
       aria-label={label}
@@ -2425,10 +3238,18 @@ function EditButton({ label, onClick }: { label: string; onClick: () => void }) 
     >
       <Pencil size={16} />
     </button>
-  )
+  );
 }
 
-function DeleteButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+function DeleteButton({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       aria-label={label}
@@ -2439,7 +3260,7 @@ function DeleteButton({ label, onClick, disabled }: { label: string; onClick: ()
     >
       <Trash2 size={16} />
     </button>
-  )
+  );
 }
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
@@ -2448,7 +3269,7 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
       <h1 className="text-xl font-black tracking-tight">{title}</h1>
       <p className="mt-2 text-sm leading-relaxed text-subdued">{children}</p>
     </div>
-  )
+  );
 }
 
 function Spinner() {
@@ -2456,5 +3277,5 @@ function Spinner() {
     <div className="flex justify-center py-20 text-subdued">
       <Loader2 size={28} className="animate-spin" />
     </div>
-  )
+  );
 }
