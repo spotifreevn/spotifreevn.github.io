@@ -8,6 +8,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.2.1',
+    date: '2026-12-07',
+    title: 'Phát cả bài từ bảng xếp hạng',
+    items: [
+      'Bài trên bảng xếp hạng mà Spotifree đã có (tải lên ở Studio) giờ phát cả bài ngay trong trình phát, có thanh thời gian, hàng đợi và lượt nghe; nút phát màu cam. Bài chưa có vẫn là nghe thử 30 giây.',
+      'Bấm ảnh bìa một bài để mở album; bấm tên bài để xem trang bài hát, bấm tên nghệ sĩ để xem nghệ sĩ và toàn bộ album.',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-07',
     title: 'Kho nhạc tự cập nhật',

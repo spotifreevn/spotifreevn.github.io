@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Shelf } from '../components/Card'
 import { Cover } from '../components/Cover'
 import {
+  FullPlayButton,
   AlbumCard,
   AppleMusicBadge,
   artistImage,
@@ -17,6 +18,7 @@ import {
   SongListSkeleton,
   trackRows,
 } from '../components/MusicCatalog'
+import { studioTrackFor } from '../lib/studioMatch'
 import { PageHeader } from '../components/PageHeader'
 import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
@@ -461,6 +463,7 @@ export function MusicTrackPage() {
   if (res.state === 'off' || (res.state === 'ready' && !res.data)) return <Missing what="bài hát" />
   if (res.state === 'error') return <Failed onRetry={res.retry} />
   const { track, album, artist, others, local } = data!
+  const full = studioTrackFor(track)
   const version = track.version && track.version !== 'original' ? VERSION_NAMES[track.version] : null
   const facts: [string, string][] = [
     ['Nghệ sĩ', track.artist_name],
@@ -501,8 +504,14 @@ export function MusicTrackPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-5 md:px-7 md:py-6">
-        {local && <OnSpotifree to={local.albumPath} />}
-        {track.preview_url && (
+        {full ? (
+          <span className="flex items-center gap-2.5 text-sm font-semibold">
+            <FullPlayButton id={full} title={track.title} size={52} /> Phát cả bài
+          </span>
+        ) : (
+          local && <OnSpotifree to={local.albumPath} />
+        )}
+        {!full && track.preview_url && (
           <span className="flex items-center gap-2.5 text-sm text-subdued">
             <PreviewButton track={track} size={44} /> Nghe thử 30 giây
           </span>

@@ -4,6 +4,8 @@ import { Link } from 'react-router'
 import { coverFromString, formatTime } from '../lib/format'
 import { APPLE_BADGE, year, type Chart, type ChartEntry, type MusicAlbum, type MusicArtist, type MusicTrack } from '../lib/music'
 import { togglePreview, usePreview } from '../lib/preview'
+import { studioContext, studioTrackFor } from '../lib/studioMatch'
+import { usePlayer, useProgress } from '../store/player'
 import type { CoverSpec } from '../types'
 import { Cover } from './Cover'
 
@@ -71,6 +73,52 @@ export function PreviewButton({ track, size = 34 }: { track: Pick<MusicTrack, 'i
       )}
     </button>
   )
+}
+
+/**
+ * Play a song uploaded in Studio, in full, in the main player (its timeline, queue and listen count),
+ * starting from that song in its album.
+ */
+export function FullPlayButton({ id, title, size = 34 }: { id: string; title: string; size?: number }) {
+  const current = usePlayer((s) => s.currentId === id)
+  const playing = useProgress((s) => s.isPlaying) && current
+  return (
+    <button
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (current) return usePlayer.getState().toggle()
+        const c = studioContext(id)
+        if (c) usePlayer.getState().playContext(c.ids, c.start, c.context)
+      }}
+      aria-label={`${playing ? 'Tạm dừng' : 'Phát'}: ${title}`}
+      title={playing ? 'Tạm dừng' : 'Phát cả bài trên Spotifree'}
+      className="flex shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-md transition hover:scale-105"
+      style={{ width: size, height: size }}
+    >
+      {playing ? (
+        <Pause size={size * 0.42} fill="currentColor" />
+      ) : (
+        <Play size={size * 0.42} fill="currentColor" className="translate-x-px" />
+      )}
+    </button>
+  )
+}
+
+/** The row's button: the full song when Studio has it, else the sample, else a link out. */
+function RowAction({ row, size }: { row: SongRow; size?: number }) {
+  const t = row.track
+  const full = t ? studioTrackFor(t) : null
+  if (full) return <FullPlayButton id={full} title={row.name} size={size} />
+  if (t?.preview_url) return <PreviewButton track={t} size={size} />
+  return <OpenLink href={t?.external_url ?? row.externalUrl} />
+}
+
+/** Whether this row is the one playing, sample or full song. */
+function useRowCurrent(t: MusicTrack | null) {
+  const sample = usePreview((s) => !!t && s.id === t.id)
+  const full = usePlayer((s) => !!t && !!s.currentId && s.currentId === studioTrackFor(t))
+  return sample || full
 }
 
 /** "Chỉ thông tin": a song Spotifree can't play at all (no sample either). Songs with a sample show its button instead. */
@@ -231,7 +279,7 @@ function Title({ row }: { row: SongRow }) {
 
 function WideRow({ row, n, cols, numbered, showAlbum }: { row: SongRow; n: number; cols: string; numbered: boolean; showAlbum: boolean }) {
   const t = row.track
-  const current = usePreview((s) => !!t && s.id === t.id)
+  const current = useRowCurrent(t)
   return (
     <li
       className={`group grid h-[60px] items-center gap-4 rounded-xl px-4 transition-colors ${current ? 'bg-white/[0.07]' : 'hover:bg-white/[0.05]'}`}
@@ -239,7 +287,7 @@ function WideRow({ row, n, cols, numbered, showAlbum }: { row: SongRow; n: numbe
     >
       {numbered && <div className={`text-right tabular-nums ${current ? 'text-accent' : 'text-subdued'}`}>{n}</div>}
       <div className="flex min-w-0 items-center gap-3">
-        <Cover spec={coverOf(t?.id ?? row.key, t?.artwork_url)} className="h-11 w-11 rounded-lg shadow-md" />
+        <RowCover row={row} className="h-11 w-11 rounded-lg shadow-md" />
         <Title row={row} />
       </div>
       {showAlbum && (
@@ -255,8 +303,8 @@ function WideRow({ row, n, cols, numbered, showAlbum }: { row: SongRow; n: numbe
       )}
       <div className="text-right text-sm text-subdued tabular-nums">{t?.duration_ms ? formatTime(t.duration_ms / 1000) : ''}</div>
       <div className="flex min-w-0 items-center justify-end gap-2">
-        {t ? <AvailabilityTag track={t} /> : null}
-        {t?.preview_url ? <PreviewButton track={t} /> : <OpenLink href={t?.external_url ?? row.externalUrl} />}
+        {t && !studioTrackFor(t) ? <AvailabilityTag track={t} /> : null}
+        <RowAction row={row} />
       </div>
     </li>
   )
@@ -264,16 +312,33 @@ function WideRow({ row, n, cols, numbered, showAlbum }: { row: SongRow; n: numbe
 
 function NarrowRow({ row, n, numbered }: { row: SongRow; n: number; numbered: boolean }) {
   const t = row.track
-  const current = usePreview((s) => !!t && s.id === t.id)
+  const current = useRowCurrent(t)
   return (
     <li className={`flex items-center gap-3 rounded-xl px-2 py-2 ${current ? 'bg-white/[0.06]' : ''}`}>
       {numbered && <span className={`w-6 shrink-0 text-right text-sm tabular-nums ${current ? 'text-accent' : 'text-subdued'}`}>{n}</span>}
-      <Cover spec={coverOf(t?.id ?? row.key, t?.artwork_url)} className="h-12 w-12 rounded-lg" />
+      <RowCover row={row} className="h-12 w-12 rounded-lg" />
       <div className="min-w-0 flex-1">
         <Title row={row} />
       </div>
-      {t?.preview_url ? <PreviewButton track={t} size={36} /> : <OpenLink href={t?.external_url ?? row.externalUrl} />}
+      <RowAction row={row} size={36} />
     </li>
+  )
+}
+
+/** The artwork, opening the album when there is one. */
+function RowCover({ row, className }: { row: SongRow; className: string }) {
+  const t = row.track
+  const cover = <Cover spec={coverOf(t?.id ?? row.key, t?.artwork_url)} className={className} />
+  if (!t?.album_id) return cover
+  return (
+    <Link
+      to={albumPath(t.album_id)}
+      aria-label={`Album ${t.album_title ?? ''}`}
+      title={t.album_title ?? undefined}
+      className="shrink-0 transition hover:opacity-80"
+    >
+      {cover}
+    </Link>
   )
 }
 
