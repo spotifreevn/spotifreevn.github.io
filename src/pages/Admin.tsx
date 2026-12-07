@@ -190,8 +190,14 @@ export default function AdminPage() {
       <ConfirmHost />
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 md:px-8">
-          <Link to="/admin" aria-label="Spotifree Studio" className="flex items-center gap-3">
-            <Logo />
+          <Link to="/admin" aria-label="Spotifree Studio" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+            {/* Phones: just the mark, so "Nghe nhạc" and the account fit beside it. */}
+            <span className="sm:hidden">
+              <Logo withText={false} />
+            </span>
+            <span className="hidden sm:block">
+              <Logo />
+            </span>
             <span className="rounded-md bg-gradient-to-r from-accent/20 to-accent-2/20 px-2 py-1 text-[11px] font-extrabold tracking-[0.12em] text-accent uppercase ring-1 ring-accent/30">
               Studio
             </span>
@@ -200,9 +206,13 @@ export default function AdminPage() {
             <div className="flex min-w-0 items-center gap-2">
               <Link
                 to="/"
-                className="hidden items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-subdued transition hover:bg-white/10 hover:text-white md:flex"
+                aria-label="Mở trang nghe nhạc"
+                title="Mở trang nghe nhạc"
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.06] px-3.5 py-2 text-sm font-semibold text-white/85 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white md:bg-transparent md:text-subdued md:ring-0"
               >
-                <Headphones size={15} /> Mở trang nghe nhạc
+                <Headphones size={15} />
+                <span className="max-[359px]:hidden md:hidden">Nghe nhạc</span>
+                <span className="hidden md:inline">Mở trang nghe nhạc</span>
               </Link>
               <div className="flex min-w-0 items-center gap-2.5 rounded-full bg-white/[0.06] py-1 pr-1 pl-1 ring-1 ring-white/10">
                 <span className="bg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-on-accent uppercase">
