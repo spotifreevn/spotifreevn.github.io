@@ -161,29 +161,47 @@ const pipApi = () => (window as unknown as { documentPictureInPicture?: Document
  */
 export const miniPlayerSupported = !!pipApi() && !isElectron
 
+/**
+ * The app's styles, copied into the mini player window. The rules themselves are
+ * copied, not the stylesheet links: after a new version goes online, the old
+ * stylesheet files are gone, and a page opened before that would give the window
+ * a link to nothing (an unstyled window). Relative urls (fonts) are made absolute.
+ * The theme, text size and contrast settings come along too.
+ */
+function copyStyles(target: Document) {
+  for (const sheet of [...document.styleSheets]) {
+    try {
+      const base = sheet.href ?? document.baseURI
+      const css = [...sheet.cssRules]
+        .map((r) => r.cssText)
+        .join('\n')
+        .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (m, _q, url: string) =>
+          /^(data:|blob:|https?:|#)/.test(url) ? m : `url("${new URL(url, base).href}")`,
+        )
+      const style = target.createElement('style')
+      style.textContent = css
+      target.head.appendChild(style)
+    } catch {
+      // A stylesheet from another site can't be read: link it instead.
+      if (!sheet.href) continue
+      const link = target.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = sheet.href
+      target.head.appendChild(link)
+    }
+  }
+  for (const { name, value } of [...document.documentElement.attributes]) {
+    if (name.startsWith('data-') || name === 'style' || name === 'lang') target.documentElement.setAttribute(name, value)
+  }
+}
+
 export async function openMiniPlayer() {
   const api = pipApi()
   if (!api) return toast('Trình duyệt này chưa hỗ trợ trình phát thu nhỏ (cần Chrome hoặc Edge mới)')
   if (api.window) return api.window.focus()
   const pip = await api.requestWindow({ width: 320, height: 420 })
 
-  // Same styles as the app: link the built stylesheets, copy inline ones (dev).
-  for (const sheet of [...document.styleSheets]) {
-    if (sheet.href) {
-      const link = pip.document.createElement('link')
-      link.rel = 'stylesheet'
-      link.href = sheet.href
-      pip.document.head.appendChild(link)
-    } else {
-      try {
-        const style = pip.document.createElement('style')
-        style.textContent = [...sheet.cssRules].map((r) => r.cssText).join('\n')
-        pip.document.head.appendChild(style)
-      } catch {
-        /* cross-origin sheet */
-      }
-    }
-  }
+  copyStyles(pip.document)
   pip.document.title = 'Spotifree'
   pip.document.body.className = 'm-0 h-full bg-black text-white'
   pip.document.documentElement.className = 'h-full'
