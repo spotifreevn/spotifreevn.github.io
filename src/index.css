@@ -1053,57 +1053,6 @@ html[data-theme='liquid'] .topbar {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
 }
 
-/* The wallpaper behind the glass: the colours of the song playing, not its picture. The cover is
-   drawn tiny (a twentieth of the screen) and scaled up, then softened: only soft fields of its
-   colours remain, no face or artwork to recognise. Cheap, too: the blur works on a few pixels.
-   It drifts slowly, so the glass always has living colour behind it. */
-.aurora-art {
-  display: none;
-}
-@keyframes art-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes art-drift {
-  from {
-    transform: rotate(-8deg);
-  }
-  to {
-    transform: rotate(10deg) translate(4%, -3%);
-  }
-}
-html[data-theme='liquid'] .aurora-art {
-  display: block;
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  z-index: -1;
-  width: calc(max(100vw, 100vh) / 20);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  scale: 30;
-  pointer-events: none;
-  background: center / cover no-repeat;
-  filter: blur(2.5px) saturate(1.5) brightness(0.62);
-  animation:
-    art-in 1.2s ease,
-    art-drift 46s ease-in-out infinite alternate;
-}
-@media (max-width: 767px) {
-  html[data-theme='liquid'] .aurora-art {
-    filter: blur(2.5px) saturate(1.4) brightness(0.5);
-  }
-}
-html[data-motion='reduce'][data-theme='liquid'] .aurora-art {
-  animation: art-in 1.2s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-theme='liquid'] .aurora-art {
-    animation: art-in 1.2s ease;
-  }
-}
-
 /* ---- Full-screen player ----
    veil: the background fades in over the app; wait: the browser goes full screen behind it,
    with nothing moving (it redraws the whole page then); in: the content rises;
@@ -1178,8 +1127,7 @@ html[data-motion='reduce'] .fs-view .fs-rise {
 }
 /* While the full-screen player is open, the drifting glow behind it stops (nothing underneath
    keeps changing, so the glass there isn't redrawn every frame). */
-html[data-fs] .aurora,
-html[data-fs] .aurora-art {
+html[data-fs] .aurora {
   animation-play-state: paused;
   visibility: hidden;
 }

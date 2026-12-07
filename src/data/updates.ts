@@ -10,9 +10,9 @@ export const UPDATES: Update[] = [
   {
     version: '1.0.1',
     date: '2026-12-07',
-    title: 'Hình nền theo màu bài hát',
+    title: 'Bỏ hình nền từ ảnh bìa',
     items: [
-      'Kính lỏng: phía sau các khung kính giờ chỉ là những mảng màu loang lấy từ ảnh bìa bài đang phát, trôi chậm; không còn hiện ảnh bìa hay hình nghệ sĩ làm hình nền.',
+      'Kính lỏng: bỏ hình nền lấy từ ảnh bìa bài hát; phía sau các khung kính chỉ còn nền tối với ánh sáng màu dịu, trôi chậm, không hiện ảnh bìa hay hình nghệ sĩ.',
     ],
   },
   {

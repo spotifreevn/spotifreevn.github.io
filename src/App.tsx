@@ -161,14 +161,8 @@ export default function App() {
 function Aurora() {
   const track = useTrack(usePlayer((s) => s.currentId))
   const color = useCoverColor(track?.cover)
-  const art = track?.cover.image
-  return (
-    <>
-      <div className="aurora" style={{ '--tint': track ? color : undefined } as CSSProperties} aria-hidden />
-      {/* Kính lỏng: the colours of the song playing (its cover, blurred beyond recognition) behind the glass. */}
-      {art && <div key={art} className="aurora-art" style={{ backgroundImage: `url("${art}")` }} aria-hidden />}
-    </>
-  )
+  // Only a colour from the artwork, never the artwork itself (Kính lỏng included).
+  return <div className="aurora" style={{ '--tint': track ? color : undefined } as CSSProperties} aria-hidden />
 }
 
 function useKeyboardShortcuts() {
