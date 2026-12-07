@@ -34,12 +34,14 @@ export function QuickListenButton({ tracks, context, title }: { tracks: Track[];
           setOpen(true)
         }}
         title={`Lướt nghe: ${SNIPPET} giây đoạn hay nhất của từng bài`}
-        className="group flex h-10 shrink-0 items-center gap-2 rounded-full bg-white/[0.08] pr-4 pl-1.5 text-sm font-bold ring-1 ring-white/10 transition hover:scale-[1.03] hover:bg-white/[0.14]"
+        aria-label="Lướt nghe"
+        // Narrow phones: only the round icon, so the row of actions fits.
+        className="group flex h-10 shrink-0 items-center gap-2 rounded-full bg-white/[0.08] pr-1.5 pl-1.5 min-[440px]:pr-4 text-sm font-bold ring-1 ring-white/10 transition hover:scale-[1.03] hover:bg-white/[0.14]"
       >
         <span className="bg-brand flex h-7 w-7 items-center justify-center rounded-full text-on-accent">
           <AudioLines size={15} strokeWidth={2.5} />
         </span>
-        Lướt nghe
+        <span className="hidden min-[440px]:inline">Lướt nghe</span>
       </button>
       {open && <QuickListen tracks={playable} context={context} title={title} onClose={() => setOpen(false)} />}
     </>

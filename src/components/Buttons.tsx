@@ -55,7 +55,7 @@ export function OutlineButton({ children, onClick }: { children: ReactNode; onCl
   return (
     <button
       onClick={onClick}
-      className="glass-soft rounded-full px-5 py-2 text-sm font-bold transition hover:scale-[1.03] hover:bg-white/10"
+      className="glass-soft shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap transition sm:px-5 hover:scale-[1.03] hover:bg-white/10"
     >
       {children}
     </button>

@@ -105,7 +105,7 @@ export function PageHeader({
 export function ActionBar({ color, children }: { color: string; children: ReactNode }) {
   return (
     <div style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 22%, transparent), transparent 220px)` }}>
-      <div className="flex items-center gap-4 px-4 py-5 md:gap-5 md:px-7 md:py-6">{children}</div>
+      <div className="flex items-center gap-3 px-4 py-5 sm:gap-4 md:gap-5 md:px-7 md:py-6">{children}</div>
     </div>
   )
 }
