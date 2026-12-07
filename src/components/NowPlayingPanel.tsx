@@ -40,13 +40,14 @@ export function NowPlayingPanel() {
         onReset={() => useLayout.setState({ panelWidth: PANEL.def })}
       />
       <aside
-        className="np-wash scroll-area glass w-full min-w-0 overflow-y-auto rounded-[var(--radius-panel)]"
+        className="np-wash glass flex w-full min-w-0 flex-col overflow-hidden rounded-[var(--radius-panel)]"
         style={{
           backgroundImage: `linear-gradient(to bottom, color-mix(in srgb, ${color} 45%, transparent), transparent 440px)`,
           ['--wash' as string]: color,
         }}
       >
-        <div className="np-head sticky top-0 z-10 flex items-center justify-between px-5 py-4 backdrop-blur-xl">
+        {/* The title row stays put and only what is below it scrolls, so nothing ever slides under its text. */}
+        <div className="flex shrink-0 items-center justify-between px-5 py-4">
           <div className="min-w-0">
             <div className="text-[10px] font-bold tracking-[0.18em] text-white/55 uppercase">{from.label}</div>
             <div className="truncate text-sm font-bold">{from.name}</div>
@@ -60,7 +61,14 @@ export function NowPlayingPanel() {
           </button>
         </div>
 
-        <div className="px-5 pb-5">
+        <div
+          className="np-scroll scroll-area min-h-0 flex-1 overflow-y-auto px-5 pb-5"
+          onScroll={(e) => {
+            const el = e.currentTarget
+            if (el.scrollTop > 0) el.dataset.scrolled = ''
+            else delete el.dataset.scrolled
+          }}
+        >
           <MixCover
             track={track}
             className="aspect-square w-full rounded-2xl shadow-[0_24px_50px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/10"

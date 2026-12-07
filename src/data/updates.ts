@@ -8,6 +8,14 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.0.4',
+    date: '2026-12-07',
+    title: 'Sửa tiêu đề bảng Đang phát',
+    items: [
+      'Bảng Đang phát (cả Kính lỏng và Cổ điển): dòng "Đang phát từ" đứng yên, chỉ phần bên dưới cuộn, nên ảnh và chữ không còn trôi lẫn sau tiêu đề; dải tiêu đề không còn bị hụt một khoảng bên phải.',
+    ],
+  },
+  {
     version: '1.0.3',
     date: '2026-12-07',
     title: 'Kính lỏng đồng bộ',

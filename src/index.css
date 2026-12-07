@@ -1182,21 +1182,11 @@ html[data-theme='liquid'] .grain::after {
 html[data-theme='liquid']:not([data-transparency='reduce']) .artist-shade {
   background-image: linear-gradient(to top, rgb(0 0 0 / 0.45), transparent 60%, rgb(0 0 0 / 0.25)) !important;
 }
-/* Now Playing's title row: the page scrolls softly out under it, with no hard edge. */
-html[data-theme='liquid'] .np-head {
-  backdrop-filter: none !important;
-  isolation: isolate;
-}
-html[data-theme='liquid'] .np-head::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 -22px;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(rgb(12 10 9 / 0.3), rgb(12 10 9 / 0));
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-mask-image: linear-gradient(#000 50%, transparent);
-  mask-image: linear-gradient(#000 50%, transparent);
+/* Now Playing (both themes): the title row stays put; what scrolls below it fades out softly at the
+   top instead of being cut off in a line. Only once scrolled, so the cover's corners stay crisp at rest. */
+.np-scroll[data-scrolled] {
+  -webkit-mask-image: linear-gradient(transparent, #000 18px);
+  mask-image: linear-gradient(transparent, #000 18px);
 }
 
 /* ---- Giảm độ trong suốt (Cài đặt nhanh → Hiển thị):
