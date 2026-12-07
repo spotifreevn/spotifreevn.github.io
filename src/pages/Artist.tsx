@@ -313,13 +313,24 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
       <div className="absolute inset-0 -z-20" style={{ background: color }} />
       <img src={artist.banner} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
-      <div className="fade-up w-full px-4 pt-28 pb-7 md:px-7 md:pb-8">
-        <h1 className={`leading-[1.25] font-black tracking-[-0.01em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
-          {artist.name}
-        </h1>
-        {artist.verified && <Verified className="mt-4 md:mt-5" />}
-        <div className={`title-shadow text-[15px] font-medium text-white/90 md:text-base ${artist.verified ? 'mt-2.5' : 'mt-4'}`}>
-          {statLine}
+      <div className="flex w-full flex-col items-start gap-5 px-4 pt-28 pb-7 md:flex-row md:items-end md:gap-7 md:px-7 md:pb-8">
+        {/* The artist's own photo in front of the wide banner; without one, the banner photo itself
+            (never an album cover standing in for the artist). */}
+        <div className="bg-brand fade-up shrink-0 rounded-full p-[3px] shadow-[0_20px_60px_-10px_rgba(0,0,0,0.75)]">
+          <img
+            src={artist.photo ?? artist.banner}
+            alt={artist.name}
+            className={`h-28 w-28 rounded-full object-cover ring-4 ring-black/60 md:h-40 md:w-40 xl:h-48 xl:w-48 ${artist.photo ? '' : 'object-[center_30%]'}`}
+          />
+        </div>
+        <div className="fade-up min-w-0" style={{ animationDelay: '60ms' }}>
+          <h1 className={`leading-[1.25] font-black tracking-[-0.01em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
+            {artist.name}
+          </h1>
+          {artist.verified && <Verified className="mt-3 md:mt-4" />}
+          <div className={`title-shadow text-[15px] font-medium text-white/90 md:text-base ${artist.verified ? 'mt-2.5' : 'mt-4'}`}>
+            {statLine}
+          </div>
         </div>
       </div>
     </header>

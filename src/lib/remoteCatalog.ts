@@ -153,6 +153,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
         genre: (own[0] ?? shared[0])?.genre ?? 'vn',
         cover: { ...coverFromString(x.id), image },
         banner: x.banner_url ?? undefined,
+        photo: x.image_url ?? undefined,
         bio: x.bio?.trim() || undefined,
         verified: !!x.verified,
         monthlyListeners: listeners ? (listeners.get(x.id) ?? 0) : undefined,

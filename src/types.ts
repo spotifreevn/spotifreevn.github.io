@@ -68,6 +68,8 @@ export interface Artist {
   sourceUrl?: string
   /** Wide photo for the top of the artist page. */
   banner?: string
+  /** The artist's own photo ("Hình nghệ sĩ"), when one was uploaded (cover.image may be an album cover). */
+  photo?: string
   /** "Giới thiệu": a few paragraphs about the artist. */
   bio?: string
   verified?: boolean
