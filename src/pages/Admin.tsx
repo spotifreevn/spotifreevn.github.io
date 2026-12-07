@@ -30,6 +30,7 @@ import { signIn, signOut, useAuth } from '../store/auth'
 import { toast } from '../store/ui'
 import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
+import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
 
 // ---------- helpers ----------
 
@@ -448,6 +449,8 @@ function Dashboard() {
         })}
       </div>
 
+      {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
+
       <div role="tablist" className="mb-6 flex gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:w-fit">
         <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
           Bài hát
@@ -611,6 +614,8 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
         throw new Error(links.error.message)
       }
       saved = true
+      // Tempo, key and energy for Hòa trộn thông minh, from the file already here (no download).
+      void analyseAndStore(song.data.id, audio)
 
       setStatus({ busy: false, msg: `Đã thêm "${songTitle}".`, ok: true })
       reset()

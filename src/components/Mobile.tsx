@@ -8,6 +8,7 @@ import { useUi } from '../store/ui'
 import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
+import { MixBadge, MixCover } from './MixTransition'
 import { AdNotice } from './PlayerBar'
 import { WaveProgress } from './WaveProgress'
 import { VideoSlot } from './Video'
@@ -137,8 +138,9 @@ export function FullPlayer() {
           // Leave room for the small video under the cover when one is playing.
           style={{ maxWidth: track.youtubeId && source === 'youtube' ? 'max(140px, min(420px, calc(100dvh - 590px)))' : 420 }}
         >
-          <Cover spec={track.cover} eager className="aspect-square w-full rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]" />
+          <MixCover track={track} className="aspect-square w-full rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]" />
         </div>
+        <MixBadge trackId={track.id} />
         {track.youtubeId && source === 'youtube' && <VideoSlot z={45} className="h-[200px] w-[200px] shrink-0 rounded-lg" />}
       </div>
 

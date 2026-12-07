@@ -1,4 +1,5 @@
 import { addRemoteCatalog, genreById } from '../data/catalog'
+import { isAnalysis } from './analysis'
 import type { Album, AlbumType, Artist, Track } from '../types'
 import { coverFromString } from './format'
 import { isFeatured, joinNames, splitNames } from './names'
@@ -123,6 +124,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       src: s.audio_url,
       duration: s.duration ?? undefined,
       plays: s.plays ?? 0,
+      analysis: isAnalysis(s.analysis) ? s.analysis : undefined,
       cover: s.cover_url ? { ...coverFromString(s.id), image: s.cover_url } : album.cover,
     })
   }

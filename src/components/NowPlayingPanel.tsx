@@ -11,6 +11,7 @@ import { useUi } from '../store/ui'
 import { ArtistLinks } from './ArtistLinks'
 import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
+import { MixBadge, MixCover } from './MixTransition'
 import { ResizeHandle } from './ResizeHandle'
 import { VideoSlot } from './Video'
 
@@ -59,11 +60,11 @@ export function NowPlayingPanel() {
         </div>
 
         <div className="px-5 pb-5">
-          <Cover
-            spec={track.cover}
-            eager
+          <MixCover
+            track={track}
             className="aspect-square w-full rounded-2xl shadow-[0_24px_50px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/10"
           />
+          <MixBadge trackId={track.id} className="mt-4" />
           <div className="mt-5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               {track.albumId ? (

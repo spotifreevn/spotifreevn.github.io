@@ -13,6 +13,9 @@ import { currentPath, navigateTo } from '../lib/nav'
 import { canSetVolume } from '../lib/platform'
 import { Decks } from '../lib/crossfade'
 import { albumById, tracks as catalogTracks } from '../data/catalog'
+import { analysisOf, describeMix, ensureAnalysis, mixScore, type MixInfo } from '../lib/analysis'
+import { smartQueue } from '../lib/recommend'
+import { recordListen } from '../lib/taste'
 
 /**
  * Plays uploaded songs, local files, Creative Commons tracks and 30-second previews:
@@ -115,6 +118,42 @@ function shuffled<T>(arr: T[]) {
   return a
 }
 
+// ---------- Hòa trộn thông minh: what the now-playing views animate ----------
+
+export interface Mix {
+  from: string
+  to: string
+  seconds: number
+  startedAt: number
+  /** Keys, tempos and how well they blend, when both songs were analysed. */
+  info?: MixInfo
+}
+/** The crossfade in progress, if any. */
+export const useMix = create<{ mix: Mix | null }>(() => ({ mix: null }))
+let mixTimer: ReturnType<typeof setTimeout> | undefined
+function startMix(from: string, to: string, seconds: number) {
+  clearTimeout(mixTimer)
+  const info = describeMix(analysisOf(getTrack(from)), analysisOf(getTrack(to)))
+  useMix.setState({ mix: { from, to, seconds, startedAt: Date.now(), info } })
+  mixTimer = setTimeout(() => useMix.setState({ mix: null }), seconds * 1000)
+}
+/** End any crossfade now (seek, pause, skip): the sound and the animation together. */
+function finishDecks() {
+  decks.finish()
+  clearTimeout(mixTimer)
+  if (useMix.getState().mix) useMix.setState({ mix: null })
+}
+
+/** Data saver or a slow connection: don't download songs a second time just to analyse them. */
+function saveData() {
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  return !!c?.saveData || /2g|3g/.test(c?.effectiveType ?? '')
+}
+
+/** The song loaded last, i.e. the one a crossfade starts from. */
+let loadedId: string | null = null
+let analyseTimer: ReturnType<typeof setTimeout> | undefined
+
 function load(id: string, autoplay: boolean) {
   const t = getTrack(id)
   if (!t) return
@@ -122,8 +161,11 @@ function load(id: string, autoplay: boolean) {
   handover = null
   clearGaplessTimer()
   useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
+  const from = loadedId
+  loadedId = id
+  clearTimeout(analyseTimer)
   if (t.youtubeId) {
-    decks.finish()
+    finishDecks()
     decks.clearPreload()
     if (audio.getAttribute('src')) {
       audio.pause()
@@ -145,15 +187,24 @@ function load(id: string, autoplay: boolean) {
       // The song was preloaded: no new download, it starts at once.
       audio = decks.active
       if (isFinite(audio.duration) && audio.duration > 0) useProgress.setState({ duration: audio.duration })
+      if (fade) {
+        // Hòa trộn thông minh: come in where the music starts, not on the silence before it.
+        const b = analysisOf(t)
+        if (useSettings.getState().smartMix && b && b.start > 0.3 && b.start < 12) audio.currentTime = b.start
+        if (from) startMix(from, id, fade)
+      }
       if (autoplay) audio.play().catch(() => {})
     } else {
       // Skipped by hand, or nothing preloaded: any fade ends and this deck loads the song.
-      decks.finish()
+      finishDecks()
       decks.clearPreload()
       if (!autoplay) audio.pause()
       audio.src = t.src
       if (autoplay) audio.play().catch(() => {})
     }
+    // Learn how this song sounds (tempo, key, ending) for smarter transitions, once it has settled in.
+    if (deckMode && useSettings.getState().smartMix && !analysisOf(t) && !saveData())
+      analyseTimer = setTimeout(() => void ensureAnalysis(t), 6000)
   }
   updateMediaSession(id)
 }
@@ -184,7 +235,7 @@ function upcomingId(): string | undefined {
   if (s.index + 1 < s.queue.length) return s.queue[s.index + 1]
   if (s.repeat === 'all') return s.queue[0]
   if (useSettings.getState().autoplay) {
-    pendingAuto ??= similarTracks(s.queue)
+    pendingAuto ??= autoPicks(s.queue)
     return pendingAuto[0]
   }
   return undefined
@@ -204,20 +255,41 @@ function handOver(seconds: number) {
   handover = null
 }
 
+/**
+ * Hòa trộn thông minh: when to start the crossfade and how long to make it, from what's
+ * known about both songs. The overlap ends where the music ends (not on trailing
+ * silence), stretches over a song's own fade-out, and stays short when the two keys
+ * or tempos clash, so they're never heard fighting for long.
+ */
+function fadePlan(cur: Track | undefined, next: Track, d: number, base: number) {
+  const a = analysisOf(cur)
+  if (!base || !a || !useSettings.getState().smartMix) return { end: d, fade: base }
+  const end = a.end > d * 0.5 && a.end <= d ? a.end : d
+  let fade = base
+  const tail = end - a.outro
+  if (tail > fade) fade = Math.min(tail, base + 4, 12)
+  const b = analysisOf(next)
+  if (b && mixScore(a, b) < 0.4) fade = Math.max(2, Math.round(base * 0.6))
+  return { end, fade: Math.min(fade, Math.floor(d / 3)) }
+}
+
 /** Runs as the song plays (timeupdate): preload the next song, then crossfade or line up a gapless switch. */
 function onPlaybackTick() {
   if (!deckMode || engine !== 'audio' || useProgress.getState().source !== 'audio' || decks.transitioning) return
   const d = audio.duration
   if (!isFinite(d) || d <= 0) return // live streams / unknown length: switch normally at the end
-  const left = d - audio.currentTime
-  const fade = fadeFor(d)
-  const { gapless } = useSettings.getState()
-  if (!fade && !gapless) return
+  const base = fadeFor(d)
+  const { gapless, smartMix } = useSettings.getState()
+  if (!base && !gapless) return
 
   const id = upcomingId()
   const next = id ? getTrack(id) : undefined
   if (!id || !next || next.youtubeId || !next.src) return decks.clearPreload()
+  const { end, fade } = fadePlan(getTrack(usePlayer.getState().currentId ?? ''), next, d, base)
+  const left = end - audio.currentTime
   if (left > fade + PRELOAD_LEAD) return
+  // Learn the next song's sound while it preloads, so the crossfade can use it.
+  if (smartMix && !saveData()) void ensureAnalysis(next)
   decks.preload(id, next.src)
   if (audio.paused || !decks.isReady(id)) return
 
@@ -389,7 +461,7 @@ export const usePlayer = create<PlayerState>()(
           // Tự động phát: the list is over, so carry on with similar songs instead of stopping.
           // Pressing Tiếp on the last song carries on the same way, like Spotify.
           if (s.repeat === 'off' && useSettings.getState().autoplay) {
-            const more = pendingAuto ?? similarTracks(s.queue)
+            const more = pendingAuto ?? autoPicks(s.queue)
             pendingAuto = null
             if (more.length) {
               set({
@@ -437,7 +509,7 @@ export const usePlayer = create<PlayerState>()(
 
       seek: (seconds) => {
         // Seeking during a crossfade ends it: the old song stops, the new one carries on.
-        decks.finish()
+        finishDecks()
         clearGaplessTimer()
         if (engine === 'yt') yt.seek(seconds)
         else audio.currentTime = seconds
@@ -512,6 +584,11 @@ export const usePlayer = create<PlayerState>()(
     },
   ),
 )
+
+/** Tự động phát's next songs: the smart DJ (key, tempo, energy, taste), or the simple picks when it's off. */
+function autoPicks(played: string[]) {
+  return useSettings.getState().smartMix ? smartQueue(played) : similarTracks(played)
+}
 
 /**
  * Songs to play after a list ends: same artists first, then the same genre, then
@@ -609,7 +686,7 @@ export function initAudio() {
     useProgress.setState({ isPlaying: false })
     clearGaplessTimer()
     // Paused in the middle of a crossfade: the fading song stops too, and doesn't come back on resume.
-    if (audio.paused) decks.finish()
+    if (audio.paused) finishDecks()
   })
   on('seeking', clearGaplessTimer)
   on('ended', () => usePlayer.getState().next(true))
@@ -624,6 +701,15 @@ export function initAudio() {
     const failed = usePlayer.getState().currentId
     setTimeout(() => usePlayer.getState().currentId === failed && usePlayer.getState().next(true), 1200)
   })
+  // Taste: how far each song got before the next one took over (listened through, or skipped).
+  let listening = s.currentId
+  usePlayer.subscribe((now) => {
+    if (now.currentId === listening) return
+    const p = useProgress.getState()
+    if (listening) recordListen(listening, p.currentTime, p.duration)
+    listening = now.currentId
+  })
+
   // The next song changed (queue edited, shuffle, repeat): preload the right one on the next tick.
   usePlayer.subscribe((now, before) => {
     if (now.queue !== before.queue || now.userQueue !== before.userQueue || now.repeat !== before.repeat || now.index !== before.index)
@@ -634,7 +720,7 @@ export function initAudio() {
   useAuth.subscribe((now, before) => {
     if (!before.user || now.user) return
     stopWaiting()
-    decks.finish()
+    finishDecks()
     audio.pause()
     if (engine === 'yt') yt.pause()
   })

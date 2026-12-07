@@ -71,6 +71,8 @@ create table if not exists public.songs (
   created_at timestamptz not null default now()
 );
 alter table public.songs add column if not exists plays bigint not null default 0;
+-- Music analysis (tempo, key, energy, start/end) for smart transitions; filled in by Studio.
+alter table public.songs add column if not exists analysis jsonb;
 
 -- Who performs a song (one or more artists / groups / bands), in order.
 create table if not exists public.song_artists (

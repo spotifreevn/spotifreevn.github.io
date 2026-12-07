@@ -24,6 +24,8 @@ interface Settings {
   crossfade: number
   /** Phát liền mạch: without crossfade, the next song starts with no silence in between. */
   gapless: boolean
+  /** Hòa trộn thông minh: Tự động phát picks songs that blend (key, tempo, taste) and crossfades follow the music. */
+  smartMix: boolean
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -38,6 +40,7 @@ export const useSettings = create<Settings>()(
       crossfadeOn: true,
       crossfade: CROSSFADE_DEFAULT,
       gapless: true,
+      smartMix: true,
       set: (patch) => set(patch),
     }),
     {

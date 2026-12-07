@@ -1,3 +1,4 @@
+import type { SongAnalysis } from './lib/analysis'
 export interface CoverSpec {
   /** Fallback gradient colors, also used while the image loads. */
   hue: number
@@ -35,6 +36,8 @@ export interface Track {
   appleUrl?: string
   local?: boolean
   addedAt?: number
+  /** Tempo, key, energy… (Studio's music analysis), for smart transitions. */
+  analysis?: SongAnalysis
 }
 
 export type AlbumType = 'Album' | 'EP' | 'Đĩa đơn'

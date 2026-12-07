@@ -547,3 +547,67 @@ input::-ms-clear {
 .tooltip-in {
   animation: tooltip-in 0.14s ease-out;
 }
+
+/* ---------- Hòa trộn thông minh: the crossfade animation (MixTransition.tsx) ---------- */
+/* The ending song drifts back to the upper left and fades; the new one comes forward from the lower right.
+   Durations come from the real crossfade (inline style), so sound and picture finish together. */
+@keyframes mix-out {
+  0% {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+  55% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-30%, -16%) scale(0.5) rotate(-7deg);
+    opacity: 0;
+    filter: blur(3px) saturate(0.7);
+  }
+}
+@keyframes mix-in {
+  0% {
+    transform: translate(30%, 16%) scale(0.5) rotate(7deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes mix-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes mix-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.mix-out,
+.mix-in,
+.mix-out-simple,
+.mix-in-simple {
+  animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  animation-fill-mode: both;
+}
+.mix-out {
+  animation-name: mix-out;
+}
+.mix-in {
+  animation-name: mix-in;
+}
+.mix-out-simple {
+  animation-name: mix-fade-out;
+}
+.mix-in-simple {
+  animation-name: mix-fade-in;
+}
+.mix-badge {
+  animation: tooltip-in 0.3s ease-out;
+}

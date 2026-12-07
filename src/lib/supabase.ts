@@ -43,6 +43,8 @@ export interface DbSong {
   track_number: number | null
   /** Play count ("lượt nghe"); missing before the column was added. */
   plays?: number
+  /** Music analysis (see lib/analysis); missing before the column was added. */
+  analysis?: unknown
   created_at: string
 }
 export interface DbSongArtist {

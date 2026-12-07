@@ -8,6 +8,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.19.0',
+    date: '2026-12-07',
+    title: 'Hòa trộn thông minh',
+    items: [
+      'Tự động phát chọn bài hợp tông, cùng nhịp, giữ năng lượng và hợp gu bạn: dựa trên bài bạn thích, nghệ sĩ bạn theo dõi, bài bạn nghe hết hay bỏ qua.',
+      'Hòa trộn đúng lúc bài hát kết thúc: bỏ qua khoảng lặng ở đầu và cuối bài, kéo dài theo đoạn nhạc nhỏ dần, rút ngắn khi hai bài lệch tông.',
+      'Hiệu ứng chuyển bài: ảnh bìa bài cũ lùi lại, bài mới tiến lên, dòng ánh sáng chảy theo làn sóng âm nối hai bài, kèm tông và nhịp (BPM).',
+      'Studio phân tích nhịp, tông và năng lượng của từng bài; bài mới tải lên được phân tích tự động.',
+      'Trang album có ảnh bìa làm nền, danh sách bài hiện ảnh và tên album; Studio trên điện thoại có nút quay lại trang nghe nhạc.',
+    ],
+  },
+  {
     version: '0.18.0',
     date: '2026-12-07',
     title: 'Thanh thời gian sóng âm, trang đăng nhập mới',

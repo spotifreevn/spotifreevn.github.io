@@ -186,7 +186,7 @@ export function ShortcutList() {
 
 /** Phát nhạc: Tự động phát, then Chuyển tiếp bài hát (in the quick settings and on the Cài đặt page). */
 export function PlaybackControls() {
-  const { autoplay, set } = useSettings()
+  const { autoplay, smartMix, set } = useSettings()
   return (
     <>
       <Toggle
@@ -194,6 +194,16 @@ export function PlaybackControls() {
         hint="Hết danh sách thì tự phát tiếp các bài tương tự, nhạc không bị dừng"
         checked={autoplay}
         onChange={(v) => set({ autoplay: v })}
+      />
+      <Toggle
+        label="Hòa trộn thông minh"
+        hint={
+          canSetVolume
+            ? 'Chọn bài hợp tông, cùng nhịp và hợp gu bạn để phát tiếp; hòa trộn đúng lúc bài hát kết thúc, bỏ qua khoảng lặng.'
+            : 'Chọn bài hợp tông, cùng nhịp và hợp gu bạn để phát tiếp.'
+        }
+        checked={smartMix}
+        onChange={(v) => set({ smartMix: v })}
       />
       <TransitionSettings />
     </>

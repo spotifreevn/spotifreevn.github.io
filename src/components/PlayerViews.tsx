@@ -11,6 +11,7 @@ import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { AdNotice } from './PlayerBar'
 import { WaveProgress } from './WaveProgress'
+import { MixBadge, MixCover, useMixInto } from './MixTransition'
 import { VideoSlot } from './Video'
 
 /** Current track, progress and the actions used by both views. */
@@ -47,6 +48,7 @@ export function FullscreenView() {
   const repeat = usePlayer((s) => s.repeat)
   const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
   const color = useCoverColor(track?.cover)
+  const mixing = !!useMixInto(track?.id)
 
   // Leaving browser full screen (Esc, F11) closes the view too.
   useEffect(() => {
@@ -89,14 +91,19 @@ export function FullscreenView() {
       </div>
 
       <div className="flex min-h-0 flex-1 items-end gap-10 pb-10">
-        <Cover
-          spec={track.cover}
-          eager
+        <MixCover
+          track={track}
           className="aspect-square h-auto w-[min(42vh,36vw)] shrink-0 rounded-xl shadow-[0_24px_80px_rgba(0,0,0,0.6)]"
         />
         <div className="min-w-0 flex-1 pb-2">
-          <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
-          <h1 className="mt-3 line-clamp-2 text-5xl leading-tight font-extrabold tracking-tight xl:text-7xl">{track.title}</h1>
+          {mixing ? (
+            <MixBadge trackId={track.id} className="text-sm" />
+          ) : (
+            <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
+          )}
+          <h1 className="mt-3 line-clamp-2 text-5xl leading-[1.25] font-extrabold tracking-[-0.01em] text-balance xl:text-7xl">
+            {track.title}
+          </h1>
           <div className="mt-3 text-2xl text-white/80">
             <ArtistLinks track={track} className="hover:text-white hover:underline" />
           </div>
