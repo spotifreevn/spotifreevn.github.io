@@ -1,5 +1,5 @@
 import { Minimize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState, type AnimationEvent, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useCoverColor } from '../lib/color'
 import { usePlayer, useProgress } from '../store/player'
@@ -30,14 +30,44 @@ function useNowPlaying() {
 // ---------- Full screen ----------
 
 export function enterFullscreen() {
+  // The browser goes full screen a moment later, behind the view (see FullscreenView).
   useUi.setState({ fullscreen: true })
-  // The whole page goes full screen (not just the view), so the YouTube player stays visible on top.
-  document.documentElement.requestFullscreen?.().catch(() => {})
 }
 
+/** Close the view; the browser leaves full screen first, behind it (see FullscreenView). */
 function exitFullscreen() {
   useUi.setState({ fullscreen: false })
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+}
+
+const reducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Going in or out of browser full screen makes the browser redraw the whole page at the new
+ * size, which takes a moment: resolves once the window has stopped resizing (or right away
+ * when there is nothing to wait for).
+ */
+function whenResized(change: () => Promise<void> | undefined, cancelled: () => boolean) {
+  return new Promise<void>((done) => {
+    let quiet: ReturnType<typeof setTimeout> | undefined
+    const finish = () => {
+      clearTimeout(quiet)
+      clearTimeout(cap)
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('fullscreenchange', onResize)
+      if (!cancelled()) done()
+    }
+    const onResize = () => {
+      clearTimeout(quiet)
+      quiet = setTimeout(finish, 160)
+    }
+    const cap = setTimeout(finish, 900)
+    window.addEventListener('resize', onResize)
+    document.addEventListener('fullscreenchange', onResize)
+    const req = change()
+    // Nothing asked of the browser (already there, or it left by itself on Esc): still let it settle.
+    if (req) req.catch(finish)
+    else onResize()
+  })
 }
 
 /** Spotify-style full-screen view: big artwork, title and controls. */
@@ -50,9 +80,70 @@ export function FullscreenView() {
   const color = useCoverColor(track?.cover)
   const mixing = !!useMixInto(track?.id)
 
+  /*
+   * Smooth opening. The browser redraws the whole page when it goes full screen, so nothing
+   * moves while it does:
+   *   veil  the view's background fades in over the app (still windowed);
+   *   wait  the browser goes full screen behind that still background;
+   *   in    once the window has settled, artwork, title and controls rise one after the other.
+   * Closing is the same backwards: leave (back to a window, behind the still view), then out.
+   */
+  type Phase = 'veil' | 'wait' | 'in' | 'leave' | 'out'
+  const [shown, setShown] = useState(open)
+  const [phase, setPhase] = useState<Phase>('veil')
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setShown(true)
+      setPhase(reducedMotion() ? 'wait' : 'veil')
+    } else if (phase !== 'veil') setPhase('leave')
+    else setShown(false)
+  }
+
+  // wait: full screen, then the rise once the browser has settled and the artwork is decoded.
+  useEffect(() => {
+    if (phase !== 'wait') return
+    let cancelled = false
+    const art = document.querySelector<HTMLImageElement>('.fs-view img')
+    const decoded = art ? art.decode().catch(() => {}) : Promise.resolve()
+    document.documentElement.dataset.fs = ''
+    const enter = () => (document.fullscreenElement ? undefined : document.documentElement.requestFullscreen?.())
+    void whenResized(enter, () => cancelled)
+      .then(() => Promise.race([decoded, new Promise((r) => setTimeout(r, 300))]))
+      .then(() => !cancelled && requestAnimationFrame(() => !cancelled && setPhase('in')))
+    return () => {
+      cancelled = true
+    }
+  }, [phase])
+
+  // leave: back to a window behind the still view, then glide out.
+  useEffect(() => {
+    if (phase !== 'leave') return
+    let cancelled = false
+    delete document.documentElement.dataset.fs
+    const leave = () => (document.fullscreenElement ? document.exitFullscreen() : undefined)
+    void whenResized(leave, () => cancelled).then(() => {
+      if (cancelled) return
+      if (reducedMotion()) setShown(false)
+      else requestAnimationFrame(() => !cancelled && setPhase('out'))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [phase])
+
+  useEffect(() => () => void delete document.documentElement.dataset.fs, [])
+
+  const onAnimationEnd = (e: AnimationEvent) => {
+    if (e.target !== e.currentTarget) return
+    if (phase === 'veil') setPhase('wait')
+    if (phase === 'out') setShown(false)
+  }
+
   // Leaving browser full screen (Esc, F11) closes the view too.
   useEffect(() => {
-    const onChange = () => !document.fullscreenElement && useUi.setState({ fullscreen: false })
+    const onChange = () => !document.fullscreenElement && useUi.getState().fullscreen && useUi.setState({ fullscreen: false })
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
@@ -63,23 +154,24 @@ export function FullscreenView() {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  if (!open || !track) return null
+  if (!shown || !track) return null
   const showVideo = !!track.youtubeId && source === 'youtube'
+  const rise = (ms: number) => ({ className: 'fs-rise', style: { '--d': `${ms}ms` } as CSSProperties })
 
   return (
     <div
-      className="grain fixed inset-0 z-[60] flex flex-col p-8 md:p-12"
+      data-phase={phase}
+      onAnimationEnd={onAnimationEnd}
+      className="fs-view grain fixed inset-0 z-[60] flex flex-col p-8 md:p-12"
       style={{ background: `linear-gradient(160deg, ${color}, #0a0a0a 75%)` }}
     >
       {track.cover.image && (
-        <img
-          src={track.cover.image}
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-110 object-cover opacity-25 blur-3xl"
-        />
+        // A small copy of the artwork, blurred, then scaled up: the same soft glow for a fraction of the work.
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+          <img src={track.cover.image} alt="" className="fs-bg" />
+        </div>
       )}
-      <div className="flex justify-end">
+      <div className="fs-rise flex justify-end" style={rise(0).style}>
         <button
           aria-label="Thoát chế độ toàn màn hình"
           title="Thoát chế độ toàn màn hình"
@@ -91,11 +183,13 @@ export function FullscreenView() {
       </div>
 
       <div className="flex min-h-0 flex-1 items-end gap-10 pb-10">
-        <MixCover
-          track={track}
-          className="aspect-square h-auto w-[min(42vh,36vw)] shrink-0 rounded-xl shadow-[0_24px_80px_rgba(0,0,0,0.6)]"
-        />
-        <div className="min-w-0 flex-1 pb-2">
+        <div className="fs-rise shrink-0" style={rise(60).style}>
+          <MixCover
+            track={track}
+            className="aspect-square h-auto w-[min(42vh,36vw)] shrink-0 rounded-xl shadow-[0_24px_80px_rgba(0,0,0,0.6)]"
+          />
+        </div>
+        <div className={`min-w-0 flex-1 pb-2 ${rise(140).className}`} style={rise(140).style}>
           {mixing ? (
             <MixBadge trackId={track.id} className="text-sm" />
           ) : (
@@ -115,7 +209,7 @@ export function FullscreenView() {
         )}
       </div>
 
-      <div>
+      <div {...rise(220)}>
         <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} />
         <div className="mt-4 flex items-center justify-center gap-10">
           <button aria-label="Trộn bài" onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white/80 hover:text-white'}>

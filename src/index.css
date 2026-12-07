@@ -986,6 +986,86 @@ html[data-theme='liquid'] .aurora-art {
   }
 }
 
+/* ---- Full-screen player ----
+   veil: the background fades in over the app; wait: the browser goes full screen behind it,
+   with nothing moving (it redraws the whole page then); in: the content rises;
+   leave: back to a window, still; out: the view fades away. */
+@keyframes fs-veil {
+  from {
+    opacity: 0.002;
+  }
+}
+@keyframes fs-out {
+  to {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+@keyframes fs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+}
+.fs-view[data-phase='veil'] {
+  will-change: opacity;
+  animation: fs-veil 0.2s ease-out both;
+}
+.fs-view[data-phase='veil'] .fs-rise,
+.fs-view[data-phase='wait'] .fs-rise {
+  /* Not quite 0: the browser skips drawing what is invisible, and would draw it mid-rise. */
+  opacity: 0.002;
+}
+/* Their own layers, made and drawn while nothing moves, so the rise only slides them. */
+.fs-view[data-phase='wait'] .fs-rise,
+.fs-view[data-phase='in'] .fs-rise {
+  will-change: opacity, transform;
+}
+.fs-view[data-phase='veil'],
+.fs-view[data-phase='wait'],
+.fs-view[data-phase='leave'] {
+  pointer-events: none;
+}
+.fs-view[data-phase='in'] .fs-rise {
+  animation: fs-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms) both;
+}
+.fs-view[data-phase='out'] {
+  will-change: opacity, transform;
+  pointer-events: none;
+  animation: fs-out 0.26s cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-motion='reduce'] .fs-view,
+html[data-motion='reduce'] .fs-view .fs-rise {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-view,
+  .fs-view .fs-rise {
+    animation: none !important;
+  }
+}
+/* The artwork glow: drawn small and scaled up (cheap), instead of blurring a full-screen image. */
+.fs-bg {
+  position: absolute;
+  top: -1%;
+  left: -1%;
+  width: 12.5%;
+  height: 12.5%;
+  object-fit: cover;
+  transform-origin: 0 0;
+  transform: scale(8.2);
+  filter: blur(6px);
+  opacity: 0.25;
+  will-change: transform;
+}
+/* While the full-screen player is open, the drifting glow behind it stops (nothing underneath
+   keeps changing, so the glass there isn't redrawn every frame). */
+html[data-fs] .aurora,
+html[data-fs] .aurora-art {
+  animation-play-state: paused;
+  visibility: hidden;
+}
+
 /* Theme picker swatches (Cài đặt → Giao diện). */
 .theme-swatch-liquid {
   background:

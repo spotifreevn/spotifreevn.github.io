@@ -8,6 +8,16 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.21.2',
+    date: '2026-12-07',
+    title: 'Toàn màn hình mượt hơn',
+    items: [
+      'Mở chế độ Toàn màn hình không còn giật: nền phủ lên trước, trình duyệt chuyển toàn màn hình phía sau, rồi ảnh bìa, tên bài và nút điều khiển mới trồi lên.',
+      'Thoát cũng vậy: trở về cửa sổ trước, rồi màn hình mờ dần đi, không khựng giữa chừng.',
+      'Trình phát thu nhỏ hiện đúng giao diện, không còn trắng trơn.',
+    ],
+  },
+  {
     version: '0.21.1',
     date: '2026-12-07',
     title: 'Trang chủ tự cập nhật',

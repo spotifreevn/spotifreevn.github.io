@@ -23,6 +23,7 @@ interface Lens {
   map: SVGFEDisplacementMapElement
   ro: ResizeObserver
   key: string
+  timer?: ReturnType<typeof setTimeout>
 }
 
 const lenses = new Map<HTMLElement, Lens>()
@@ -106,7 +107,8 @@ function update(el: HTMLElement, lens: Lens) {
   lens.key = key
   lens.image.setAttribute('width', String(w))
   lens.image.setAttribute('height', String(h))
-  lens.image.setAttribute('href', lensMap(w, h, Math.round(radius), Math.round(bezel)))
+  // Drawn at half size (the bend is smooth, the filter stretches it back): a quarter of the work.
+  lens.image.setAttribute('href', lensMap(Math.ceil(w / 2), Math.ceil(h / 2), Math.round(radius / 2), Math.round(bezel / 2)))
   lens.map.setAttribute('scale', String(Math.round(bezel * 1.7)))
 }
 
@@ -128,7 +130,19 @@ function attach(el: HTMLElement) {
   map.setAttribute('yChannelSelector', 'G')
   filter.append(image, map)
   ensureDefs().appendChild(filter)
-  const lens: Lens = { filter, image, map, ro: new ResizeObserver(() => update(el, lens)), key: '' }
+  // The first map right away; after that, only once a resize has settled (a window going full
+  // screen resizes every lens at once: redrawing the maps mid-resize would make it stutter).
+  const onResize = () => {
+    clearTimeout(lens.timer)
+    if (!lens.key) return update(el, lens)
+    lens.timer = setTimeout(settle, 180)
+  }
+  // While the page is full screen (the full-screen player covers it), wait until it leaves.
+  const settle = () => {
+    if (document.fullscreenElement) lens.timer = setTimeout(settle, 400)
+    else update(el, lens)
+  }
+  const lens: Lens = { filter, image, map, ro: new ResizeObserver(onResize), key: '' }
   lenses.set(el, lens)
   lens.ro.observe(el)
   el.style.setProperty('--lens', `url(#${id})`)
@@ -138,6 +152,7 @@ function detach(el: HTMLElement) {
   const lens = lenses.get(el)
   if (!lens) return
   lens.ro.disconnect()
+  clearTimeout(lens.timer)
   lens.filter.remove()
   lenses.delete(el)
 }
