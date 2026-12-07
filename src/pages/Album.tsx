@@ -49,6 +49,7 @@ export default function AlbumPage() {
       <PageHeader
         color={color}
         backdrop={album.cover.image}
+        hero={album.cover.image}
         kind={album.type}
         title={album.title}
         cover={<Cover spec={album.cover} eager className="h-full w-full rounded-none" />}
