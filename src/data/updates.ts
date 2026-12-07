@@ -8,6 +8,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.20.0',
+    date: '2026-12-07',
+    title: 'Giao diện Kính lỏng (thử nghiệm)',
+    items: [
+      'Giao diện mới Kính lỏng: các khung trong suốt như kính mờ, nền ánh sáng rực hơn theo màu ảnh bìa bài đang phát, viền bắt sáng, nút bóng bẩy.',
+      'Đổi lại giao diện cũ trong Cài đặt nhanh → Hiển thị → Giao diện → Cổ điển.',
+    ],
+  },
+  {
     version: '0.19.0',
     date: '2026-12-07',
     title: 'Hòa trộn thông minh',

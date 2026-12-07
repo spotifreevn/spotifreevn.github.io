@@ -84,7 +84,7 @@ export function FullscreenView() {
           aria-label="Thoát chế độ toàn màn hình"
           title="Thoát chế độ toàn màn hình"
           onClick={exitFullscreen}
-          className="rounded-full bg-black/40 p-3 text-white/80 transition hover:scale-105 hover:text-white"
+          className="glass-btn rounded-full bg-black/40 p-3 text-white/80 transition hover:scale-105 hover:text-white"
         >
           <Minimize2 size={22} />
         </button>

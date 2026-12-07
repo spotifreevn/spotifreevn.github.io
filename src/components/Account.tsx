@@ -107,7 +107,7 @@ function AccountMenu() {
         aria-haspopup="menu"
         onClick={() => setOpen(!open)}
         className={`relative flex h-10 w-10 items-center justify-center rounded-full p-1 transition hover:scale-105 ${
-          open ? 'bg-white/20' : privateSession ? 'bg-violet/40' : 'bg-black/40 hover:bg-black/60'
+          open ? 'bg-white/20' : privateSession ? 'bg-violet/40' : 'glass-btn bg-black/40 hover:bg-black/60'
         } ${privateSession ? 'ring-2 ring-violet' : ''}`}
       >
         <Avatar name={name} />

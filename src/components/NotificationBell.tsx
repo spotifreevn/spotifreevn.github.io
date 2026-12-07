@@ -17,7 +17,7 @@ export function NotificationBell() {
       aria-label={label}
       title={label}
       className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 ${
-        here ? 'bg-white text-black' : 'bg-black/40 text-white hover:bg-black/60'
+        here ? 'bg-white text-black' : 'glass-btn bg-black/40 text-white hover:bg-black/60'
       }`}
     >
       <Bell size={19} fill={here ? 'currentColor' : 'none'} className={unread && !here ? 'bell-ring' : ''} />

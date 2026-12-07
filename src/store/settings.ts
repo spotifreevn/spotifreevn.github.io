@@ -2,12 +2,15 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type TextSize = 'small' | 'normal' | 'large' | 'xlarge'
+/** Giao diện: "liquid" (Kính lỏng: see-through glass) or "classic" (solid lacquer panels). */
+export type Theme = 'liquid' | 'classic'
 
 /** Crossfade lengths offered (seconds), and the default. */
 export const CROSSFADE_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
 export const CROSSFADE_DEFAULT = 5
 
 interface Settings {
+  theme: Theme
   /** Scales the whole interface (Cài đặt hiển thị → Cỡ chữ). */
   textSize: TextSize
   /** Brighter secondary text and stronger outlines. */
@@ -32,6 +35,7 @@ interface Settings {
 export const useSettings = create<Settings>()(
   persist(
     (set) => ({
+      theme: 'liquid',
       textSize: 'normal',
       highContrast: false,
       reduceMotion: false,
@@ -61,6 +65,7 @@ export const useSettings = create<Settings>()(
 /** Mirror the settings on <html>, where the CSS in index.css picks them up. */
 function apply(s: Settings) {
   const root = document.documentElement
+  root.dataset.theme = s.theme
   if (s.textSize === 'normal') delete root.dataset.textSize
   else root.dataset.textSize = s.textSize
   if (s.highContrast) root.dataset.contrast = 'high'
@@ -68,5 +73,6 @@ function apply(s: Settings) {
   if (s.reduceMotion) root.dataset.motion = 'reduce'
   else delete root.dataset.motion
 }
+// Glass that bends what's behind it needs SVG filters in backdrop-filter: Chromium only (Chrome, Edge, the Windows app).
 apply(useSettings.getState())
 useSettings.subscribe(apply)

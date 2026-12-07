@@ -37,24 +37,26 @@
 
 /* Main panels: solid surface with a hairline border (crisp and readable). */
 @utility glass {
-  background-color: var(--color-surface);
-  box-shadow:
-    inset 0 0 0 1px var(--panel-line, rgb(255 240 225 / 0.07)),
-    0 18px 40px -24px rgb(0 0 0 / 0.8);
+  background-color: var(--glass-bg, var(--color-surface));
+  background-image: var(--glass-sheen, none);
+  backdrop-filter: var(--glass-filter, none);
+  box-shadow: var(--glass-shadow, inset 0 0 0 1px var(--panel-line, rgb(255 240 225 / 0.07)), 0 18px 40px -24px rgb(0 0 0 / 0.8));
 }
 /* The floating player dock: frosted warm glass with a soft lift. */
 @utility dock {
-  background-color: color-mix(in srgb, var(--color-surface) 84%, transparent);
-  backdrop-filter: blur(22px) saturate(1.3);
-  box-shadow:
+  background-color: var(--dock-bg, color-mix(in srgb, var(--color-surface) 84%, transparent));
+  backdrop-filter: var(--dock-filter, blur(22px) saturate(1.3));
+  box-shadow: var(
+    --dock-shadow,
     inset 0 0 0 1px rgb(255 225 195 / 0.09),
     inset 0 1px 0 rgb(255 235 215 / 0.06),
-    0 24px 50px -18px rgb(0 0 0 / 0.85);
+    0 24px 50px -18px rgb(0 0 0 / 0.85)
+  );
 }
 /* Raised controls and cards inside a panel. */
 @utility glass-soft {
-  background-color: var(--color-elevated);
-  box-shadow: inset 0 0 0 1px var(--panel-line, rgb(255 240 225 / 0.07));
+  background-color: var(--soft-bg, var(--color-elevated));
+  box-shadow: var(--soft-shadow, inset 0 0 0 1px var(--panel-line, rgb(255 240 225 / 0.07)));
 }
 
 /* Horizontal shelves: scroll without a visible scrollbar. */
@@ -610,4 +612,116 @@ input::-ms-clear {
 }
 .mix-badge {
   animation: tooltip-in 0.3s ease-out;
+}
+
+/* =====================================================================
+   Giao diện "Kính lỏng" (html[data-theme='liquid']): see-through glass.
+   Panels are clear, heavily frosted glass over a vivid glow tinted by the
+   song playing; light catches their top edge; buttons are glossy capsules.
+   "Cổ điển" (data-theme='classic') keeps the solid lacquer panels.
+   ===================================================================== */
+html[data-theme='liquid'] {
+  --panel-line: rgb(255 255 255 / 0.1);
+  --glass-bg: rgb(28 22 19 / 0.36);
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0) 140px);
+  --glass-filter: blur(46px) saturate(1.9) brightness(1.05);
+  --glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.17), inset 0 0 0 1px rgb(255 255 255 / 0.085), inset 0 -1px 0 rgb(255 255 255 / 0.04),
+    0 30px 60px -30px rgb(0 0 0 / 0.75);
+  --soft-bg: rgb(255 255 255 / 0.065);
+  --soft-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.075);
+  --dock-bg: rgb(38 30 26 / 0.3);
+  --dock-filter: blur(30px) saturate(2) brightness(1.1);
+  --dock-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.13),
+    inset 0 0 32px rgb(255 255 255 / 0.05), 0 30px 60px -20px rgb(0 0 0 / 0.8);
+}
+
+/* The glow behind the glass: much brighter, from the cover of the song playing. */
+html[data-theme='liquid'] .aurora {
+  inset: -12%;
+  background:
+    radial-gradient(38% 46% at 10% 6%, color-mix(in srgb, var(--tint, var(--color-accent)) 58%, transparent), transparent 72%),
+    radial-gradient(34% 40% at 90% 14%, color-mix(in srgb, var(--color-accent-2) 34%, transparent), transparent 72%),
+    radial-gradient(44% 46% at 72% 96%, color-mix(in srgb, var(--color-violet) 30%, transparent), transparent 72%),
+    radial-gradient(38% 40% at 18% 92%, color-mix(in srgb, var(--tint, var(--color-jade)) 34%, transparent), transparent 72%),
+    var(--color-canvas);
+  filter: blur(36px) saturate(1.25);
+}
+/* Phones: the page itself is the glass, so the glow shows through it. */
+html[data-theme='liquid'] #main {
+  background-color: transparent;
+}
+
+/* Round buttons and fields on the glass: little lenses. */
+html[data-theme='liquid'] .glass-btn {
+  background-color: rgb(255 255 255 / 0.08);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.26),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 6px 16px -6px rgb(0 0 0 / 0.5);
+}
+html[data-theme='liquid'] .glass-btn:hover {
+  background-color: rgb(255 255 255 / 0.16);
+}
+html[data-theme='liquid'] .glass-field {
+  background-color: rgb(255 255 255 / 0.07);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.09);
+  --tw-ring-color: transparent;
+}
+html[data-theme='liquid'] .glass-field:focus {
+  --tw-ring-color: color-mix(in srgb, var(--color-accent) 80%, transparent);
+}
+
+/* The top bar once the page scrolls under it: smoky glass, dark enough to read over any cover
+   (a sticky bar inside the scrolling panel cannot rely on backdrop blur in Chromium). */
+html[data-theme='liquid'] .topbar.is-scrolled {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0)), rgb(24 19 16 / 0.86) !important;
+  box-shadow:
+    inset 0 -1px 0 rgb(255 255 255 / 0.09),
+    0 10px 24px -14px rgb(0 0 0 / 0.7);
+}
+
+/* Brand buttons: glossy, like a drop of amber. */
+html[data-theme='liquid'] .bg-brand {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -3px 8px rgb(120 40 0 / 0.25),
+    var(--shadow-glow);
+}
+
+/* Menus, Cài đặt nhanh, dialogs: frosted glass over the page. */
+html[data-theme='liquid'] .bg-popover {
+  background-color: rgb(36 28 24 / 0.72);
+  backdrop-filter: blur(40px) saturate(1.9);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 0 0 1px rgb(255 255 255 / 0.09),
+    0 30px 70px -20px rgb(0 0 0 / 0.8);
+}
+
+/* Phones: the bottom navigation is a glass bar too. */
+html[data-theme='liquid'] .mobile-nav {
+  background-color: rgb(22 17 15 / 0.4);
+  backdrop-filter: blur(30px) saturate(1.9);
+  border-top-color: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+
+/* Theme picker swatches (Cài đặt → Giao diện). */
+.theme-swatch-liquid {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.25)),
+    radial-gradient(circle at 25% 30%, #ffb547, transparent 60%), radial-gradient(circle at 80% 75%, #8b5cf6, transparent 60%), #2a1d14;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.theme-swatch-classic {
+  background: linear-gradient(160deg, #151210 55%, #ffb547 56%, #ff6a3d);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }

@@ -15,8 +15,8 @@ export function TopBar() {
 
   return (
     <div
-      className={`sticky top-0 z-20 flex h-16 items-center gap-2 px-4 transition-[background-color,backdrop-filter] duration-300 md:rounded-t-[var(--radius-panel)] md:px-6 ${
-        scrolled ? 'backdrop-blur-2xl' : ''
+      className={`topbar sticky top-0 z-20 flex h-16 items-center gap-2 px-4 transition-[background-color,backdrop-filter] duration-300 md:rounded-t-[var(--radius-panel)] md:px-6 ${
+        scrolled ? 'is-scrolled backdrop-blur-2xl' : ''
       }`}
       style={{
         background: scrolled ? `color-mix(in srgb, ${headerColor ?? '#14141c'} 30%, rgb(12 12 18 / 0.95))` : 'transparent',
@@ -47,7 +47,7 @@ function NavButton({ label, onClick, children }: { label: string; onClick: () =>
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70"
+      className="glass-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70"
     >
       {children}
     </button>
@@ -106,7 +106,7 @@ function SearchInput() {
         onChange={(e) => setValue(e.target.value)}
         placeholder="Tìm bài hát, nghệ sĩ, album…"
         aria-label="Tìm kiếm"
-        className="h-11 w-full rounded-full bg-elevated pr-16 pl-11 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
+        className="glass-field h-11 w-full rounded-full bg-elevated pr-16 pl-11 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
       />
       {value ? (
         <button

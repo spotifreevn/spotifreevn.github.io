@@ -2,13 +2,18 @@ import { ChevronRight, Settings2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { canSetVolume } from '../lib/platform'
-import { CROSSFADE_DEFAULT, CROSSFADE_STEPS, useSettings, type TextSize } from '../store/settings'
+import { CROSSFADE_DEFAULT, CROSSFADE_STEPS, useSettings, type TextSize, type Theme } from '../store/settings'
 
 const SIZES: { id: TextSize; label: string; sample: string }[] = [
   { id: 'small', label: 'Nhỏ', sample: 'text-[13px]' },
   { id: 'normal', label: 'Vừa', sample: 'text-[15px]' },
   { id: 'large', label: 'Lớn', sample: 'text-[17px]' },
   { id: 'xlarge', label: 'Rất lớn', sample: 'text-[19px]' },
+]
+
+const THEMES: { id: Theme; label: string; hint: string }[] = [
+  { id: 'liquid', label: 'Kính lỏng', hint: 'Trong suốt, bóng bẩy' },
+  { id: 'classic', label: 'Cổ điển', hint: 'Tối, gọn gàng' },
 ]
 
 const SHORTCUTS: [string, string][] = [
@@ -54,7 +59,7 @@ export function DisplaySettingsButton() {
         title="Cài đặt nhanh (?)"
         onClick={() => setOpen(!open)}
         className={`flex h-10 w-10 items-center justify-center rounded-full transition ${
-          open ? 'bg-white text-black' : 'bg-black/40 text-white hover:bg-black/60'
+          open ? 'bg-white text-black' : 'glass-btn bg-black/40 text-white hover:bg-black/60'
         }`}
       >
         <Settings2 size={19} />
@@ -132,9 +137,30 @@ export function Toggle({
 
 /** Text size, contrast and motion: in the top-bar popover and on the Settings page. */
 export function DisplayControls() {
-  const { textSize, highContrast, reduceMotion, set } = useSettings()
+  const { theme, textSize, highContrast, reduceMotion, set } = useSettings()
   return (
     <>
+      <div className="mb-2 text-sm font-bold">Giao diện</div>
+      <div role="radiogroup" aria-label="Giao diện" className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/30 p-1.5">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            role="radio"
+            aria-checked={theme === t.id}
+            onClick={() => set({ theme: t.id })}
+            className={`flex items-center gap-2.5 rounded-xl p-2 text-left transition ${
+              theme === t.id ? 'bg-white text-black' : 'text-white/85 hover:bg-white/10'
+            }`}
+          >
+            <span className={`theme-swatch-${t.id} h-9 w-9 shrink-0 rounded-lg`} aria-hidden />
+            <span className="min-w-0">
+              <span className="block text-sm font-bold">{t.label}</span>
+              <span className={`block truncate text-[11px] ${theme === t.id ? 'text-black/60' : 'text-subdued'}`}>{t.hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+
       <div className="mb-2 text-sm font-bold">Cỡ chữ</div>
       <div role="radiogroup" aria-label="Cỡ chữ" className="mb-5 grid grid-cols-4 gap-1.5 rounded-2xl bg-black/30 p-1.5">
         {SIZES.map((s) => (

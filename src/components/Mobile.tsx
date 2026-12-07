@@ -16,7 +16,7 @@ import { VideoSlot } from './Video'
 /** Bottom tab bar on phones. */
 export function MobileNav() {
   return (
-    <nav className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl">
+    <nav className="mobile-nav grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl">
       <Tab to="/" icon={<House size={22} />} label="Trang chủ" />
       <Tab to="/search" icon={<Compass size={22} />} label="Khám phá" />
       <Tab to="/library" icon={<Library size={22} />} label="Thư viện" />
