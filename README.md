@@ -160,7 +160,7 @@ Trang chủ, Khám phá (`/discover`) và Tìm kiếm hiện bảng xếp hạng
 | Nguồn | Khóa | Dùng cho |
 | --- | --- | --- |
 | Bảng xếp hạng Apple Music (RSS) + iTunes Lookup | Không cần | Bảng xếp hạng theo khu vực, bài hát, album, ảnh bìa, đoạn nghe thử 30 giây |
-| Last.fm | `LASTFM_API_KEY` (miễn phí, chỉ dùng phi thương mại) | Bảng xếp hạng Last.fm Việt Nam và toàn cầu |
+| Last.fm | `LASTFM_API_KEY` (cần gói Last.fm Pro trả phí; chỉ dùng phi thương mại) | Bảng xếp hạng Last.fm Việt Nam và toàn cầu |
 | MusicBrainz | Không cần (1 yêu cầu/giây) | Mã MusicBrainz và ISRC khi khớp chắc chắn |
 
 Đây chỉ là **thông tin bài hát**: Spotifree phát được đoạn nghe thử 30 giây Apple cung cấp, luôn kèm huy hiệu
@@ -176,7 +176,8 @@ Cài đặt một lần:
    npx supabase functions deploy music-sync --project-ref <mã dự án> --no-verify-jwt
    ```
    (`--no-verify-jwt` vì lịch chạy gửi token riêng; function tự kiểm tra token đó hoặc tài khoản quản trị.)
-3. Tùy chọn, bật Last.fm: lấy khóa ở https://www.last.fm/api/account/create, rồi
+3. Tùy chọn, bật Last.fm (Last.fm hiện bắt buộc gói Pro trả phí mới tạo được khóa): lấy khóa ở
+   https://www.last.fm/api/account/create, rồi
    **Edge Functions → Secrets** thêm `LASTFM_API_KEY`. Khóa chỉ nằm trên máy chủ, không vào trình duyệt hay GitHub.
 4. **Studio → Nguồn dữ liệu** → **Đồng bộ bảng xếp hạng** để có dữ liệu ngay (khoảng 2 phút), không cần chờ lịch.
 

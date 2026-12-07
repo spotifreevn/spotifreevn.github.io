@@ -133,7 +133,7 @@ insert into public.music_providers (id, name, enabled, configured, status, note)
   ('apple', 'Apple Music (bảng xếp hạng, iTunes)', true, true, 'idle',
    'Không cần khóa. Bảng xếp hạng theo khu vực, thông tin bài hát, album, nghệ sĩ, ảnh bìa và đoạn nghe thử 30 giây.'),
   ('lastfm', 'Last.fm', true, false, 'not_configured',
-   'Cần LASTFM_API_KEY (miễn phí). Bảng xếp hạng bài hát, nghệ sĩ theo quốc gia và toàn cầu.'),
+   'Cần LASTFM_API_KEY (Last.fm yêu cầu gói Pro trả phí để có khóa). Bảng xếp hạng bài hát, nghệ sĩ theo quốc gia và toàn cầu.'),
   ('musicbrainz', 'MusicBrainz', true, true, 'idle',
    'Không cần khóa, tối đa 1 yêu cầu mỗi giây. Bổ sung mã ISRC và mã MusicBrainz khi khớp chắc chắn.'),
   ('spotify', 'Spotify Web API', false, false, 'disabled',
