@@ -11,7 +11,13 @@ interface TracksState {
   durations: Record<string, number>
   setLocal: (local: Track[]) => void
   setDuration: (id: string, seconds: number) => void
+  /** Songs from the synced catalog put in the queue (Apple Music), kept so the queue survives a reload. */
+  remote: Record<string, Track>
+  addRemote: (list: Track[]) => void
 }
+
+/** How many catalog songs to remember. */
+const REMOTE_MAX = 400
 
 export const useTrackStore = create<TracksState>()(
   persist(
@@ -20,32 +26,48 @@ export const useTrackStore = create<TracksState>()(
       durations: {},
       setLocal: (local) => set({ local }),
       setDuration: (id, seconds) => set((s) => ({ durations: { ...s.durations, [id]: seconds } })),
+      remote: {},
+      addRemote: (list) =>
+        set((s) => {
+          const next = { ...s.remote }
+          for (const t of list) {
+            delete next[t.id]
+            next[t.id] = t
+          }
+          const keys = Object.keys(next)
+          for (const k of keys.slice(0, Math.max(0, keys.length - REMOTE_MAX))) delete next[k]
+          return { remote: next }
+        }),
     }),
-    { name: 'spotifree-tracks', partialize: (s) => ({ durations: s.durations }) },
+    { name: 'spotifree-tracks', partialize: (s) => ({ durations: s.durations, remote: s.remote }) },
   ),
 )
 
 export function getTrack(id: string): Track | undefined {
-  return catalogTrackById[id] ?? useTrackStore.getState().local.find((t) => t.id === id)
+  const s = useTrackStore.getState()
+  return catalogTrackById[id] ?? s.remote[id] ?? s.local.find((t) => t.id === id)
 }
 
 export function useTrack(id: string | null | undefined) {
   const local = useTrackStore((s) => s.local)
+  const remote = useTrackStore((s) => (id ? s.remote[id] : undefined))
   if (!id) return undefined
-  return catalogTrackById[id] ?? local.find((t) => t.id === id)
+  return catalogTrackById[id] ?? remote ?? local.find((t) => t.id === id)
 }
 
 export function useTracks(ids: string[]) {
   const local = useTrackStore((s) => s.local)
+  const remote = useTrackStore((s) => s.remote)
   return useMemo(() => {
     const localById = new Map(local.map((t) => [t.id, t]))
-    return ids.map((id) => catalogTrackById[id] ?? localById.get(id)).filter((t): t is Track => !!t)
-  }, [ids, local])
+    return ids.map((id) => catalogTrackById[id] ?? remote[id] ?? localById.get(id)).filter((t): t is Track => !!t)
+  }, [ids, local, remote])
 }
 
 export function useDuration(id: string) {
   const measured = useTrackStore((s) => s.durations[id])
-  return measured ?? catalogTrackById[id]?.duration
+  const remote = useTrackStore((s) => s.remote[id]?.duration)
+  return measured ?? catalogTrackById[id]?.duration ?? remote
 }
 
 // ---- Duration probing: read metadata of a few files at a time ----

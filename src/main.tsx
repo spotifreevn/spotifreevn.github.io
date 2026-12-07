@@ -15,6 +15,7 @@ import { startScrollbars } from './lib/scrollbars'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
+import { restoreAppleMusic } from './lib/applemusic'
 import { initPlayCounts } from './lib/plays'
 import { initAuth } from './store/auth'
 import { initBlends } from './store/blends'
@@ -24,6 +25,8 @@ import { initAudio } from './store/player'
 // restoring the last played track and drawing the app.
 const catalogReady = loadRemoteCatalog().catch(() => {})
 Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
+// Apple Music: a listener who connected before gets MusicKit back without signing in again.
+restoreAppleMusic()
 // Member sign-in and syncing their library.
 initAuth()
 // Giai điệu chung (blends) of signed-in members, once the music list is known.

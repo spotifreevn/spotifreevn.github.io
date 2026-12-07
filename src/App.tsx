@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useCoverColor } from './lib/color'
 import { useTrack } from './store/tracks'
-import { Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { GuestBar } from './components/GuestBar'
 import { setCurrentPath, setNavigator } from './lib/nav'
 import { supabase } from './lib/supabase'
@@ -48,6 +48,16 @@ const MusicArtistPage = lazy(() => import('./pages/Discover').then((m) => ({ def
 const MusicTrackPage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.MusicTrackPage })))
 const MusicBrowsePage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.MusicBrowsePage })))
 const lazyPage = (page: ReactNode) => <Suspense fallback={null}>{page}</Suspense>
+
+/**
+ * Apple Music songs in the queue point at their catalog album and artist ("mc-al-<id>", "mc-ar-<id>"):
+ * those open on the catalog's own pages.
+ */
+function CatalogRedirect({ kind, page }: { kind: 'album' | 'artist'; page: ReactNode }) {
+  const { id = '' } = useParams()
+  const prefix = kind === 'album' ? 'mc-al-' : 'mc-ar-'
+  return id.startsWith(prefix) ? <Navigate to={`/discover/${kind}/${id.slice(prefix.length)}`} replace /> : page
+}
 
 export default function App() {
   const mainRef = useRef<HTMLElement>(null)
@@ -121,8 +131,8 @@ export default function App() {
                 <Route path="/discover/artist/:id" element={lazyPage(<MusicArtistPage />)} />
                 <Route path="/discover/track/:id" element={lazyPage(<MusicTrackPage />)} />
                 <Route path="/discover/browse/:kind" element={lazyPage(<MusicBrowsePage />)} />
-                <Route path="/album/:id" element={<AlbumPage />} />
-                <Route path="/artist/:id" element={<ArtistPage />} />
+                <Route path="/album/:id" element={<CatalogRedirect kind="album" page={<AlbumPage />} />} />
+                <Route path="/artist/:id" element={<CatalogRedirect kind="artist" page={<ArtistPage />} />} />
                 <Route path="/playlist/:id" element={<PlaylistPage />} />
                 <Route path="/folder/:id" element={<FolderPage />} />
                 <Route path="/blend/:id" element={<BlendPage />} />

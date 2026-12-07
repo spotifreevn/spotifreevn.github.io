@@ -3,7 +3,10 @@ import { Link, useParams } from 'react-router'
 import { Shelf } from '../components/Card'
 import { Cover } from '../components/Cover'
 import {
+  AppleMusicHint,
   FullPlayButton,
+  PlayAllButton,
+  usePlayableId,
   AlbumCard,
   AppleMusicBadge,
   artistImage,
@@ -18,7 +21,8 @@ import {
   SongListSkeleton,
   trackRows,
 } from '../components/MusicCatalog'
-import { studioTrackFor } from '../lib/studioMatch'
+import { useAppleMusic } from '../lib/applemusic'
+import { playableId } from '../lib/catalogPlay'
 import { PageHeader } from '../components/PageHeader'
 import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
@@ -159,7 +163,7 @@ export default function DiscoverPage() {
             )}
             {songs ? (
               <>
-                <SongList rows={entryRows(shown.slice(0, genre ? 50 : 20))} />
+                <SongList rows={entryRows(shown.slice(0, genre ? 50 : 20))} name={songs.title} />
                 <div className="mt-4 flex justify-start px-4 md:px-7">
                   <AppleMusicBadge href={songs.entries[0]?.track?.external_url ?? 'https://music.apple.com/vn/'} />
                 </div>
@@ -263,7 +267,7 @@ export function ChartPage() {
         </p>
       </header>
       {chart.kind === 'songs' ? (
-        <SongList rows={entryRows(chart.entries)} />
+        <SongList rows={entryRows(chart.entries)} name={chart.title} />
       ) : chart.kind === 'albums' ? (
         <Shelf title="Album" wrap>
           {chart.entries.flatMap((e) =>
@@ -295,6 +299,24 @@ export function ChartPage() {
       <CatalogCredits />
     </div>
   )
+}
+
+/** What of an album plays in full here, and what is only a sample. */
+function AlbumNote({ tracks, previews }: { tracks: MusicTrack[]; previews: number }) {
+  const apple = useAppleMusic((s) => s.status === 'connected')
+  const full = tracks.filter((t) => playableId(t, apple)).length
+  if (!tracks.length) return null
+  const text =
+    full === tracks.length
+      ? apple
+        ? 'Nghe cả album qua Apple Music.'
+        : 'Nghe cả album trên Spotifree.'
+      : full > 0
+        ? `${full}/${tracks.length} bài nghe được cả bài; các bài còn lại chỉ nghe thử 30 giây.`
+        : previews > 0
+          ? `Chỉ nghe thử 30 giây${previews < tracks.length ? ` (${previews}/${tracks.length} bài có)` : ''}. Kết nối Apple Music để nghe cả album.`
+          : 'Spotifree chưa phát được album này. Nghe trên Apple Music.'
+  return <p className="max-w-md text-sm text-subdued">{text}</p>
 }
 
 /** /discover/album/:id */
@@ -336,16 +358,13 @@ export function MusicAlbumPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-5 md:px-7 md:py-6">
+        <PlayAllButton list={tracks} name={album.title} />
         {album.local_album_id && <OnSpotifree to={`/album/db-al-${album.local_album_id}`} />}
         <AppleMusicBadge href={album.external_url} />
-        <p className="max-w-md text-sm text-subdued">
-          {previews > 0
-            ? `Spotifree chỉ phát được đoạn nghe thử 30 giây${previews < tracks.length ? ` (${previews}/${tracks.length} bài có)` : ''}. Nghe trọn album trên Apple Music.`
-            : 'Spotifree chưa có quyền phát album này. Nghe trên Apple Music.'}
-        </p>
+        <AlbumNote tracks={tracks} previews={previews} />
       </div>
       {tracks.length ? (
-        <SongList rows={trackRows(tracks, 'track')} showAlbum={false} />
+        <SongList rows={trackRows(tracks, 'track')} showAlbum={false} name={album.title} />
       ) : (
         <CatalogNotice title="Chưa có danh sách bài hát">Danh sách bài sẽ có sau lượt đồng bộ tiếp theo.</CatalogNotice>
       )}
@@ -423,6 +442,7 @@ export function MusicArtistPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-5 md:px-7 md:py-6">
+        <PlayAllButton list={songs.slice(0, 10)} name={artist.name} />
         {artist.local_artist_id && <OnSpotifree to={`/artist/db-ar-${artist.local_artist_id}`}>Nghe trên Spotifree</OnSpotifree>}
         <AppleMusicBadge href={artist.external_url} />
         {!!artist.aliases?.length && <p className="text-sm text-subdued">Còn được biết đến là {artist.aliases.slice(0, 5).join(', ')}</p>}
@@ -430,7 +450,7 @@ export function MusicArtistPage() {
       {songs.length > 0 && (
         <section className="mb-10">
           <h2 className="mb-3 px-4 text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em] md:px-7 md:text-[26px]">Bài hát</h2>
-          <SongList rows={trackRows(songs.slice(0, 10))} />
+          <SongList rows={trackRows(songs.slice(0, 10))} name={artist.name} />
         </section>
       )}
       {full.length > 0 && (
@@ -453,6 +473,28 @@ export function MusicArtistPage() {
   )
 }
 
+/** The song page's play button: the full song when it can play here, else its sample. */
+function TrackPlay({ track, localPath }: { track: MusicTrack; localPath: string | null }) {
+  const id = usePlayableId(track)
+  if (id)
+    return (
+      <span className="flex items-center gap-2.5 text-sm font-semibold">
+        <FullPlayButton track={track} list={[track]} name={track.title} size={52} />
+        {id.startsWith('am-') ? 'Phát cả bài (Apple Music)' : 'Phát cả bài'}
+      </span>
+    )
+  return (
+    <>
+      {localPath && <OnSpotifree to={localPath} />}
+      {track.preview_url && (
+        <span className="flex items-center gap-2.5 text-sm text-subdued">
+          <PreviewButton track={track} size={44} /> Nghe thử 30 giây
+        </span>
+      )}
+    </>
+  )
+}
+
 /** /discover/track/:id — one song: details, its sample, other versions, the same song on Spotifree. */
 export function MusicTrackPage() {
   const { id = '' } = useParams()
@@ -463,7 +505,6 @@ export function MusicTrackPage() {
   if (res.state === 'off' || (res.state === 'ready' && !res.data)) return <Missing what="bài hát" />
   if (res.state === 'error') return <Failed onRetry={res.retry} />
   const { track, album, artist, others, local } = data!
-  const full = studioTrackFor(track)
   const version = track.version && track.version !== 'original' ? VERSION_NAMES[track.version] : null
   const facts: [string, string][] = [
     ['Nghệ sĩ', track.artist_name],
@@ -504,20 +545,10 @@ export function MusicTrackPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-5 md:px-7 md:py-6">
-        {full ? (
-          <span className="flex items-center gap-2.5 text-sm font-semibold">
-            <FullPlayButton id={full} title={track.title} size={52} /> Phát cả bài
-          </span>
-        ) : (
-          local && <OnSpotifree to={local.albumPath} />
-        )}
-        {!full && track.preview_url && (
-          <span className="flex items-center gap-2.5 text-sm text-subdued">
-            <PreviewButton track={track} size={44} /> Nghe thử 30 giây
-          </span>
-        )}
+        <TrackPlay track={track} localPath={local?.albumPath ?? null} />
         <AppleMusicBadge href={track.external_url} />
       </div>
+      <AppleMusicHint list={[track]} />
       <dl className="mx-4 grid max-w-2xl grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm md:mx-7">
         {facts
           .filter(([, v]) => v)

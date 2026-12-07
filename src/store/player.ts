@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { ContextType, PlayContext } from '../types'
 import { yt, YTState } from '../lib/youtube'
+import { apple, appleReady, useAppleMusic, type AppleStatus } from '../lib/applemusic'
 import type { Track } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
@@ -31,13 +32,14 @@ let audio = decks.active
 const deckMode = canSetVolume
 
 /**
- * Which player is in charge: the audio element, or the embedded YouTube player
- * for songs that play from their official music video.
+ * Which player is in charge: the audio element, the embedded YouTube player for songs that play
+ * from their official music video, or Apple's MusicKit for Apple Music songs (full songs for
+ * listeners with an Apple Music subscription). Only one of them ever plays.
  */
-let engine: 'audio' | 'yt' = 'audio'
+let engine: 'audio' | 'yt' | 'apple' = 'audio'
 
 /** Position and length of whatever is playing, in seconds. */
-export const currentTime = () => (engine === 'yt' ? yt.time() : audio.currentTime)
+export const currentTime = () => (engine === 'yt' ? yt.time() : engine === 'apple' ? useProgress.getState().currentTime : audio.currentTime)
 export const currentDuration = () => useProgress.getState().duration
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -81,8 +83,11 @@ export const useProgress = create<{
   currentTime: number
   duration: number
   isPlaying: boolean
-  /** youtube: the music video; preview: Apple Music's 30-second preview, used when the video can't play here. */
-  source: 'audio' | 'youtube' | 'preview'
+  /**
+   * youtube: the music video; preview: Apple Music's 30-second preview, used when the video can't play here;
+   * apple: the full song through Apple Music (MusicKit).
+   */
+  source: 'audio' | 'youtube' | 'preview' | 'apple'
   /** Asked YouTube to play, but the song hasn't started yet — usually because YouTube is showing an ad. */
   waitingForYouTube: boolean
 }>()(() => ({
@@ -164,7 +169,7 @@ function load(id: string, autoplay: boolean) {
   const from = loadedId
   loadedId = id
   clearTimeout(analyseTimer)
-  if (t.youtubeId) {
+  if (t.appleId) {
     finishDecks()
     decks.clearPreload()
     if (audio.getAttribute('src')) {
@@ -172,6 +177,21 @@ function load(id: string, autoplay: boolean) {
       audio.removeAttribute('src')
       audio.load()
     }
+    stopWaiting()
+    if (engine === 'yt') yt.stop()
+    engine = 'apple'
+    appleLoaded = null
+    useProgress.setState({ source: 'apple', isPlaying: false })
+    void startApple(id, t.appleId, autoplay)
+  } else if (t.youtubeId) {
+    finishDecks()
+    decks.clearPreload()
+    if (audio.getAttribute('src')) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    if (engine === 'apple') apple.stop()
     engine = 'yt'
     useProgress.setState({ source: 'youtube', isPlaying: false })
     if (autoplay) expectYouTube()
@@ -180,6 +200,7 @@ function load(id: string, autoplay: boolean) {
   } else {
     stopWaiting()
     if (engine === 'yt') yt.stop()
+    if (engine === 'apple') apple.stop()
     engine = 'audio'
     // Not starting on its own: say so now (changing the source of a playing element doesn't always fire "pause").
     useProgress.setState(autoplay ? { source: 'audio' } : { source: 'audio', isPlaying: false })
@@ -363,6 +384,64 @@ function onYouTubeState(state: number) {
   }
 }
 
+// ---------- Apple Music (MusicKit) ----------
+
+/** The Apple Music song MusicKit has loaded, as our track id (null: none, or another one). */
+let appleLoaded: string | null = null
+
+/** Why an Apple Music song can't play in full here, in words. */
+function appleBlockedMessage(st: AppleStatus) {
+  if (st === 'unsupported') return 'Bài từ Apple Music chỉ nghe cả bài trên trang web Spotifree (trình duyệt).'
+  if (st === 'unconfigured') return 'Spotifree chưa bật Apple Music, nên chưa nghe được cả bài này.'
+  if (st === 'no-subscription') return 'Tài khoản Apple Music của bạn chưa có gói nghe cả bài.'
+  if (st === 'error') return useAppleMusic.getState().message ?? 'Apple Music đang lỗi. Thử kết nối lại trong Cài đặt.'
+  return 'Kết nối Apple Music để nghe cả bài này.'
+}
+
+async function startApple(id: string, appleId: string, autoplay: boolean) {
+  await appleReady()
+  if (usePlayer.getState().currentId !== id || engine !== 'apple') return
+  const st = useAppleMusic.getState().status
+  if (st !== 'connected') {
+    if (autoplay)
+      toast(
+        appleBlockedMessage(st),
+        st === 'unconfigured' || st === 'unsupported' ? undefined : { label: 'Cài đặt', run: () => navigateTo('/settings#apple-music') },
+      )
+    return
+  }
+  try {
+    await apple.load(appleId, autoplay)
+    if (usePlayer.getState().currentId === id) appleLoaded = id
+  } catch (e) {
+    if (usePlayer.getState().currentId !== id) return
+    const kind = (e as { kind?: string }).kind
+    if (kind === 'subscription') {
+      apple.markNoSubscription()
+      toast(appleBlockedMessage('no-subscription'))
+    } else if (kind === 'unavailable') {
+      toast('Bài này không có trên Apple Music ở khu vực của bạn, chuyển sang bài tiếp theo')
+      setTimeout(() => usePlayer.getState().currentId === id && usePlayer.getState().next(true), 1500)
+    } else toast(`Apple Music không phát được bài này: ${e instanceof Error ? e.message : 'lỗi'}`)
+  }
+}
+
+/**
+ * Apple only plays a preview to accounts without a subscription. Never pass that off as the song:
+ * stop, and say why.
+ */
+function checkApplePreview(duration: number) {
+  const id = usePlayer.getState().currentId
+  const full = id ? getTrack(id)?.duration : undefined
+  if (!full || full < 40 || duration <= 0 || duration > 31) return false
+  apple.stop()
+  appleLoaded = null
+  apple.markNoSubscription()
+  useProgress.setState({ isPlaying: false, currentTime: 0, duration: full })
+  toast(appleBlockedMessage('no-subscription'), { label: 'Cài đặt', run: () => navigateTo('/settings#apple-music') })
+  return true
+}
+
 /**
  * Only members listen: a guest who presses play is taken to the sign-up page
  * (and comes back to the same page afterwards). Browsing stays open to everyone.
@@ -431,6 +510,12 @@ export const usePlayer = create<PlayerState>()(
           }
           return
         }
+        if (engine === 'apple') {
+          if (useProgress.getState().isPlaying) apple.pause()
+          else if (appleLoaded === currentId) apple.play()
+          else load(currentId, true)
+          return
+        }
         if (!audio.src) load(currentId, true)
         else if (audio.paused) audio.play().catch(() => {})
         else audio.pause()
@@ -443,6 +528,9 @@ export const usePlayer = create<PlayerState>()(
           if (engine === 'yt') {
             yt.seek(0)
             yt.play()
+          } else if (engine === 'apple') {
+            apple.seek(0)
+            apple.play()
           } else {
             audio.currentTime = 0
             audio.play().catch(() => {})
@@ -512,6 +600,7 @@ export const usePlayer = create<PlayerState>()(
         finishDecks()
         clearGaplessTimer()
         if (engine === 'yt') yt.seek(seconds)
+        else if (engine === 'apple') apple.seek(seconds)
         else audio.currentTime = seconds
         useProgress.setState({ currentTime: seconds })
       },
@@ -519,6 +608,7 @@ export const usePlayer = create<PlayerState>()(
       setVolume: (v) => {
         decks.setVolume(v, false)
         yt.setVolume(v, false)
+        apple.setVolume(v, false)
         set({ volume: v, muted: false })
       },
 
@@ -526,6 +616,7 @@ export const usePlayer = create<PlayerState>()(
         const muted = !get().muted
         decks.setVolume(get().volume, muted)
         yt.setVolume(get().volume, muted)
+        apple.setVolume(get().volume, muted)
         set({ muted })
       },
 
@@ -659,6 +750,29 @@ export function initAudio() {
     },
   })
   yt.preload()
+  apple.setHandlers({
+    onState: (st) => {
+      if (engine !== 'apple') return
+      if (st === 'playing') {
+        if (!checkApplePreview(useProgress.getState().duration)) useProgress.setState({ isPlaying: true })
+      } else if (st === 'paused') useProgress.setState({ isPlaying: false })
+      else if (st === 'ended') {
+        useProgress.setState({ isPlaying: false })
+        usePlayer.getState().next(true)
+      }
+    },
+    onTime: (time, duration) => {
+      if (engine !== 'apple') return
+      if (duration > 0 && appleLoaded && checkApplePreview(duration)) return
+      useProgress.setState(duration > 0 ? { currentTime: time, duration } : { currentTime: time })
+    },
+    onError: (message) => {
+      if (engine !== 'apple') return
+      useProgress.setState({ isPlaying: false })
+      toast(`Apple Music: ${message}`)
+    },
+  })
+  apple.setVolume(s.volume, s.muted)
 
   // Restore the last track (paused), like Spotify does on launch.
   const last = s.currentId ? getTrack(s.currentId) : undefined
@@ -723,6 +837,7 @@ export function initAudio() {
     finishDecks()
     audio.pause()
     if (engine === 'yt') yt.pause()
+    if (engine === 'apple') apple.pause()
   })
 
   if ('mediaSession' in navigator) {

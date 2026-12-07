@@ -1,10 +1,11 @@
 import { AlertCircle, Clock3, ExternalLink, Pause, Play, RefreshCw } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { coverFromString, formatTime } from '../lib/format'
 import { APPLE_BADGE, year, type Chart, type ChartEntry, type MusicAlbum, type MusicArtist, type MusicTrack } from '../lib/music'
 import { togglePreview, usePreview } from '../lib/preview'
-import { studioContext, studioTrackFor } from '../lib/studioMatch'
+import { appleSongId, probeAppleMusic, useAppleMusic } from '../lib/applemusic'
+import { playableId, playCatalog } from '../lib/catalogPlay'
 import { usePlayer, useProgress } from '../store/player'
 import type { CoverSpec } from '../types'
 import { Cover } from './Cover'
@@ -75,24 +76,36 @@ export function PreviewButton({ track, size = 34 }: { track: Pick<MusicTrack, 'i
   )
 }
 
+/** The list a row belongs to, so playing one song plays on through the rest (like an album). */
+const ListContext = createContext<{ list: MusicTrack[]; name: string }>({ list: [], name: 'Kho nhạc' })
+
+/** The id the player uses for this song now (Studio upload, or Apple Music once connected), or null. */
+export function usePlayableId(t: MusicTrack | null | undefined) {
+  const apple = useAppleMusic((s) => s.status === 'connected')
+  return t ? playableId(t, apple) : null
+}
+
 /**
- * Play a song uploaded in Studio, in full, in the main player (its timeline, queue and listen count),
- * starting from that song in its album.
+ * Play a song in full in the main player (timeline, queue, listen count): the Studio upload, or
+ * Apple Music for a connected subscriber. Plays on through the list it is in.
  */
-export function FullPlayButton({ id, title, size = 34 }: { id: string; title: string; size?: number }) {
-  const current = usePlayer((s) => s.currentId === id)
+export function FullPlayButton({ track, list, name, size = 34 }: { track: MusicTrack; list?: MusicTrack[]; name?: string; size?: number }) {
+  const ctx = useContext(ListContext)
+  const id = usePlayableId(track)
+  const current = usePlayer((s) => !!id && s.currentId === id)
   const playing = useProgress((s) => s.isPlaying) && current
+  if (!id) return null
+  const viaApple = id.startsWith('am-')
   return (
     <button
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
         if (current) return usePlayer.getState().toggle()
-        const c = studioContext(id)
-        if (c) usePlayer.getState().playContext(c.ids, c.start, c.context)
+        playCatalog(list ?? (ctx.list.length ? ctx.list : [track]), name ?? ctx.name, track)
       }}
-      aria-label={`${playing ? 'Tạm dừng' : 'Phát'}: ${title}`}
-      title={playing ? 'Tạm dừng' : 'Phát cả bài trên Spotifree'}
+      aria-label={`${playing ? 'Tạm dừng' : 'Phát'}: ${track.title}`}
+      title={playing ? 'Tạm dừng' : viaApple ? 'Phát cả bài qua Apple Music' : 'Phát cả bài trên Spotifree'}
       className="flex shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-md transition hover:scale-105"
       style={{ width: size, height: size }}
     >
@@ -105,11 +118,35 @@ export function FullPlayButton({ id, title, size = 34 }: { id: string; title: st
   )
 }
 
-/** The row's button: the full song when Studio has it, else the sample, else a link out. */
+/** "Phát": a whole album, an artist's songs… from the first song that can play in full. */
+export function PlayAllButton({ list, name, size = 56 }: { list: MusicTrack[]; name: string; size?: number }) {
+  const apple = useAppleMusic((s) => s.status === 'connected')
+  const ids = list.map((t) => playableId(t, apple)).filter(Boolean)
+  const context = usePlayer((s) => s.context?.id === `catalog:${name}`)
+  const playing = useProgress((s) => s.isPlaying) && context
+  if (!ids.length) return null
+  return (
+    <button
+      onClick={() => (context ? usePlayer.getState().toggle() : playCatalog(list, name))}
+      aria-label={playing ? `Tạm dừng ${name}` : `Phát ${name}`}
+      title={`${ids.length}/${list.length} bài nghe được cả bài`}
+      className="flex shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg transition hover:scale-105"
+      style={{ width: size, height: size }}
+    >
+      {playing ? (
+        <Pause size={size * 0.4} fill="currentColor" />
+      ) : (
+        <Play size={size * 0.4} fill="currentColor" className="translate-x-0.5" />
+      )}
+    </button>
+  )
+}
+
+/** The row's button: the full song when it can play, else the sample, else a link out. */
 function RowAction({ row, size }: { row: SongRow; size?: number }) {
   const t = row.track
-  const full = t ? studioTrackFor(t) : null
-  if (full) return <FullPlayButton id={full} title={row.name} size={size} />
+  const id = usePlayableId(t)
+  if (t && id) return <FullPlayButton track={t} size={size} />
   if (t?.preview_url) return <PreviewButton track={t} size={size} />
   return <OpenLink href={t?.external_url ?? row.externalUrl} />
 }
@@ -117,8 +154,45 @@ function RowAction({ row, size }: { row: SongRow; size?: number }) {
 /** Whether this row is the one playing, sample or full song. */
 function useRowCurrent(t: MusicTrack | null) {
   const sample = usePreview((s) => !!t && s.id === t.id)
-  const full = usePlayer((s) => !!t && !!s.currentId && s.currentId === studioTrackFor(t))
+  const id = usePlayableId(t)
+  const full = usePlayer((s) => !!id && s.currentId === id)
   return sample || full
+}
+
+/**
+ * Under a list with songs that only have a sample: how to hear them in full (Apple Music), or
+ * why not yet. Nothing when Apple Music isn't offered on this site or device.
+ */
+export function AppleMusicHint({ list }: { list: MusicTrack[] }) {
+  const status = useAppleMusic((s) => s.status)
+  useEffect(() => {
+    if (status === 'unknown') void probeAppleMusic()
+  }, [status])
+  const apple = status === 'connected'
+  const missing = list.some((t) => !playableId(t, apple) && appleSongId(t.external_url))
+  if (!missing || !['disconnected', 'no-subscription', 'error'].includes(status)) return null
+  return (
+    <div className="mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-white/[0.04] px-4 py-3 text-sm ring-1 ring-white/[0.07] md:mx-7">
+      <span className="min-w-0 flex-1 text-subdued">
+        {status === 'no-subscription'
+          ? 'Tài khoản Apple Music của bạn chỉ nghe được đoạn thử 30 giây. Cần gói Apple Music để nghe cả bài.'
+          : status === 'error'
+            ? 'Apple Music đang lỗi kết nối, các bài này tạm thời chỉ nghe thử 30 giây.'
+            : 'Các bài có nút tròn trong suốt chỉ nghe thử 30 giây. Kết nối Apple Music (cần gói Apple Music) để nghe cả bài ngay trên Spotifree.'}
+      </span>
+      <Link
+        to="/settings#apple-music"
+        className="shrink-0 rounded-full bg-white px-4 py-1.5 text-[13px] font-bold text-black transition hover:scale-[1.03]"
+      >
+        {status === 'disconnected' ? 'Kết nối Apple Music' : 'Xem cài đặt'}
+      </Link>
+    </div>
+  )
+}
+
+/** "Chỉ thông tin" unless the song plays in full here. */
+function RowTag({ track }: { track: MusicTrack }) {
+  return usePlayableId(track) ? null : <AvailabilityTag track={track} />
 }
 
 /** "Chỉ thông tin": a song Spotifree can't play at all (no sample either). Songs with a sample show its button instead. */
@@ -181,51 +255,64 @@ export function SongList({
   showAlbum = true,
   numbered = true,
   head = true,
+  name = 'Kho nhạc',
 }: {
   rows: SongRow[]
   showAlbum?: boolean
   numbered?: boolean
   head?: boolean
+  /** What "Đang phát từ" says when a song of this list plays. */
+  name?: string
 }) {
   const wide = useWide()
+  const list = useMemo(() => rows.map((r) => r.track).filter((t): t is MusicTrack => !!t), [rows])
   const cols = `${numbered ? '2.25rem ' : ''}minmax(0,3fr) ${showAlbum && wide.on ? 'minmax(0,2fr) ' : ''}3.5rem 8rem`
+  const ctx = useMemo(() => ({ list, name }), [list, name])
   return (
-    <div ref={wide.ref} className="px-2 md:px-5">
-      {head && wide.on && (
-        <div
-          className="mb-2 grid h-10 items-center gap-4 border-b border-white/[0.07] px-4 text-[11px] font-bold tracking-[0.14em] text-subdued uppercase"
-          style={{ gridTemplateColumns: cols }}
-        >
-          {numbered && <div className="text-right">#</div>}
-          <div>Tiêu đề</div>
-          {showAlbum && <div>Album</div>}
-          <div className="flex justify-end" title="Thời lượng" aria-label="Thời lượng">
-            <Clock3 size={15} />
+    <ListContext.Provider value={ctx}>
+      <div ref={wide.ref} className="px-2 md:px-5">
+        {head && wide.on && (
+          <div
+            className="mb-2 grid h-10 items-center gap-4 border-b border-white/[0.07] px-4 text-[11px] font-bold tracking-[0.14em] text-subdued uppercase"
+            style={{ gridTemplateColumns: cols }}
+          >
+            {numbered && <div className="text-right">#</div>}
+            <div>Tiêu đề</div>
+            {showAlbum && <div>Album</div>}
+            <div className="flex justify-end" title="Thời lượng" aria-label="Thời lượng">
+              <Clock3 size={15} />
+            </div>
+            <div />
           </div>
-          <div />
-        </div>
-      )}
-      <ol>
-        {rows.map((row, i) =>
-          wide.on ? (
-            <WideRow key={row.key} row={row} n={row.position ?? i + 1} cols={cols} numbered={numbered} showAlbum={showAlbum} />
-          ) : (
-            <NarrowRow key={row.key} row={row} n={row.position ?? i + 1} numbered={numbered} />
-          ),
         )}
-      </ol>
-    </div>
+        <ol>
+          {rows.map((row, i) =>
+            wide.on ? (
+              <WideRow key={row.key} row={row} n={row.position ?? i + 1} cols={cols} numbered={numbered} showAlbum={showAlbum} />
+            ) : (
+              <NarrowRow key={row.key} row={row} n={row.position ?? i + 1} numbered={numbered} />
+            ),
+          )}
+        </ol>
+      </div>
+      <AppleMusicHint list={list} />
+    </ListContext.Provider>
   )
 }
 
 /** Compact numbered songs in columns (home page). */
-export function CompactSongs({ rows }: { rows: SongRow[] }) {
+export function CompactSongs({ rows, name = 'Kho nhạc' }: { rows: SongRow[]; name?: string }) {
+  const list = useMemo(() => rows.map((r) => r.track).filter((t): t is MusicTrack => !!t), [rows])
+  const ctx = useMemo(() => ({ list, name }), [list, name])
   return (
-    <ol className="grid grid-cols-1 gap-x-4 px-2 md:grid-cols-2 md:px-5 2xl:grid-cols-3">
-      {rows.map((row, i) => (
-        <NarrowRow key={row.key} row={row} n={row.position ?? i + 1} numbered />
-      ))}
-    </ol>
+    <ListContext.Provider value={ctx}>
+      <ol className="grid grid-cols-1 gap-x-4 px-2 md:grid-cols-2 md:px-5 2xl:grid-cols-3">
+        {rows.map((row, i) => (
+          <NarrowRow key={row.key} row={row} n={row.position ?? i + 1} numbered />
+        ))}
+      </ol>
+      <AppleMusicHint list={list} />
+    </ListContext.Provider>
   )
 }
 
@@ -303,7 +390,7 @@ function WideRow({ row, n, cols, numbered, showAlbum }: { row: SongRow; n: numbe
       )}
       <div className="text-right text-sm text-subdued tabular-nums">{t?.duration_ms ? formatTime(t.duration_ms / 1000) : ''}</div>
       <div className="flex min-w-0 items-center justify-end gap-2">
-        {t && !studioTrackFor(t) ? <AvailabilityTag track={t} /> : null}
+        {t ? <RowTag track={t} /> : null}
         <RowAction row={row} />
       </div>
     </li>

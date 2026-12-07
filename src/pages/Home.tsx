@@ -323,7 +323,7 @@ function TopSongs({ chart, title }: { chart: Chart; title: string }) {
   return (
     <section className="mb-11">
       <ChartHead title={title} subtitle={`Apple Music • cập nhật ${ago(chart.updated_at)}`} to={`/discover/chart/${chart.id}`} />
-      <CompactSongs rows={entryRows(chart.entries.slice(0, 10))} />
+      <CompactSongs rows={entryRows(chart.entries.slice(0, 10))} name={title} />
       <div className="mt-3 px-4 md:px-7">
         <AppleMusicBadge href={chart.entries[0]?.track?.external_url ?? 'https://music.apple.com/'} />
       </div>

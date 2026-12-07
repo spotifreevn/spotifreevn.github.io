@@ -165,8 +165,9 @@ phí, không cần khóa API:
 
 Không dùng Last.fm (khóa API hiện cần gói Pro trả phí) và không dùng Spotify làm nguồn nhạc.
 
-Đây chỉ là **thông tin bài hát**: Spotifree phát được đoạn nghe thử 30 giây Apple cung cấp, luôn kèm huy hiệu
-Apple Music; bài đầy đủ mở ở Apple Music. Không tải, không lưu, không phát lại âm thanh đầy đủ từ các nguồn này.
+Đây là **thông tin bài hát** (metadata), không phải nguồn âm thanh: các API này chỉ cho đoạn nghe thử 30 giây,
+luôn kèm huy hiệu Apple Music. Nghe cả bài: xem "Nghe cả bài qua Apple Music" bên dưới. Không tải, không lưu âm thanh
+từ các nguồn này.
 
 Cách hoạt động:
 
@@ -203,6 +204,40 @@ chạy 2 lần để kiểm tra trùng lặp):
 ```bash
 node scripts/music-sync-check.ts vn,us 50 "Tên nghệ sĩ"
 ```
+
+### Nghe cả bài qua Apple Music
+
+Bài trong kho nhạc tự động phát cả bài ngay trong trình phát Spotifree, theo thứ tự:
+
+1. **Bài đã tải lên Studio** (cùng tên, cùng nghệ sĩ): phát file của Spotifree.
+2. **Apple Music** qua [MusicKit on the Web](https://developer.apple.com/musickit/) chính thức: cho người nghe đã
+   kết nối tài khoản Apple Music **có gói đang hoạt động** (Cài đặt → Apple Music). Apple phát nhạc (DRM, bản
+   quyền); Spotifree chỉ báo cho MusicKit bài nào, không tải, không lưu âm thanh.
+3. Không có hai nguồn trên: chỉ có đoạn nghe thử 30 giây, ghi rõ là nghe thử, không bao giờ đưa vào hàng đợi
+   như bài đầy đủ.
+
+Mã bài Apple Music lấy đúng từ iTunes (`?i=` trong liên kết bài), nên không ghép nhầm bản Remix / Live.
+Tài khoản không có gói: Apple chỉ cho 30 giây, Spotifree phát hiện, dừng và báo, không giả vờ phát cả bài.
+Hiện chỉ có trên web (ứng dụng Windows và iOS chưa hỗ trợ MusicKit on the Web).
+
+Cài đặt (cần [Apple Developer Program](https://developer.apple.com/programs/), 99 USD/năm):
+
+1. developer.apple.com → **Certificates, Identifiers & Profiles → Identifiers → +** → **Media IDs** → mô tả
+   `Spotifree`, identifier ví dụ `media.io.github.spotifreevn` → bật **MusicKit** → Register.
+2. **Keys → +** → tên `Spotifree MusicKit` → bật **Media Services (MusicKit, ShazamKit, Apple Music Feed)** →
+   Configure → chọn Media ID ở bước 1 → Register → **Download** file `AuthKey_XXXXXXXXXX.p8` (chỉ tải được
+   một lần) và ghi lại **Key ID**.
+3. **Team ID**: developer.apple.com → Account → Membership details.
+4. Supabase → **Edge Functions → Secrets** (Dashboard): thêm
+   `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID` và `APPLE_MUSIC_PRIVATE_KEY` (dán toàn bộ nội dung file .p8, kể cả
+   dòng `-----BEGIN PRIVATE KEY-----`). Tùy chọn `APPLE_MUSIC_ORIGINS`: các trang được dùng token, cách nhau
+   bằng dấu phẩy (mặc định `https://spotifreevn.github.io` và localhost). Không đưa file .p8 vào GitHub
+   (`.gitignore` đã chặn `*.p8`).
+5. Triển khai: `npx supabase functions deploy apple-music-token --project-ref <mã dự án> --no-verify-jwt`.
+   Function ký Developer Token (ES256, 12 giờ, chỉ dùng được trên các trang ở bước 4); khóa .p8 không rời máy chủ.
+
+Người nghe: **Cài đặt → Apple Music → Kết nối Apple Music** (cửa sổ đăng nhập của Apple). Music User Token do
+MusicKit giữ trong trình duyệt, không lưu vào database Spotifree. Có nút Kiểm tra kết nối và Ngắt kết nối.
 
 ### Nhạc quốc tế tự do
 

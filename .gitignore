@@ -11,3 +11,7 @@ ios/App/Pods
 ios/DerivedData
 *.tsbuildinfo
 supabase/.temp
+
+# Apple MusicKit private keys: they belong in Supabase secrets only, never in git
+*.p8
+AuthKey_*

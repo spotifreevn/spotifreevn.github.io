@@ -1,4 +1,5 @@
 import { BadgeCheck, ExternalLink, X } from 'lucide-react'
+import { useAppleMusic } from '../lib/applemusic'
 import { Link } from 'react-router'
 import { artistById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
@@ -24,6 +25,7 @@ export function NowPlayingPanel() {
   const following = useLibrary((s) => (artist ? s.followedArtists.includes(artist.id) : false))
   const color = useCoverColor(track?.cover)
   const source = useProgress((s) => s.source)
+  const appleOn = useAppleMusic((s) => s.status === 'connected')
   const width = useLayout((s) => s.panelWidth)
 
   if (!track) return null
@@ -159,6 +161,27 @@ export function NowPlayingPanel() {
                   </a>
                 )}
               </div>
+            </div>
+          )}
+
+          {track.appleId && (
+            <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
+              <div className="mb-2 font-bold">Nguồn</div>
+              <div className="text-subdued">
+                {source === 'apple' && appleOn
+                  ? 'Phát cả bài qua tài khoản Apple Music của bạn. Apple phát nhạc; Spotifree không lưu bài hát.'
+                  : 'Bài hát từ Apple Music: cần kết nối tài khoản Apple Music có gói đang hoạt động (Cài đặt) để nghe cả bài.'}
+              </div>
+              {track.appleUrl && (
+                <a
+                  href={track.appleUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
+                >
+                  <ExternalLink size={14} /> Mở trên Apple Music
+                </a>
+              )}
             </div>
           )}
 

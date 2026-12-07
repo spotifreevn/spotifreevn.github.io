@@ -1,4 +1,4 @@
-import { albumById, catalogTrackById, tracks } from '../data/catalog'
+import { catalogTrackById, tracks } from '../data/catalog'
 import type { Track } from '../types'
 import { fold, type MusicTrack } from './music'
 
@@ -45,13 +45,4 @@ export function studioTrackFor(t: Pick<MusicTrack, 'title' | 'artist_name' | 'du
   // Several uploads of one song: the closest in length.
   const secs = t.duration_ms ? t.duration_ms / 1000 : null
   return [...same].sort((a, b) => (secs && a.duration && b.duration ? Math.abs(a.duration - secs) - Math.abs(b.duration - secs) : 0))[0].id
-}
-
-/** What playing a Studio track from the catalog means: its album (or single), from that song. */
-export function studioContext(id: string) {
-  const track = catalogTrackById[id]
-  const album = track?.albumId ? albumById[track.albumId] : undefined
-  if (!track || !album) return null
-  const ids = album.trackIds.filter((x: string) => catalogTrackById[x])
-  return { ids, start: Math.max(0, ids.indexOf(id)), context: { type: 'album' as const, id: album.id, name: album.title } }
 }

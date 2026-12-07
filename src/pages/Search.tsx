@@ -194,7 +194,7 @@ function CatalogResults({ result }: { result: SearchResult }) {
       </div>
       {result.tracks.length > 0 && (
         <div className="mb-8 -mx-1 md:-mx-4">
-          <SongList rows={trackRows(result.tracks)} numbered={false} />
+          <SongList rows={trackRows(result.tracks)} numbered={false} name="Kết quả tìm kiếm" />
         </div>
       )}
       {result.artists.length > 0 && (

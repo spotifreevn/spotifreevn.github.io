@@ -34,6 +34,11 @@ export interface Track {
   preview?: string
   /** The song on Apple Music. */
   appleUrl?: string
+  /**
+   * Apple Music catalog id: plays in full through MusicKit for a listener with an Apple Music
+   * subscription (lib/applemusic). Such tracks have no `src`.
+   */
+  appleId?: string
   local?: boolean
   addedAt?: number
   /** Tempo, key, energy… (Studio's music analysis), for smart transitions. */
