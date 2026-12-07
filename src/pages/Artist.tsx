@@ -131,7 +131,7 @@ export default function ArtistPage() {
       {artist.banner ? (
         <BannerHeader artist={artist} color={color} statLine={statLine} />
       ) : (
-        <header className="grain relative isolate flex min-h-[340px] items-end overflow-hidden md:min-h-[420px] md:rounded-t-[var(--radius-panel)]">
+        <header className="grain @container relative isolate flex min-h-[340px] items-end overflow-hidden md:min-h-[420px] md:rounded-t-[var(--radius-panel)]">
           <div className="absolute inset-0 -z-20" style={{ background: color }} />
           {artist.cover.image && (
             <img
@@ -309,7 +309,7 @@ export default function ArtistPage() {
 /** Spotify-style top of the page: the wide photo fills it, the name sits on it. */
 function BannerHeader({ artist, color, statLine }: { artist: Artist; color: string; statLine: string }) {
   return (
-    <header className="grain relative isolate flex min-h-[360px] items-end overflow-hidden md:min-h-[min(48vh,480px)] md:rounded-t-[var(--radius-panel)]">
+    <header className="grain @container relative isolate flex min-h-[360px] items-end overflow-hidden md:min-h-[min(48vh,480px)] md:rounded-t-[var(--radius-panel)]">
       <div className="absolute inset-0 -z-20" style={{ background: color }} />
       <img src={artist.banner} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_30%]" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/5 to-black/35" />
@@ -354,10 +354,11 @@ function Verified({ className = '' }: { className?: string }) {
   )
 }
 
+/** Sized by the page panel's width (not the window's): with the side panels open it can be narrow. */
 function nameSize(name: string, big = false) {
-  if (name.length > 12) return 'text-4xl md:text-5xl xl:text-6xl'
-  if (name.length > 7) return big ? 'text-5xl md:text-7xl xl:text-[84px]' : 'text-5xl md:text-6xl xl:text-7xl'
-  return big ? 'text-6xl md:text-8xl xl:text-[112px]' : 'text-5xl md:text-7xl xl:text-[96px]'
+  if (name.length > 12) return 'text-4xl @3xl:text-5xl @5xl:text-6xl'
+  if (name.length > 7) return big ? 'text-5xl @3xl:text-7xl @5xl:text-[84px]' : 'text-5xl @3xl:text-6xl @5xl:text-7xl'
+  return big ? 'text-6xl @3xl:text-8xl @5xl:text-[112px]' : 'text-5xl @3xl:text-7xl @5xl:text-[96px]'
 }
 
 /**

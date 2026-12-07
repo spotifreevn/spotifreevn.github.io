@@ -8,6 +8,16 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.22.1',
+    date: '2026-12-07',
+    title: 'Sửa lỗi hiển thị',
+    items: [
+      'Tên nghệ sĩ, tên album và danh sách phát không còn bị gãy chữ (như "Thăn" + "g") khi cửa sổ nhỏ hoặc mở bảng Đang phát: cỡ chữ theo độ rộng khung, không theo cửa sổ.',
+      'Danh sách bài hát trong khung hẹp ẩn cột Album để tiêu đề, nghệ sĩ và lượt nghe hiện đủ, không bị cắt.',
+      'Điện thoại: hàng nút trên trang nghệ sĩ nằm gọn một hàng, "Theo dõi" không còn xuống dòng; thanh cuộn nổi trên trang như cũ, không chiếm chỗ.',
+    ],
+  },
+  {
     version: '0.22.0',
     date: '2026-12-07',
     title: 'Thanh cuộn mới',

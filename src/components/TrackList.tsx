@@ -69,6 +69,15 @@ export function TrackList({
   const isPlaying = useProgress((s) => s.isPlaying)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const mobile = useIsMobile()
+  // In a narrow panel (side panels open, small window) the album column makes way for the title.
+  const [narrow, setNarrow] = useState(false)
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 680))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const albumCol = showAlbum && !narrow
 
   useEffect(() => ensureDurations(rows.map((r) => r.track)), [rows])
 
@@ -105,8 +114,9 @@ export function TrackList({
   const cols = [
     '24px',
     'minmax(0,4fr)',
-    showAlbum && 'minmax(0,3fr)',
-    showPlays && 'minmax(0,2fr)',
+    albumCol && 'minmax(0,3fr)',
+    // Wide enough for its heading ("LƯỢT NGHE" and the sort arrow) in a narrow panel.
+    showPlays && 'minmax(7.5rem,2fr)',
     showAddedAt && 'minmax(0,2fr)',
     '128px',
   ]
@@ -145,7 +155,7 @@ export function TrackList({
   }
 
   return (
-    <div className="px-2 md:px-5">
+    <div ref={measure} className="px-2 md:px-5">
       {canSort && (
         <div className="mb-1 flex justify-end">
           <SortMenu sort={sort} onSort={setSort} options={options} />
@@ -176,7 +186,7 @@ export function TrackList({
               </>
             )}
           </div>
-          {showAlbum && <div>{head('album', 'Album')}</div>}
+          {albumCol && <div>{head('album', 'Album')}</div>}
           {showPlays && <div className="flex justify-end">{head('plays', 'Lượt nghe', true)}</div>}
           {showAddedAt && <div>{head('added', 'Ngày thêm')}</div>}
           <div className="flex justify-end pr-8">
@@ -196,7 +206,7 @@ export function TrackList({
           cols={cols}
           active={currentId === row.track.id}
           playing={currentId === row.track.id && isPlaying}
-          showAlbum={showAlbum}
+          showAlbum={albumCol}
           showCover={showCover}
           showAddedAt={showAddedAt}
           showArtist={showArtist}

@@ -29,10 +29,10 @@ export function PageHeader({
   useHeaderColor(color)
   const size =
     title.length > 28
-      ? 'text-3xl md:text-4xl xl:text-5xl'
+      ? 'text-3xl @3xl:text-4xl @5xl:text-5xl'
       : title.length > (hero ? 9 : 14)
-        ? 'text-4xl md:text-5xl xl:text-6xl'
-        : 'text-5xl md:text-6xl xl:text-[88px]'
+        ? 'text-4xl @3xl:text-5xl @5xl:text-6xl'
+        : 'text-5xl @3xl:text-6xl @5xl:text-[88px]'
   const heading = titleNode ?? (
     <h1
       onClick={onTitleClick}
@@ -50,7 +50,7 @@ export function PageHeader({
   if (hero)
     return (
       <header
-        className="grain relative isolate flex min-h-[400px] items-end overflow-hidden transition-colors duration-700 md:min-h-[min(50vh,480px)] md:rounded-t-[var(--radius-panel)]"
+        className="grain @container relative isolate flex min-h-[400px] items-end overflow-hidden transition-colors duration-700 md:min-h-[min(50vh,480px)] md:rounded-t-[var(--radius-panel)]"
         style={{ background: `color-mix(in srgb, ${color} 70%, var(--color-canvas))` }}
       >
         {/* The artwork's colours everywhere, softly... */}
@@ -74,7 +74,7 @@ export function PageHeader({
 
   return (
     <header
-      className="grain relative isolate overflow-hidden transition-colors duration-700 md:rounded-t-[var(--radius-panel)]"
+      className="grain @container relative isolate overflow-hidden transition-colors duration-700 md:rounded-t-[var(--radius-panel)]"
       style={{
         background: `linear-gradient(180deg, color-mix(in srgb, ${color} 85%, var(--color-canvas)), color-mix(in srgb, ${color} 30%, transparent))`,
       }}
