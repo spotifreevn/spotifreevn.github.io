@@ -14,7 +14,6 @@ import {
   albumsByArtist,
   artistById,
   artistsByGenre,
-  wellKnownOnly,
   catalogTrackById,
   genreById,
   tracksByArtist,
@@ -101,7 +100,8 @@ export default function ArtistPage() {
       const item = resolve({ type: 'album', id: a.id, name: a.title })
       return item ? [{ item, subtitle: [a.year, a.type].filter(Boolean).join(' • ') }] : []
     })
-  const related = wellKnownOnly(artistsByGenre(artist.genre).filter((a) => a.id !== id))
+  const related = artistsByGenre(artist.genre)
+    .filter((a) => a.id !== id)
     .map((a) => resolve({ type: 'artist', id: a.id, name: a.name }))
     .filter((x): x is ResolvedContext => !!x)
   const genre = genreById[artist.genre]
@@ -324,7 +324,9 @@ function BannerHeader({ artist, color, statLine }: { artist: Artist; color: stri
           />
         </div>
         <div className="fade-up min-w-0" style={{ animationDelay: '60ms' }}>
-          <h1 className={`leading-[1.25] font-black tracking-[-0.01em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}>
+          <h1
+            className={`leading-[1.25] font-black tracking-[-0.01em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name, true)}`}
+          >
             {artist.name}
           </h1>
           {artist.verified && <Verified className="mt-3 md:mt-4" />}

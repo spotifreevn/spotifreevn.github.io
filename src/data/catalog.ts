@@ -198,7 +198,7 @@ export const artistsByGenre = (genreId: string) =>
 /** Whether an artist / album is Vietnamese (uploaded) music. */
 export const isVn = (genreId: string) => genreById[genreId]?.group === 'vn'
 
-/** Uploaded artists, newest songs first: for the home page. */
+/** Uploaded artists for the home page, in today's order (see homeArtists). */
 export let featuredArtists: Artist[] = []
 /** Uploaded releases, newest first. */
 export let latestAlbums: Album[] = []
@@ -216,6 +216,28 @@ export const featuredAlbums: Album[] = (() => {
     })
 })()
 
+/**
+ * Every artist with songs is on the home page by itself: nobody has to be picked
+ * or verified. The artists of the newest releases move up, verified artists a
+ * little, and a random part that changes each day keeps the page fresh (so the
+ * spotlight isn't always the latest upload).
+ */
+function homeArtists(list: Artist[], newestFirst: Album[]) {
+  const release = new Map<string, number>()
+  newestFirst.forEach((al, i) => albumArtistIds(al).forEach((id) => release.has(id) || release.set(id, i)))
+  const day = Math.floor(Date.now() / 86_400_000)
+  const score = (a: Artist) => {
+    const r = release.get(a.id) ?? Infinity
+    const fresh = r < 3 ? 2 : r < 8 ? 1 : 0
+    return fresh + (a.verified ? 1 : 0) + (hash(`${day}:${a.id}`) / 2 ** 32) * 2.5
+  }
+  return list
+    .filter((a) => tracksByArtist(a.id).length > 0)
+    .map((a) => ({ a, s: score(a) }))
+    .sort((x, y) => y.s - x.s)
+    .map((x) => x.a)
+}
+
 /** Add the admin's uploaded music (already converted, newest first) to the catalog. */
 export function addRemoteCatalog(data: { artists: Artist[]; albums: Album[]; tracks: Track[] }) {
   for (const a of data.artists) {
@@ -231,7 +253,6 @@ export function addRemoteCatalog(data: { artists: Artist[]; albums: Album[]; tra
     catalogTrackById[t.id] = t
   }
   latestAlbums = data.albums
-  // Well-known artists in this visit's random order, not the latest upload first.
-  featuredArtists = shuffled(wellKnownOnly(data.artists.filter((a) => tracksByArtist(a.id).length > 0)), 'home')
+  featuredArtists = homeArtists(data.artists, data.albums)
   vnGenres = VN_GENRES.filter((g) => albums.some((a) => a.genre === g.id))
 }

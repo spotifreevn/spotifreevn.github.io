@@ -6,7 +6,7 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { ActionBar } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
-import { albumsByGenre, artistsByGenre, ccGenres, genreById, tracksByGenre, vnGenres, wellKnownOnly } from '../data/catalog'
+import { albumsByGenre, artistsByGenre, ccGenres, genreById, tracksByGenre, vnGenres } from '../data/catalog'
 import { useContextState, usePlayer } from '../store/player'
 import { useHeaderColor } from '../store/ui'
 import NotFound from './NotFound'
@@ -25,10 +25,8 @@ export default function GenrePage() {
   const genreAlbums = albumsByGenre(id)
   const albumItems = genreAlbums.map((a) => resolve({ type: 'album', id: a.id, name: a.title })).filter((x): x is ResolvedContext => !!x)
   const genreArtists = artistsByGenre(id)
-  // Only the well-known ones on the shelf; everyone still has their songs in the mix.
-  const artistItems = wellKnownOnly(genreArtists)
-    .map((a) => resolve({ type: 'artist', id: a.id, name: a.name }))
-    .filter((x): x is ResolvedContext => !!x)
+  // Everyone, verified artists first.
+  const artistItems = genreArtists.map((a) => resolve({ type: 'artist', id: a.id, name: a.name })).filter((x): x is ResolvedContext => !!x)
 
   return (
     <div className="pb-10">

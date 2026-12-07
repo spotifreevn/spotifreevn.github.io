@@ -8,6 +8,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.21.1',
+    date: '2026-12-07',
+    title: 'Trang chủ tự cập nhật',
+    items: [
+      'Mọi nghệ sĩ có bài hát đều tự lên trang chủ, không cần chọn hay xác minh: nghệ sĩ vừa có bài mới được đưa lên trước, thứ tự đổi mới mỗi ngày.',
+      'Trang thể loại và mục nghệ sĩ liên quan cũng hiện đủ mọi nghệ sĩ; dấu xác minh chỉ còn là dấu tích cạnh tên.',
+    ],
+  },
+  {
     version: '0.21.0',
     date: '2026-12-07',
     title: 'Kính lỏng: khúc xạ, ánh sáng, chuyển động lỏng',

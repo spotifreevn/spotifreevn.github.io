@@ -33,7 +33,7 @@ export default function Home() {
   const recent = useLibrary((s) => s.recent)
   const playlists = useLibrary((s) => s.playlists)
 
-  // Well-known artists in random order (see catalog): not the latest upload first.
+  // Every artist with songs, in today's order: newest releases first in line (see catalog).
   const artistsToday = featuredArtists
   // Spotlight: an uploaded artist, or a free album while nothing has been uploaded yet.
   const hero = artistsToday[0]
@@ -145,9 +145,9 @@ export default function Home() {
           </Shelf>
         )}
 
-        {wellKnownOnly(artistsByGenre('genz')).length > 0 && (
+        {artistsByGenre('genz').length > 0 && (
           <Shelf title="Gen Z đang nghe gì" subtitle="Nghệ sĩ Gen Z" to="/genre/genz">
-            {resolveAll(wellKnownOnly(artistsByGenre('genz')).map((a) => artistCtx(a.id, a.name))).map((item) => (
+            {resolveAll(artistsByGenre('genz').map((a) => artistCtx(a.id, a.name))).map((item) => (
               <ContextCard key={item.ctx.id} item={item} />
             ))}
           </Shelf>
