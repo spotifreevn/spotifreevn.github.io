@@ -8,6 +8,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.0.0',
+    date: '2026-12-07',
+    title: 'Spotifree 1.0',
+    items: [
+      'Phiên bản 1.0 trên web và app Windows: giao diện Kính lỏng, Hòa trộn thông minh, chế độ Toàn màn hình mượt mà, thanh cuộn mới.',
+      'App Windows 1.0.0: tải từ nút "Tải app cho Windows"; vùng nút thu nhỏ, phóng to, đóng cửa sổ giờ trong suốt, hình nền chạy tới tận mép cửa sổ.',
+    ],
+  },
+  {
     version: '0.22.1',
     date: '2026-12-07',
     title: 'Sửa lỗi hiển thị',
