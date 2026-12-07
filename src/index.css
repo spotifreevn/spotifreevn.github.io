@@ -624,19 +624,19 @@ input::-ms-clear {
    ===================================================================== */
 html[data-theme='liquid'] {
   --panel-line: rgb(255 255 255 / 0.1);
-  --glass-bg: rgb(28 22 19 / 0.16);
-  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0) 140px);
-  --glass-filter: blur(22px) saturate(1.8) brightness(1.04);
-  --glass-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.17), inset 0 0 0 1px rgb(255 255 255 / 0.085), inset 0 -1px 0 rgb(255 255 255 / 0.04),
-    0 30px 60px -30px rgb(0 0 0 / 0.75);
-  --soft-bg: rgb(255 255 255 / 0.05);
-  --soft-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.075);
-  --dock-bg: rgb(38 30 26 / 0.12);
-  --dock-filter: blur(14px) saturate(2) brightness(1.08);
-  --dock-shadow:
-    inset 0 1.5px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.13),
-    inset 0 0 32px rgb(255 255 255 / 0.05), 0 30px 60px -20px rgb(0 0 0 / 0.8);
+  /* The edge of thick glass: a bright rim, light caught on the top and bottom, a glow just inside. */
+  --lg-edge:
+    inset 0 0 0 1px rgb(255 255 255 / 0.2), inset 0 1.5px 1px rgb(255 255 255 / 0.45), inset 0 -1px 1px rgb(255 255 255 / 0.18),
+    inset 0 0 18px rgb(255 255 255 / 0.08);
+  --glass-bg: rgb(255 255 255 / 0.06);
+  --glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%);
+  --glass-filter: blur(12px) saturate(1.7) brightness(1.03);
+  --glass-shadow: var(--lg-edge), 0 24px 50px -28px rgb(0 0 0 / 0.6);
+  --soft-bg: rgb(255 255 255 / 0.07);
+  --soft-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --dock-bg: rgb(255 255 255 / 0.08);
+  --dock-filter: blur(10px) saturate(1.9) brightness(1.06);
+  --dock-shadow: var(--lg-edge), 0 24px 50px -20px rgb(0 0 0 / 0.65);
 }
 
 /* The glow behind the glass: much brighter, from the cover of the song playing. */
@@ -679,21 +679,25 @@ html[data-theme='liquid'] .glass-btn,
 html[data-theme='liquid'] .lens {
   position: relative;
   isolation: isolate;
-  backdrop-filter: blur(var(--lens-blur, 4px)) saturate(var(--lens-sat, 1.9)) brightness(1.06);
+  backdrop-filter: blur(var(--lens-blur, 3px)) saturate(var(--lens-sat, 1.8)) brightness(1.08);
 }
 html[data-theme='liquid'][data-lens] .glass-btn,
 html[data-theme='liquid'][data-lens] .lens {
-  backdrop-filter: var(--lens,) blur(var(--lens-blur, 1.5px)) saturate(var(--lens-sat, 1.9)) brightness(1.06);
+  backdrop-filter: var(--lens,) blur(var(--lens-blur, 1px)) saturate(var(--lens-sat, 1.8)) brightness(1.08);
 }
 html[data-theme='liquid'] .glass-btn {
-  background-color: rgb(255 255 255 / 0.035);
+  background-color: rgb(255 255 255 / 0.1);
   box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.06),
-    inset 0 -6px 12px -6px rgb(255 255 255 / 0.12),
-    0 8px 20px -8px rgb(0 0 0 / 0.55);
+    var(--lg-edge),
+    0 8px 20px -8px rgb(0 0 0 / 0.45);
 }
 html[data-theme='liquid'] .glass-btn:hover {
-  background-color: rgb(255 255 255 / 0.14);
+  background-color: rgb(255 255 255 / 0.18);
+}
+html[data-theme='liquid'] .lens:not(.glass-btn) {
+  box-shadow:
+    var(--lg-edge),
+    0 10px 26px -12px rgb(0 0 0 / 0.5);
 }
 /* The rim: bright where the light comes from (the pointer), faint on the far side. */
 html[data-theme='liquid'] .glass-btn::before,
@@ -727,14 +731,18 @@ html[data-theme='liquid'] .lens::after {
 }
 /* The search field sits inside its capsule lens: the capsule is the glass. */
 html[data-theme='liquid'] .glass-field {
-  background-color: rgb(255 255 255 / 0.05);
+  background-color: rgb(255 255 255 / 0.1);
   --tw-ring-color: transparent;
 }
 html[data-theme='liquid'] .glass-field:focus {
   --tw-ring-color: color-mix(in srgb, var(--color-accent) 75%, transparent);
 }
 html[data-theme='liquid'] .dock.lens {
-  --lens-blur: 10px;
+  --lens-blur: 6px;
+}
+/* The player's tint from the cover stays a hint, so it reads as glass, not paint. */
+html[data-theme='liquid'] .dock {
+  background-image: linear-gradient(90deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0)) !important;
 }
 
 /* ---- Liquid motion: glass swells under the pointer and squishes when pressed, then springs back ---- */
@@ -790,8 +798,8 @@ html[data-theme='liquid'] .bg-brand {
 /* ---- Menus, Cài đặt nhanh, dialogs: frosted glass that grows out of the button ---- */
 html[data-theme='liquid'] .bg-popover,
 html[data-theme='liquid'] .liquid-pop {
-  background-color: rgb(36 28 24 / 0.42);
-  backdrop-filter: blur(26px) saturate(1.9);
+  background-color: rgb(40 34 31 / 0.38);
+  backdrop-filter: blur(20px) saturate(1.2);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.18),
     inset 0 0 0 1px rgb(255 255 255 / 0.09),
@@ -879,19 +887,21 @@ html[data-theme='liquid'] .mobile-dock > * {
 }
 /* Glass on phones: a light tint; text on it gets a soft shadow so it reads over any page. */
 html[data-theme='liquid'] .mobile-dock .dock {
-  background-color: rgb(26 21 18 / 0.3);
+  background-color: rgb(255 255 255 / 0.1);
 }
 html[data-theme='liquid'] body:has(.mobile-dock) #main {
   padding-bottom: 170px;
 }
 html[data-theme='liquid'] .mobile-nav {
-  --lens-blur: 6px;
+  --lens-blur: 4px;
   margin: 4px 18px 8px;
   padding-bottom: 0;
   border: 0;
   border-radius: 999px;
-  background-color: rgb(26 21 18 / 0.3);
-  box-shadow: 0 14px 34px -12px rgb(0 0 0 / 0.75);
+  background-color: rgb(255 255 255 / 0.1);
+  box-shadow:
+    var(--lg-edge),
+    0 14px 34px -12px rgb(0 0 0 / 0.6);
   transform-origin: 50% 100%;
   transition:
     scale 0.5s cubic-bezier(0.3, 1.5, 0.5, 1),
@@ -945,7 +955,7 @@ html[data-theme='liquid']:not([data-motion='reduce']) .drop-b {
 html[data-theme='liquid'] .mobile-dock,
 html[data-theme='liquid'] .dock,
 html[data-theme='liquid'] .topbar {
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
 }
 
 /* The wallpaper behind the glass: the cover of the song playing, large and softened, so
@@ -966,13 +976,13 @@ html[data-theme='liquid'] .aurora-art {
   z-index: -1;
   pointer-events: none;
   background: center / cover no-repeat;
-  filter: blur(28px) saturate(1.5) brightness(0.5);
+  filter: blur(10px) saturate(1.35) brightness(0.55);
   opacity: 0.85;
   animation: art-in 1.2s ease;
 }
 @media (max-width: 767px) {
   html[data-theme='liquid'] .aurora-art {
-    filter: blur(48px) saturate(1.4) brightness(0.4);
+    filter: blur(14px) saturate(1.3) brightness(0.5);
   }
 }
 
