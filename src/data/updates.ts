@@ -8,6 +8,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.18.0',
+    date: '2026-12-07',
+    title: 'Thanh thời gian sóng âm, trang đăng nhập mới',
+    items: [
+      'Thanh thời gian dạng sóng âm: phần đã nghe chuyển sắc hổ phách → cam, vệt sáng lướt nhẹ khi đang phát, rê chuột xem trước giờ, kéo để tua.',
+      'Trang Đăng nhập và Đăng ký làm mới: ảnh nghệ sĩ, nút chuyển nhanh, báo Caps Lock, thanh đo độ mạnh mật khẩu.',
+      'Bảng chào mừng khi mở Spotifree và trang Bản quyền & gỡ bỏ.',
+      'Menu tài khoản và Cài đặt nhanh không còn bị che chữ, ở mọi cỡ chữ.',
+      'Tiêu đề tiếng Việt thoáng hơn: chữ không dính, dấu không chạm dòng trên.',
+    ],
+  },
+  {
     version: '0.17.0',
     date: '2026-12-06',
     title: 'Diện mạo mới: Hổ phách & Son',
