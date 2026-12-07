@@ -1,16 +1,5 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router'
 import { Chip, ContextCard, GenreTile, HeroBanner, QuickTile, Shelf } from '../components/Card'
-import {
-  AlbumCard,
-  AppleMusicBadge,
-  artistImage,
-  ArtistCard,
-  CatalogNotice,
-  CompactSongs,
-  entryRows,
-  SongListSkeleton,
-} from '../components/MusicCatalog'
 import { LIKED_CONTEXT, useResolveContext, type ResolvedContext } from '../components/contexts'
 import {
   albumsByGenre,
@@ -27,7 +16,6 @@ import {
   albumArtistName,
 } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
-import { ago, chartId, STOREFRONT_NAMES, storefrontsOf, useCharts, type Chart } from '../lib/music'
 import { greeting } from '../lib/format'
 import { useLibrary } from '../store/library'
 import { useHeaderColor } from '../store/ui'
@@ -136,8 +124,6 @@ export default function Home() {
       </div>
 
       <div className="relative">
-        <Trending />
-
         {recent.length > 0 && (
           <Shelf title="Nghe gần đây" subtitle="Lịch sử của bạn">
             {resolveAll(recent.slice(0, 12)).map((item) => (
@@ -246,99 +232,10 @@ export default function Home() {
   )
 }
 
-/**
- * What's charting (lib/music): songs, new releases and artists from Apple Music, Vietnam first,
- * then one international chart. Hidden while the catalog isn't set up or has nothing yet.
- */
-function Trending() {
-  const { charts, state, load } = useCharts()
-  const has = Object.values(charts).some((c) => c.entries.length)
-  if (!has) {
-    if (state === 'loading' || state === 'idle')
-      return (
-        <section className="mb-11" aria-busy>
-          <ChartHead title="Thịnh hành tại Việt Nam" subtitle="Bảng xếp hạng" />
-          <SongListSkeleton rows={4} />
-        </section>
-      )
-    if (state === 'error')
-      return (
-        <div className="mb-11">
-          <CatalogNotice tone="error" title="Không tải được bảng xếp hạng" onRetry={() => void load(true)}>
-            Nhạc của Spotifree vẫn nghe bình thường.
-          </CatalogNotice>
-        </div>
-      )
-    return null
-  }
-  const vn = charts[chartId('apple', 'vn', 'songs')]
-  const fresh = charts[chartId('apple', 'vn', 'new-albums')]
-  const artists = charts[chartId('apple', 'vn', 'artists')]
-  const abroad = storefrontsOf(charts).find((s) => s !== 'vn')
-  const world = abroad ? charts[chartId('apple', abroad, 'songs')] : undefined
-  return (
-    <>
-      {vn && vn.entries.length > 0 && <TopSongs chart={vn} title="Thịnh hành tại Việt Nam" />}
-      {fresh && fresh.entries.length > 0 && (
-        <Shelf title="Album mới ra mắt" subtitle="Từ nghệ sĩ đang thịnh hành" to={`/discover/chart/${fresh.id}`}>
-          {fresh.entries.flatMap((e) => (e.album ? [<AlbumCard key={e.position} album={e.album} />] : []))}
-        </Shelf>
-      )}
-      {artists && artists.entries.length > 0 && (
-        <Shelf title="Nghệ sĩ đang nổi bật" subtitle="Trên bảng xếp hạng Việt Nam" to={`/discover/chart/${artists.id}`}>
-          {artists.entries.flatMap((e) =>
-            e.artist
-              ? [<ArtistCard key={e.position} artist={e.artist} image={artistImage(charts, e.artist.id)} subtitle={`#${e.position}`} />]
-              : [],
-          )}
-        </Shelf>
-      )}
-      {world && world.entries.length > 0 && (
-        <TopSongs chart={world} title={`Bảng xếp hạng quốc tế • ${STOREFRONT_NAMES[world.storefront] ?? world.storefront.toUpperCase()}`} />
-      )}
-    </>
-  )
-}
-
-function ChartHead({ title, subtitle, to }: { title: string; subtitle: string; to?: string }) {
-  return (
-    <div className="mb-3 flex items-end justify-between gap-4 px-4 md:px-7">
-      <div className="min-w-0">
-        <div className="mb-1 truncate text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">{subtitle}</div>
-        <h2 className="text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em] text-balance md:text-[26px]">{title}</h2>
-      </div>
-      {to && (
-        <Link
-          to={to}
-          className="shrink-0 rounded-full px-3 py-1.5 text-[13px] font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
-        >
-          Xem tất cả
-        </Link>
-      )}
-    </div>
-  )
-}
-
-function TopSongs({ chart, title }: { chart: Chart; title: string }) {
-  return (
-    <section className="mb-11">
-      <ChartHead title={title} subtitle={`Apple Music • cập nhật ${ago(chart.updated_at)}`} to={`/discover/chart/${chart.id}`} />
-      <CompactSongs rows={entryRows(chart.entries.slice(0, 10))} name={title} />
-      <div className="mt-3 px-4 md:px-7">
-        <AppleMusicBadge href={chart.entries[0]?.track?.external_url ?? 'https://music.apple.com/'} />
-      </div>
-    </section>
-  )
-}
-
 export function Credits() {
   return (
     <footer className="mx-4 mt-2 space-y-2 border-t border-white/[0.07] pt-6 text-xs leading-relaxed text-subdued md:mx-7">
       <p>Nhạc Việt trên Spotifree do quản trị viên tải lên.</p>
-      <p>
-        Bảng xếp hạng, thông tin bài hát, ảnh bìa và đoạn nghe thử 30 giây từ Apple Music; Spotifree chưa có quyền phát trọn các bài trên
-        bảng xếp hạng.
-      </p>
       <p>
         Nhạc quốc tế tự do là nhạc của các nghệ sĩ độc lập trên{' '}
         <a href="https://www.jamendo.com" target="_blank" rel="noreferrer" className="underline hover:text-white">

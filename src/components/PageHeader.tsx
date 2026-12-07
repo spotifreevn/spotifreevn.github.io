@@ -12,7 +12,6 @@ export function PageHeader({
   hero,
   onTitleClick,
   titleNode,
-  round = false,
 }: {
   color: string
   cover: ReactNode
@@ -26,8 +25,6 @@ export function PageHeader({
   onTitleClick?: () => void
   /** Replaces the title, e.g. with a box to rename it. */
   titleNode?: ReactNode
-  /** A round picture (an artist) instead of square artwork. */
-  round?: boolean
 }) {
   useHeaderColor(color)
   const size =
@@ -97,9 +94,7 @@ export function PageHeader({
         />
       )}
       <div className="flex flex-col gap-5 px-4 pt-20 pb-6 md:flex-row md:items-end md:gap-8 md:px-7 md:pt-24 md:pb-8">
-        <div
-          className={`fade-up h-56 w-56 shrink-0 self-center overflow-hidden ${round ? 'rounded-full' : 'rounded-2xl'} shadow-[0_24px_60px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/10 md:h-48 md:w-48 md:self-auto xl:h-[236px] xl:w-[236px]`}
-        >
+        <div className="fade-up h-56 w-56 shrink-0 self-center overflow-hidden rounded-2xl shadow-[0_24px_60px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/10 md:h-48 md:w-48 md:self-auto xl:h-[236px] xl:w-[236px]">
           {cover}
         </div>
         <div className="fade-up min-w-0 pb-1" style={{ animationDelay: '60ms' }}>

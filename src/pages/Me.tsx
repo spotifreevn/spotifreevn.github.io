@@ -22,7 +22,6 @@ import {
   Sparkles,
   UserRoundCog,
 } from 'lucide-react'
-import { AppleMusicSettings } from '../components/AppleMusicSettings'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Avatar } from '../components/Account'
@@ -418,7 +417,6 @@ export function SettingsPage() {
           <Card title="Phát nhạc" icon={<Radio size={17} />}>
             <PlaybackControls />
           </Card>
-          <AppleMusicSettings />
           <Card title="Quyền riêng tư" icon={<EyeOff size={17} />}>
             <Toggle
               label="Chế độ nghe riêng tư"

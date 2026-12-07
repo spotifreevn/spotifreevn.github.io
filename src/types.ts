@@ -30,22 +30,10 @@ export interface Track {
   sourceUrl?: string
   /** Plays from this official YouTube music video instead of `src`. */
   youtubeId?: string
-  /** The YouTube channel it plays from ("… - Topic", the artist's own…). */
-  youtubeChannel?: string
-  /**
-   * A song of the synced catalog (music_tracks id) that plays from its official YouTube video,
-   * looked up when it comes to play (lib/youtubeMatch); `youtubeId` once found.
-   */
-  catalogId?: string
   /** 30-second preview (Apple Music), used when the video can't play. */
   preview?: string
   /** The song on Apple Music. */
   appleUrl?: string
-  /**
-   * Apple Music catalog id: plays in full through MusicKit for a listener with an Apple Music
-   * subscription (lib/applemusic). Such tracks have no `src`.
-   */
-  appleId?: string
   local?: boolean
   addedAt?: number
   /** Tempo, key, energy… (Studio's music analysis), for smart transitions. */

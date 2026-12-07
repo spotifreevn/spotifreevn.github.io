@@ -3,8 +3,6 @@ import { PlayButton } from '../components/Buttons'
 import { ContextCard, GenreTile, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { TrackList } from '../components/TrackList'
-import { AlbumCard, AppleMusicBadge, ArtistCard, SongList, SongListSkeleton, trackRows } from '../components/MusicCatalog'
-import { useCharts, useMusicSearch, type SearchResult } from '../lib/music'
 import { albums, albumsByGenre, artists, ccGenres, tracks as catalogTracks, vnGenres } from '../data/catalog'
 import type { Genre } from '../types'
 import { normalize } from '../lib/format'
@@ -28,45 +26,11 @@ function Browse() {
           Hôm nay nghe <span className="text-brand">gì</span>?
         </h1>
       </header>
-      <ChartsTile />
       <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em]">Nhạc Việt</h2>
       <GenreGrid list={vnGenres} />
       <h2 className="mt-11 mb-4 text-[22px] font-extrabold tracking-[-0.01em]">Nhạc quốc tế tự do</h2>
       <GenreGrid list={ccGenres} local />
     </div>
-  )
-}
-
-/** The way into Bảng xếp hạng, when the synced catalog is on. */
-function ChartsTile() {
-  const { state, charts } = useCharts()
-  if (state === 'off' || !Object.values(charts).some((c) => c.entries.length)) return null
-  const top = charts['apple:vn:songs']?.entries.slice(0, 3) ?? []
-  return (
-    <Link
-      to="/discover"
-      className="glass-soft lift relative mb-9 flex items-center gap-5 overflow-hidden rounded-3xl p-5 md:p-6"
-      aria-label="Bảng xếp hạng: bài hát, album và nghệ sĩ thịnh hành"
-    >
-      <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-bold tracking-[0.16em] text-accent uppercase">Mới</div>
-        <div className="mt-1 text-2xl leading-[1.25] font-black tracking-[-0.01em] md:text-3xl">Bảng xếp hạng</div>
-        <p className="mt-1 text-sm text-subdued">Thịnh hành tại Việt Nam và quốc tế, album mới, nghệ sĩ nổi bật. Tự cập nhật.</p>
-      </div>
-      <div className="hidden shrink-0 -space-x-6 sm:flex">
-        {top.map((e, i) =>
-          e.track?.artwork_url ? (
-            <img
-              key={e.position}
-              src={e.track.artwork_url}
-              alt=""
-              className="h-20 w-20 rounded-xl object-cover shadow-card ring-1 ring-white/15"
-              style={{ transform: `rotate(${(i - 1) * 7}deg)` }}
-            />
-          ) : null,
-        )}
-      </div>
-    </Link>
   )
 }
 
@@ -107,17 +71,8 @@ function Results({ q }: { q: string }) {
 
   const top = artistItems[0] ?? albumItems[0] ?? playlistItems[0]
   const searchContext: PlayContext = { type: 'search', id: q, name: `Tìm kiếm "${q}"` }
-  const remote = useMusicSearch(q)
-  const remoteFound = remote.state === 'ready' && remote.data.tracks.length + remote.data.albums.length + remote.data.artists.length > 0
 
   if (!foundTracks.length && !top) {
-    if (remote.state === 'loading')
-      return (
-        <div className="mt-24">
-          <SongListSkeleton rows={5} />
-        </div>
-      )
-    if (remoteFound) return <CatalogResults result={remote.data} />
     return (
       <div className="mt-24 text-center">
         <h2 className="text-2xl font-bold">Không tìm thấy kết quả cho "{q}"</h2>
@@ -178,51 +133,7 @@ function Results({ q }: { q: string }) {
           <TrackList rows={foundTracks.map((track) => ({ track }))} context={searchContext} />
         </section>
       )}
-      {remoteFound && <CatalogResults result={remote.data} />}
     </>
-  )
-}
-
-/** Matches from the synced catalog (charts, Apple Music): details and 30-second samples only. */
-function CatalogResults({ result }: { result: SearchResult }) {
-  return (
-    <section className="mt-6">
-      <div className="mb-4 px-3">
-        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Kho nhạc tự động</div>
-        <h2 className="mt-1 text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em]">Trên Apple Music</h2>
-        <p className="mt-1 text-sm text-subdued">Spotifree chỉ phát được đoạn nghe thử 30 giây của những bài này.</p>
-      </div>
-      {result.tracks.length > 0 && (
-        <div className="mb-8 -mx-1 md:-mx-4">
-          <SongList rows={trackRows(result.tracks)} numbered={false} name="Kết quả tìm kiếm" />
-        </div>
-      )}
-      {result.artists.length > 0 && (
-        <Shelf title="Nghệ sĩ">
-          {result.artists.map((a) => (
-            <ArtistCard
-              key={a.id}
-              artist={a}
-              image={
-                result.albums.find((al) => al.artist_id === a.id)?.artwork_url ??
-                result.tracks.find((t) => t.artist_id === a.id)?.artwork_url
-              }
-              subtitle={a.genre ?? 'Nghệ sĩ'}
-            />
-          ))}
-        </Shelf>
-      )}
-      {result.albums.length > 0 && (
-        <Shelf title="Album và đĩa đơn">
-          {result.albums.map((a) => (
-            <AlbumCard key={a.id} album={a} />
-          ))}
-        </Shelf>
-      )}
-      <div className="px-3">
-        <AppleMusicBadge href={result.tracks[0]?.external_url ?? result.albums[0]?.external_url ?? 'https://music.apple.com/'} />
-      </div>
-    </section>
   )
 }
 

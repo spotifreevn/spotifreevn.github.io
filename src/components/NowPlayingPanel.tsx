@@ -1,5 +1,4 @@
 import { BadgeCheck, ExternalLink, X } from 'lucide-react'
-import { useAppleMusic } from '../lib/applemusic'
 import { Link } from 'react-router'
 import { artistById, tracksByArtist } from '../data/catalog'
 import { useCoverColor } from '../lib/color'
@@ -25,7 +24,6 @@ export function NowPlayingPanel() {
   const following = useLibrary((s) => (artist ? s.followedArtists.includes(artist.id) : false))
   const color = useCoverColor(track?.cover)
   const source = useProgress((s) => s.source)
-  const appleOn = useAppleMusic((s) => s.status === 'connected')
   const width = useLayout((s) => s.panelWidth)
 
   if (!track) return null
@@ -96,7 +94,7 @@ export function NowPlayingPanel() {
             // YouTube requires its player to stay visible (at least 200×200), so it sits here, small.
             <div className="mt-5 flex flex-col items-center gap-2 glass-soft rounded-2xl p-3">
               <VideoSlot className="h-[200px] w-[200px] rounded-lg" />
-              <div className="text-center text-xs text-subdued">Phát từ video chính thức trên YouTube • bật CC để xem lời</div>
+              <div className="text-center text-xs text-subdued">Phát từ MV chính thức trên YouTube • bật CC để xem lời</div>
             </div>
           )}
 
@@ -133,29 +131,23 @@ export function NowPlayingPanel() {
             </div>
           )}
 
-          {(track.youtubeId || track.catalogId) && (
+          {track.youtubeId && (
             <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
               <div className="mb-2 font-bold">Nguồn</div>
               <div className="text-subdued">
                 {source === 'preview'
-                  ? track.youtubeId
-                    ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
-                    : 'Đang phát đoạn nghe thử 30 giây từ Apple Music: chưa có video chính thức trên YouTube cho bài này.'
-                  : track.catalogId
-                    ? `Phát cả bài từ video chính thức trên YouTube${track.youtubeChannel ? ` (kênh ${track.youtubeChannel})` : ''}. YouTube phát nhạc và có thể chèn quảng cáo; Spotifree không lưu bài hát.`
-                    : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
+                  ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
+                  : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
               </div>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                {track.youtubeId && (
-                  <a
-                    href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-                  >
-                    <ExternalLink size={14} /> Xem trên YouTube
-                  </a>
-                )}
+                <a
+                  href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
+                >
+                  <ExternalLink size={14} /> Xem trên YouTube
+                </a>
                 {track.appleUrl && (
                   <a
                     href={track.appleUrl}
@@ -167,27 +159,6 @@ export function NowPlayingPanel() {
                   </a>
                 )}
               </div>
-            </div>
-          )}
-
-          {track.appleId && (
-            <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
-              <div className="mb-2 font-bold">Nguồn</div>
-              <div className="text-subdued">
-                {source === 'apple' && appleOn
-                  ? 'Phát cả bài qua tài khoản Apple Music của bạn. Apple phát nhạc; Spotifree không lưu bài hát.'
-                  : 'Bài hát từ Apple Music: cần kết nối tài khoản Apple Music có gói đang hoạt động (Cài đặt) để nghe cả bài.'}
-              </div>
-              {track.appleUrl && (
-                <a
-                  href={track.appleUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-3 inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-                >
-                  <ExternalLink size={14} /> Mở trên Apple Music
-                </a>
-              )}
             </div>
           )}
 

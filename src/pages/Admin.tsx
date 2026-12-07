@@ -4,7 +4,6 @@ import {
   Check,
   ChevronDown,
   Clock3,
-  Database,
   Disc3,
   Headphones,
   ImagePlus,
@@ -29,7 +28,6 @@ import { Logo } from '../components/Logo'
 import { VN_GENRES } from '../data/catalog'
 import { signIn, signOut, useAuth } from '../store/auth'
 import { toast } from '../store/ui'
-import { SourcesPanel } from './AdminSources'
 import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
@@ -293,7 +291,7 @@ interface Lists {
 }
 
 function Dashboard() {
-  const [tab, setTab] = useState<'song' | 'album' | 'artist' | 'sources'>('song')
+  const [tab, setTab] = useState<'song' | 'album' | 'artist'>('song')
   const [lists, setLists] = useState<Lists>({ artists: [], albums: [], songs: [], links: [] })
   const [loaded, setLoaded] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -399,7 +397,7 @@ function Dashboard() {
 
       {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
 
-      <div role="tablist" className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:flex sm:w-fit">
+      <div role="tablist" className="mb-6 flex gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:w-fit">
         <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
           Bài hát
         </TabButton>
@@ -409,13 +407,8 @@ function Dashboard() {
         <TabButton active={tab === 'artist'} onClick={() => setTab('artist')} icon={<Mic2 size={17} />} count={realArtists(lists).length}>
           Nghệ sĩ
         </TabButton>
-        <TabButton active={tab === 'sources'} onClick={() => setTab('sources')} icon={<Database size={17} />}>
-          Nguồn dữ liệu
-        </TabButton>
       </div>
-      {tab === 'sources' ? (
-        <SourcesPanel />
-      ) : tab === 'song' ? (
+      {tab === 'song' ? (
         <>
           <BulkImport artists={lists.artists} albums={lists.albums} songs={lists.songs} onSaved={refresh} />
           <SongForm lists={lists} onSaved={refresh} />
@@ -2399,7 +2392,7 @@ function TabButton({
   active: boolean
   onClick: () => void
   icon: ReactNode
-  count?: number
+  count: number
   children: ReactNode
 }) {
   return (
@@ -2413,13 +2406,11 @@ function TabButton({
     >
       {icon}
       {children}
-      {count !== undefined && (
-        <span
-          className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${active ? 'bg-black/10 text-black/70' : 'bg-white/10 text-white/60'}`}
-        >
-          {count}
-        </span>
-      )}
+      <span
+        className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${active ? 'bg-black/10 text-black/70' : 'bg-white/10 text-white/60'}`}
+      >
+        {count}
+      </span>
     </button>
   )
 }
