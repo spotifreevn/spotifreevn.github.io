@@ -10,6 +10,7 @@ import App from './App'
 import { UpdateBanner } from './components/UpdateBanner'
 import './index.css'
 import './store/settings'
+import { startLiquidGlass } from './lib/liquidGlass'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
@@ -28,6 +29,8 @@ initAuth()
 catalogReady.finally(initBlends)
 // Play counts for uploaded songs.
 initPlayCounts()
+// Giao diện Kính lỏng: lenses that bend what is behind them, light that follows the pointer.
+startLiquidGlass()
 
 // Pages scroll inside their own panels; the window itself never should. Focusing a
 // hidden field (file pickers…) can still push it, leaving the page shifted with a

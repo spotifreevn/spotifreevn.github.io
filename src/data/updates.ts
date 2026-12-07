@@ -8,6 +8,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.21.0',
+    date: '2026-12-07',
+    title: 'Kính lỏng: khúc xạ, ánh sáng, chuyển động lỏng',
+    items: [
+      'Nút, ô tìm kiếm và thanh phát nhạc là những viên kính trong: mép kính bẻ cong hình phía sau như thấu kính thật (Chrome, Edge và app Windows).',
+      'Viền kính bắt sáng theo con trỏ chuột hoặc ngón tay; nền ánh sáng trôi chậm theo màu bài đang phát.',
+      'Chuyển động lỏng: nút phồng lên khi rê chuột, lún xuống khi bấm rồi nảy lại; menu mọc ra từ nút; giọt kính trượt sang trang bạn chọn.',
+      'Thanh trên cùng nổi trên trang, nội dung cuộn bên dưới mờ dần ở mép.',
+      'Điện thoại: thanh tab và trình phát nổi trên trang, thanh tab thu gọn khi cuộn xuống.',
+    ],
+  },
+  {
     version: '0.20.0',
     date: '2026-12-07',
     title: 'Giao diện Kính lỏng (thử nghiệm)',

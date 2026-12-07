@@ -41,7 +41,8 @@ export function PlayerBar() {
     // The "dock": a floating, rounded player.
     <footer
       aria-label="Trình phát nhạc"
-      className="dock relative mx-auto grid h-[92px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
+      data-bezel="22"
+      className="dock lens relative mx-auto grid h-[92px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
       style={{
         backgroundImage: track ? `linear-gradient(90deg, color-mix(in srgb, ${color} 30%, transparent), transparent 40%)` : undefined,
       }}

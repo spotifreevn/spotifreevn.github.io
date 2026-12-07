@@ -14,8 +14,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router'
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { albumArtistName, albumById, artistById } from '../data/catalog'
 import { DRAG_PLAYLIST, DRAG_TRACK } from '../lib/drag'
 import { normalize } from '../lib/format'
@@ -48,6 +48,7 @@ export function Sidebar() {
   const large = useLargeScreen()
   const wide = useSidebarWide()
   const width = useLayout((s) => s.sidebarWidth)
+  const navIndex = ['/', '/search'].indexOf(useLocation().pathname)
   return (
     <div className="relative hidden shrink-0 md:flex" style={{ width: wide ? width : SIDEBAR.collapsed }}>
       <aside aria-label="Điều hướng và thư viện" className="glass flex w-full min-w-0 flex-col rounded-[var(--radius-panel)]">
@@ -56,8 +57,14 @@ export function Sidebar() {
         </Link>
 
         <nav
-          className={wide ? 'mx-3 grid grid-cols-2 gap-1 rounded-[20px] bg-white/[0.04] p-1 ring-1 ring-white/[0.05]' : 'space-y-1 px-3'}
+          className={
+            wide
+              ? 'nav-seg relative mx-3 grid grid-cols-2 gap-1 rounded-[20px] bg-white/[0.04] p-1 ring-1 ring-white/[0.05]'
+              : 'space-y-1 px-3'
+          }
         >
+          {/* Kính lỏng: a drop of amber that slides to the page you are on. */}
+          {wide && navIndex >= 0 && <span className="nav-drop" style={{ '--i': navIndex } as CSSProperties} aria-hidden />}
           <NavItem to="/" icon={<House size={19} />} label="Trang chủ" wide={wide} />
           <NavItem to="/search" icon={<Compass size={19} />} label="Khám phá" wide={wide} />
         </nav>

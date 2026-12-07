@@ -129,7 +129,7 @@ function AccountMenu() {
             role="menu"
             style={place}
             aria-label="Tài khoản"
-            className="dialog-in scroll-area fixed z-50 flex w-[min(300px,calc(100vw/var(--zoom)-1.5rem))] flex-col overflow-y-auto overscroll-contain rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08]"
+            className="dialog-in liquid-pop scroll-area fixed z-50 flex w-[min(300px,calc(100vw/var(--zoom)-1.5rem))] flex-col overflow-y-auto overscroll-contain rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08]"
           >
             <div className="shrink-0">
               <Row to="/account" label="Tài khoản" onClick={close} />

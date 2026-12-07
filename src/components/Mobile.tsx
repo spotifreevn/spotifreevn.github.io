@@ -1,5 +1,5 @@
 import { ChevronDown, Compass, House, Library, ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
 import { usePlayer, usePlayingFrom, useProgress } from '../store/player'
@@ -13,10 +13,45 @@ import { AdNotice } from './PlayerBar'
 import { WaveProgress } from './WaveProgress'
 import { VideoSlot } from './Video'
 
-/** Bottom tab bar on phones. */
+const TABS = ['/', '/search', '/library']
+
+/**
+ * Bottom tab bar on phones. In Kính lỏng it floats over the page, a drop of
+ * glass slides to the tab you pick, and it tucks in while you scroll down.
+ */
 export function MobileNav() {
+  const { pathname } = useLocation()
+  const index = TABS.indexOf(pathname)
+  const [prev, setPrev] = useState(index)
+  const [flip, setFlip] = useState(false)
+  const [tucked, setTucked] = useState(false)
+  // A new tab restarts the drop's stretch (two identical animations, swapped).
+  if (index !== prev) {
+    setPrev(index)
+    setFlip(!flip)
+  }
+
+  useEffect(() => {
+    const main = document.getElementById('main')
+    if (!main) return
+    let last = main.scrollTop
+    const onScroll = () => {
+      const y = main.scrollTop
+      if (Math.abs(y - last) < 6) return
+      setTucked(y > last && y > 120)
+      last = y
+    }
+    main.addEventListener('scroll', onScroll, { passive: true })
+    return () => main.removeEventListener('scroll', onScroll)
+  }, [])
+  useEffect(() => setTucked(false), [pathname])
+
   return (
-    <nav className="mobile-nav grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl">
+    <nav
+      data-tucked={tucked || undefined}
+      className="mobile-nav lens relative grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl"
+    >
+      {index >= 0 && <span className={`tab-drop ${flip ? 'drop-a' : 'drop-b'}`} style={{ '--i': index } as CSSProperties} aria-hidden />}
       <Tab to="/" icon={<House size={22} />} label="Trang chủ" />
       <Tab to="/search" icon={<Compass size={22} />} label="Khám phá" />
       <Tab to="/library" icon={<Library size={22} />} label="Thư viện" />
@@ -36,8 +71,8 @@ function Tab({ to, icon, label }: { to: string; icon: ReactNode; label: string }
       {({ isActive }) => (
         <>
           <span className={isActive ? 'text-accent' : ''}>{icon}</span>
-          {label}
-          {isActive && <span className="bg-brand absolute bottom-0.5 h-1 w-1 rounded-full" />}
+          <span className="tab-label">{label}</span>
+          {isActive && <span className="tab-dot bg-brand absolute bottom-0.5 h-1 w-1 rounded-full" />}
         </>
       )}
     </NavLink>
@@ -61,7 +96,8 @@ export function MiniPlayer() {
     <div className="shrink-0 px-2 pb-1">
       <div
         onClick={() => useUi.setState({ fullPlayerOpen: true })}
-        className="dock relative flex items-center gap-3 overflow-hidden rounded-[22px] p-2 transition-colors duration-700"
+        data-bezel="16"
+        className="dock lens relative flex items-center gap-3 overflow-hidden rounded-[22px] p-2 transition-colors duration-700"
         style={{
           backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${color} 60%, transparent), color-mix(in srgb, ${color} 25%, transparent))`,
         }}

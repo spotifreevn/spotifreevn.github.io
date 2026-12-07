@@ -6,7 +6,7 @@ import { AccountButton } from './Account'
 import { DisplaySettingsButton } from './DisplaySettings'
 import { NotificationBell } from './NotificationBell'
 
-/** Sticky bar at the top of the main panel: history buttons, search, profile. */
+/** Bar floating over the top of the main panel: history buttons, search, profile. */
 export function TopBar() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -15,9 +15,14 @@ export function TopBar() {
 
   return (
     <div
-      className={`topbar sticky top-0 z-20 flex h-16 items-center gap-2 px-4 transition-[background-color,backdrop-filter] duration-300 md:rounded-t-[var(--radius-panel)] md:px-6 ${
+      className={`topbar pointer-events-none absolute inset-x-0 top-0 z-20 flex h-16 items-center gap-2 px-4 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_[role=dialog]]:pointer-events-auto [&_[role=menu]]:pointer-events-auto transition-[background-color,backdrop-filter] duration-300 md:rounded-t-[var(--radius-panel)] md:px-6 ${
         scrolled ? 'is-scrolled backdrop-blur-2xl' : ''
       }`}
+      // The bar floats outside the scrolling page: the wheel over it still scrolls the page (not over its menus).
+      onWheel={(e) => {
+        if ((e.target as HTMLElement).closest('[role=dialog], [role=menu]')) return
+        document.getElementById('main')?.scrollBy({ top: e.deltaY, left: e.deltaX })
+      }}
       style={{
         background: scrolled ? `color-mix(in srgb, ${headerColor ?? '#14141c'} 30%, rgb(12 12 18 / 0.95))` : 'transparent',
       }}
@@ -95,7 +100,7 @@ function SearchInput() {
   }, [value])
 
   return (
-    <div className="group relative w-full max-w-[440px]">
+    <div className="lens group relative w-full max-w-[440px] rounded-full" data-bezel="14">
       <Search
         size={18}
         className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-subdued transition group-focus-within:text-accent"

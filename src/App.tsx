@@ -90,51 +90,56 @@ export default function App() {
       {isElectron && <TitleBar />}
       <div className="flex min-h-0 flex-1 md:gap-3">
         <Sidebar />
-        <main
-          id="main"
-          tabIndex={-1}
-          aria-label="Nội dung chính"
-          ref={mainRef}
-          onScroll={(e) => {
-            const scrolled = e.currentTarget.scrollTop > 40
-            if (scrolled !== useUi.getState().scrolled) useUi.setState({ scrolled })
-          }}
-          className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface outline-none md:glass md:rounded-[var(--radius-panel)]"
-        >
+        {/* The top bar floats over the page (outside the scrolling panel), so glass can show what scrolls under it. */}
+        <div className="relative flex min-w-0 flex-1">
+          <main
+            id="main"
+            tabIndex={-1}
+            aria-label="Nội dung chính"
+            ref={mainRef}
+            onScroll={(e) => {
+              const scrolled = e.currentTarget.scrollTop > 40
+              if (scrolled !== useUi.getState().scrolled) useUi.setState({ scrolled })
+            }}
+            className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface outline-none md:glass md:rounded-[var(--radius-panel)]"
+          >
+            <div>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/search" element={<Search />} />
+                <Route path="/album/:id" element={<AlbumPage />} />
+                <Route path="/artist/:id" element={<ArtistPage />} />
+                <Route path="/playlist/:id" element={<PlaylistPage />} />
+                <Route path="/folder/:id" element={<FolderPage />} />
+                <Route path="/blend/:id" element={<BlendPage />} />
+                <Route path="/genre/:id" element={<GenrePage />} />
+                <Route path="/collection/tracks" element={<Liked />} />
+                <Route path="/local" element={<LocalFiles />} />
+                <Route path="/queue" element={<Queue />} />
+                <Route path="/library" element={<LibraryPage />} />
+                <Route path="/user/me" element={<ProfilePage />} />
+                <Route path="/account" element={<AccountPage />} />
+                <Route path="/recent" element={<RecentPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/help" element={<HelpPage />} />
+                <Route path="/copyright" element={<CopyrightPage />} />
+                <Route path="/updates" element={<UpdatesPage />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+              <SiteFooter />
+            </div>
+          </main>
           <TopBar />
-          <div className="-mt-16">
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/search" element={<Search />} />
-              <Route path="/album/:id" element={<AlbumPage />} />
-              <Route path="/artist/:id" element={<ArtistPage />} />
-              <Route path="/playlist/:id" element={<PlaylistPage />} />
-              <Route path="/folder/:id" element={<FolderPage />} />
-              <Route path="/blend/:id" element={<BlendPage />} />
-              <Route path="/genre/:id" element={<GenrePage />} />
-              <Route path="/collection/tracks" element={<Liked />} />
-              <Route path="/local" element={<LocalFiles />} />
-              <Route path="/queue" element={<Queue />} />
-              <Route path="/library" element={<LibraryPage />} />
-              <Route path="/user/me" element={<ProfilePage />} />
-              <Route path="/account" element={<AccountPage />} />
-              <Route path="/recent" element={<RecentPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/help" element={<HelpPage />} />
-              <Route path="/copyright" element={<CopyrightPage />} />
-              <Route path="/updates" element={<UpdatesPage />} />
-              <Route path="/notifications" element={<NotificationsPage />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-            <SiteFooter />
-          </div>
-        </main>
+        </div>
         {!mobile && !guest && showNowPlaying && hasTrack && <NowPlayingPanel />}
       </div>
       {mobile ? (
         <>
-          {guest ? <GuestBar /> : <MiniPlayer />}
-          <MobileNav />
+          <div className="mobile-dock shrink-0">
+            {guest ? <GuestBar /> : <MiniPlayer />}
+            <MobileNav />
+          </div>
           <FullPlayer />
         </>
       ) : guest ? (
