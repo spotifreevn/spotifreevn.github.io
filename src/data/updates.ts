@@ -8,6 +8,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '0.21.3',
+    date: '2026-12-07',
+    title: 'Kính lỏng trong thật sự',
+    items: [
+      'Các khung kính giờ trong suốt: nhìn rõ ảnh bìa bài đang phát ở phía sau, chỉ hơi dịu đi, không còn bị phủ đục một màu.',
+      'Ảnh bìa làm hình nền được cắt vuông ở giữa như ảnh bìa thật, không còn hai sọc đen hai bên; mép màn hình tối dần để chữ vẫn dễ đọc.',
+    ],
+  },
+  {
     version: '0.21.2',
     date: '2026-12-07',
     title: 'Toàn màn hình mượt hơn',
