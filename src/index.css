@@ -1053,10 +1053,10 @@ html[data-theme='liquid'] .topbar {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
 }
 
-/* The wallpaper behind the glass: the cover of the song playing, nearly sharp, so the clear
-   panels really show something through them. A square cropped from the middle, like the
-   covers themselves (YouTube artwork is 16:9 with black bars at the sides), with a soft
-   vignette so text stays readable. Phones get it softer and darker: the page sits right on it. */
+/* The wallpaper behind the glass: the colours of the song playing, not its picture. The cover is
+   drawn tiny (a twentieth of the screen) and scaled up, then softened: only soft fields of its
+   colours remain, no face or artwork to recognise. Cheap, too: the blur works on a few pixels.
+   It drifts slowly, so the glass always has living colour behind it. */
 .aurora-art {
   display: none;
 }
@@ -1065,29 +1065,42 @@ html[data-theme='liquid'] .topbar {
     opacity: 0;
   }
 }
+@keyframes art-drift {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(10deg) translate(4%, -3%);
+  }
+}
 html[data-theme='liquid'] .aurora-art {
   display: block;
   position: fixed;
   top: 50%;
   left: 50%;
   z-index: -1;
-  width: max(100vw, 100vh);
+  width: calc(max(100vw, 100vh) / 20);
   aspect-ratio: 1;
   translate: -50% -50%;
+  scale: 30;
   pointer-events: none;
   background: center / cover no-repeat;
-  filter: blur(3px) saturate(1.05) brightness(0.72);
-  animation: art-in 1.2s ease;
-}
-html[data-theme='liquid'] .aurora-art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(75vw 80vh at 50% 50%, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / 0.5));
+  filter: blur(2.5px) saturate(1.5) brightness(0.62);
+  animation:
+    art-in 1.2s ease,
+    art-drift 46s ease-in-out infinite alternate;
 }
 @media (max-width: 767px) {
   html[data-theme='liquid'] .aurora-art {
-    filter: blur(8px) saturate(1.05) brightness(0.5);
+    filter: blur(2.5px) saturate(1.4) brightness(0.5);
+  }
+}
+html[data-motion='reduce'][data-theme='liquid'] .aurora-art {
+  animation: art-in 1.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='liquid'] .aurora-art {
+    animation: art-in 1.2s ease;
   }
 }
 

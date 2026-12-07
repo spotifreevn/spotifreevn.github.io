@@ -165,7 +165,7 @@ function Aurora() {
   return (
     <>
       <div className="aurora" style={{ '--tint': track ? color : undefined } as CSSProperties} aria-hidden />
-      {/* Kính lỏng: the cover of the song playing is the wallpaper behind the glass. */}
+      {/* Kính lỏng: the colours of the song playing (its cover, blurred beyond recognition) behind the glass. */}
       {art && <div key={art} className="aurora-art" style={{ backgroundImage: `url("${art}")` }} aria-hidden />}
     </>
   )

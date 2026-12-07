@@ -8,6 +8,14 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.0.1',
+    date: '2026-12-07',
+    title: 'Hình nền theo màu bài hát',
+    items: [
+      'Kính lỏng: phía sau các khung kính giờ chỉ là những mảng màu loang lấy từ ảnh bìa bài đang phát, trôi chậm; không còn hiện ảnh bìa hay hình nghệ sĩ làm hình nền.',
+    ],
+  },
+  {
     version: '1.0.0',
     date: '2026-12-07',
     title: 'Spotifree 1.0',
