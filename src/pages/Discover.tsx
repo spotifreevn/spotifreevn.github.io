@@ -23,6 +23,7 @@ import {
 } from '../components/MusicCatalog'
 import { useAppleMusic } from '../lib/applemusic'
 import { playableId } from '../lib/catalogPlay'
+import { useYouTubeMatch } from '../lib/youtubeMatch'
 import { PageHeader } from '../components/PageHeader'
 import { useCoverColor } from '../lib/color'
 import { formatTime } from '../lib/format'
@@ -304,13 +305,18 @@ export function ChartPage() {
 /** What of an album plays in full here, and what is only a sample. */
 function AlbumNote({ tracks, previews }: { tracks: MusicTrack[]; previews: number }) {
   const apple = useAppleMusic((s) => s.status === 'connected')
-  const full = tracks.filter((t) => playableId(t, apple)).length
+  const youtube = useYouTubeMatch((s) => s.status === 'on')
+  const none = useYouTubeMatch((s) => s.none)
+  const ids = tracks.map((t) => playableId(t, apple, youtube, none))
+  const full = ids.filter(Boolean).length
   if (!tracks.length) return null
   const text =
     full === tracks.length
-      ? apple
+      ? ids.every((i) => i?.startsWith('am-'))
         ? 'Nghe cả album qua Apple Music.'
-        : 'Nghe cả album trên Spotifree.'
+        : ids.some((i) => i?.startsWith('yt-'))
+          ? 'Nghe cả album: các bài phát từ video chính thức trên YouTube (video hiện trong khung Đang phát).'
+          : 'Nghe cả album trên Spotifree.'
       : full > 0
         ? `${full}/${tracks.length} bài nghe được cả bài; các bài còn lại chỉ nghe thử 30 giây.`
         : previews > 0
@@ -480,7 +486,11 @@ function TrackPlay({ track, localPath }: { track: MusicTrack; localPath: string 
     return (
       <span className="flex items-center gap-2.5 text-sm font-semibold">
         <FullPlayButton track={track} list={[track]} name={track.title} size={52} />
-        {id.startsWith('am-') ? 'Phát cả bài (Apple Music)' : 'Phát cả bài'}
+        {id.startsWith('am-')
+          ? 'Phát cả bài (Apple Music)'
+          : id.startsWith('yt-')
+            ? 'Phát cả bài (video YouTube chính thức)'
+            : 'Phát cả bài'}
       </span>
     )
   return (

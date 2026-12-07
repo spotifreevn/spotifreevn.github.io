@@ -6,6 +6,7 @@ import { APPLE_BADGE, year, type Chart, type ChartEntry, type MusicAlbum, type M
 import { togglePreview, usePreview } from '../lib/preview'
 import { appleSongId, probeAppleMusic, useAppleMusic } from '../lib/applemusic'
 import { playableId, playCatalog } from '../lib/catalogPlay'
+import { useYouTubeMatch } from '../lib/youtubeMatch'
 import { usePlayer, useProgress } from '../store/player'
 import type { CoverSpec } from '../types'
 import { Cover } from './Cover'
@@ -79,10 +80,12 @@ export function PreviewButton({ track, size = 34 }: { track: Pick<MusicTrack, 'i
 /** The list a row belongs to, so playing one song plays on through the rest (like an album). */
 const ListContext = createContext<{ list: MusicTrack[]; name: string }>({ list: [], name: 'Kho nhạc' })
 
-/** The id the player uses for this song now (Studio upload, or Apple Music once connected), or null. */
+/** The id the player uses for this song now (Studio upload, Apple Music once connected, its YouTube video), or null. */
 export function usePlayableId(t: MusicTrack | null | undefined) {
   const apple = useAppleMusic((s) => s.status === 'connected')
-  return t ? playableId(t, apple) : null
+  const youtube = useYouTubeMatch((s) => s.status === 'on')
+  const none = useYouTubeMatch((s) => s.none)
+  return t ? playableId(t, apple, youtube, none) : null
 }
 
 /**
@@ -95,7 +98,11 @@ export function FullPlayButton({ track, list, name, size = 34 }: { track: MusicT
   const current = usePlayer((s) => !!id && s.currentId === id)
   const playing = useProgress((s) => s.isPlaying) && current
   if (!id) return null
-  const viaApple = id.startsWith('am-')
+  const via = id.startsWith('am-')
+    ? 'Phát cả bài qua Apple Music'
+    : id.startsWith('yt-')
+      ? 'Phát cả bài từ video chính thức trên YouTube'
+      : 'Phát cả bài trên Spotifree'
   return (
     <button
       onClick={(e) => {
@@ -105,7 +112,7 @@ export function FullPlayButton({ track, list, name, size = 34 }: { track: MusicT
         playCatalog(list ?? (ctx.list.length ? ctx.list : [track]), name ?? ctx.name, track)
       }}
       aria-label={`${playing ? 'Tạm dừng' : 'Phát'}: ${track.title}`}
-      title={playing ? 'Tạm dừng' : viaApple ? 'Phát cả bài qua Apple Music' : 'Phát cả bài trên Spotifree'}
+      title={playing ? 'Tạm dừng' : via}
       className="flex shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-md transition hover:scale-105"
       style={{ width: size, height: size }}
     >
@@ -121,7 +128,9 @@ export function FullPlayButton({ track, list, name, size = 34 }: { track: MusicT
 /** "Phát": a whole album, an artist's songs… from the first song that can play in full. */
 export function PlayAllButton({ list, name, size = 56 }: { list: MusicTrack[]; name: string; size?: number }) {
   const apple = useAppleMusic((s) => s.status === 'connected')
-  const ids = list.map((t) => playableId(t, apple)).filter(Boolean)
+  const youtube = useYouTubeMatch((s) => s.status === 'on')
+  const none = useYouTubeMatch((s) => s.none)
+  const ids = list.map((t) => playableId(t, apple, youtube, none)).filter(Boolean)
   const context = usePlayer((s) => s.context?.id === `catalog:${name}`)
   const playing = useProgress((s) => s.isPlaying) && context
   if (!ids.length) return null
@@ -169,7 +178,8 @@ export function AppleMusicHint({ list }: { list: MusicTrack[] }) {
     if (status === 'unknown') void probeAppleMusic()
   }, [status])
   const apple = status === 'connected'
-  const missing = list.some((t) => !playableId(t, apple) && appleSongId(t.external_url))
+  const youtube = useYouTubeMatch((s) => s.status === 'on')
+  const missing = !youtube && list.some((t) => !playableId(t, apple, false) && appleSongId(t.external_url))
   if (!missing || !['disconnected', 'no-subscription', 'error'].includes(status)) return null
   return (
     <div className="mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-white/[0.04] px-4 py-3 text-sm ring-1 ring-white/[0.07] md:mx-7">

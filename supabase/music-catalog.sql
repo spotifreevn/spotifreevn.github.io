@@ -109,6 +109,13 @@ alter table public.music_tracks add constraint music_tracks_version_check
   check (version in ('original', 'remix', 'live', 'acoustic', 'instrumental', 'remastered', 'other'));
 -- The same recording uploaded in Studio (title, artist and length agree).
 alter table public.music_tracks add column if not exists local_song_id uuid references public.songs (id) on delete set null;
+-- The song's official video on YouTube (the artist's channel, VEVO or YouTube's "- Topic" channel),
+-- found by the youtube-match Edge Function and played through YouTube's embedded player. Not a
+-- licence for Spotifree to stream the song: YouTube plays it, on YouTube's terms.
+-- youtube_checked_at: when it was last searched (null: never); null youtube_id after a search: none found.
+alter table public.music_tracks add column if not exists youtube_id text;
+alter table public.music_tracks add column if not exists youtube_channel text;
+alter table public.music_tracks add column if not exists youtube_checked_at timestamptz;
 
 create unique index if not exists music_tracks_isrc on public.music_tracks (isrc) where isrc is not null;
 create index if not exists music_tracks_album on public.music_tracks (album_id);

@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { ContextType, PlayContext } from '../types'
 import { yt, YTState } from '../lib/youtube'
 import { apple, appleReady, useAppleMusic, type AppleStatus } from '../lib/applemusic'
+import { findYouTube, reportYouTube } from '../lib/youtubeMatch'
 import type { Track } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
@@ -183,7 +184,7 @@ function load(id: string, autoplay: boolean) {
     appleLoaded = null
     useProgress.setState({ source: 'apple', isPlaying: false })
     void startApple(id, t.appleId, autoplay)
-  } else if (t.youtubeId) {
+  } else if (t.youtubeId || t.catalogId) {
     finishDecks()
     decks.clearPreload()
     if (audio.getAttribute('src')) {
@@ -196,7 +197,12 @@ function load(id: string, autoplay: boolean) {
     useProgress.setState({ source: 'youtube', isPlaying: false })
     if (autoplay) expectYouTube()
     else stopWaiting()
-    yt.load(t.youtubeId, autoplay).catch(() => playPreview(t, autoplay))
+    if (t.youtubeId) yt.load(t.youtubeId, autoplay).catch(() => playPreview(t, autoplay))
+    else {
+      // A catalog song: find its official video first (searched once on the server, then kept).
+      yt.stop()
+      void startCatalogVideo(id, t, autoplay)
+    }
   } else {
     stopWaiting()
     if (engine === 'yt') yt.stop()
@@ -331,7 +337,34 @@ function onPlaybackTick() {
 }
 
 /** The video can't play here (embedding turned off, blocked network…): play the 30-second preview instead. */
-function playPreview(t: Track, autoplay: boolean) {
+/** Look up a catalog song's official video, then play it; its sample, said so, when there is none. */
+async function startCatalogVideo(id: string, t: Track, autoplay: boolean) {
+  const found = (await findYouTube([t.catalogId!]))[t.catalogId!]
+  if (loadedId !== id || usePlayer.getState().currentId !== id) return
+  if (found) {
+    const withVideo = { ...t, youtubeId: found.youtubeId, youtubeChannel: found.channel ?? undefined }
+    useTrackStore.getState().addRemote([withVideo])
+    yt.load(found.youtubeId, autoplay).catch(() => playPreview(withVideo, autoplay))
+  } else
+    playPreview(
+      t,
+      autoplay,
+      found === null ? 'Chưa có video chính thức trên YouTube cho bài này' : 'Chưa tìm được video của bài này lúc này (thử lại sau)',
+    )
+}
+
+/** Find the next catalog song's video while this one plays, so it starts at once. */
+function warmNextVideo() {
+  const id = upcomingId()
+  const next = id ? getTrack(id) : undefined
+  if (!next?.catalogId || next.youtubeId) return
+  void findYouTube([next.catalogId]).then((r) => {
+    const found = r[next.catalogId!]
+    if (found) useTrackStore.getState().addRemote([{ ...next, youtubeId: found.youtubeId, youtubeChannel: found.channel ?? undefined }])
+  })
+}
+
+function playPreview(t: Track, autoplay: boolean, why = 'Video không phát được ở đây') {
   stopWaiting()
   yt.stop()
   stopPolling()
@@ -342,10 +375,10 @@ function playPreview(t: Track, autoplay: boolean) {
     useProgress.setState({ source: 'preview', currentTime: 0, duration: 30, isPlaying: false })
     audio.src = t.preview
     if (autoplay) audio.play().catch(() => {})
-    toast('Video không phát được ở đây — đang phát đoạn nghe thử 30 giây')
+    toast(`${why} — đang phát đoạn nghe thử 30 giây`)
   } else {
     useProgress.setState({ source: 'audio', isPlaying: false })
-    toast('Không phát được bài hát này')
+    toast(`${why} — không phát được bài hát này`)
   }
 }
 
@@ -368,6 +401,7 @@ function onYouTubeState(state: number) {
     if (!useUi.getState().lyrics) yt.setCaptions(false)
     useProgress.setState({ isPlaying: true, currentTime: yt.time() })
     startPolling()
+    warmNextVideo()
     const d = yt.duration()
     const id = usePlayer.getState().currentId
     if (d > 0) {
@@ -744,9 +778,15 @@ export function initAudio() {
   yt.setVolume(s.volume, s.muted)
   yt.setHandlers({
     onState: onYouTubeState,
-    onError: () => {
+    onError: (code) => {
       const t = getTrack(usePlayer.getState().currentId ?? '')
-      if (engine === 'yt' && t) playPreview(t, true)
+      if (engine !== 'yt' || !t) return
+      // 100: removed or private; 101/150: embedding turned off. Let the server check and search again.
+      if (t.catalogId && t.youtubeId && [100, 101, 150].includes(code)) {
+        reportYouTube(t.catalogId, t.youtubeId)
+        useTrackStore.getState().addRemote([{ ...t, youtubeId: undefined, youtubeChannel: undefined }])
+      }
+      playPreview(t, true)
     },
   })
   yt.preload()

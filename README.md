@@ -205,7 +205,7 @@ chạy 2 lần để kiểm tra trùng lặp):
 node scripts/music-sync-check.ts vn,us 50 "Tên nghệ sĩ"
 ```
 
-### Nghe cả bài qua Apple Music
+### Nghe cả bài: Studio, Apple Music, video YouTube chính thức
 
 Bài trong kho nhạc tự động phát cả bài ngay trong trình phát Spotifree, theo thứ tự:
 
@@ -213,8 +213,38 @@ Bài trong kho nhạc tự động phát cả bài ngay trong trình phát Spoti
 2. **Apple Music** qua [MusicKit on the Web](https://developer.apple.com/musickit/) chính thức: cho người nghe đã
    kết nối tài khoản Apple Music **có gói đang hoạt động** (Cài đặt → Apple Music). Apple phát nhạc (DRM, bản
    quyền); Spotifree chỉ báo cho MusicKit bài nào, không tải, không lưu âm thanh.
-3. Không có hai nguồn trên: chỉ có đoạn nghe thử 30 giây, ghi rõ là nghe thử, không bao giờ đưa vào hàng đợi
+3. **Video chính thức trên YouTube** (miễn phí, cho mọi người nghe): phát bằng trình phát nhúng chính thức của
+   YouTube (IFrame Player API). Theo điều khoản của YouTube, video luôn hiện (khung Đang phát hoặc cửa sổ nhỏ) và
+   quảng cáo của YouTube (nếu có) không bị chặn. Spotifree không tải, không lưu âm thanh.
+4. Không có nguồn nào ở trên: chỉ có đoạn nghe thử 30 giây, ghi rõ là nghe thử, không bao giờ đưa vào hàng đợi
    như bài đầy đủ.
+
+#### Video YouTube chính thức (miễn phí)
+
+Edge Function `youtube-match` tìm video của từng bài bằng [YouTube Data API v3](https://developers.google.com/youtube/v3)
+(miễn phí, 10.000 đơn vị/ngày; mỗi lần tìm 100 đơn vị). Chỉ nhận video của kênh **chính chủ**: kênh "… - Topic"
+do YouTube tạo từ bản thu hãng đĩa gửi, kênh riêng của nghệ sĩ hoặc kênh VEVO; tên bài phải khớp, thời lượng phải
+gần đúng; loại bản cover, karaoke, remix, live, sped up…, video reup, video không cho nhúng, giới hạn tuổi hoặc
+bị chặn ở Việt Nam. Bài chỉ được tìm khi có người phát lần đầu; kết quả lưu vào `music_tracks.youtube_id`
+nên mỗi bài chỉ tìm một lần (không thấy thì 30 ngày sau tìm lại). Khoảng 50–100 bài mới mỗi ngày; hết hạn mức
+thì bài chưa tìm phát đoạn nghe thử và tìm lại hôm sau.
+
+Cài đặt (không mất phí, không cần thẻ):
+
+1. [console.cloud.google.com](https://console.cloud.google.com/) → tạo dự án (ví dụ `Spotifree`) →
+   **APIs & Services → Library** → **YouTube Data API v3** → **Enable**.
+2. **APIs & Services → Credentials → Create credentials → API key**. Sửa khóa: **API restrictions → Restrict
+   key → YouTube Data API v3** → Save. (Không đặt giới hạn website: khóa chỉ dùng trên máy chủ Supabase.)
+3. Supabase → **Edge Functions → Secrets**: thêm `YOUTUBE_API_KEY` (dán khóa). Tùy chọn `YOUTUBE_REGION`
+   (mặc định `VN`: video phải phát được ở Việt Nam). Không đưa khóa vào mã nguồn.
+4. Supabase → **SQL Editor**: chạy lại `supabase/music-catalog.sql` (thêm cột `youtube_id`, `youtube_channel`,
+   `youtube_checked_at`; không xóa, không đổi dữ liệu nào).
+5. Triển khai: `npx supabase functions deploy youtube-match --project-ref <mã dự án> --no-verify-jwt`.
+
+Chưa làm các bước trên thì mọi thứ như cũ (bài chỉ có nghe thử). Ứng dụng iOS chưa dùng nguồn này (trình phát
+YouTube không phát nhúng trong ứng dụng iOS).
+
+#### Apple Music
 
 Mã bài Apple Music lấy đúng từ iTunes (`?i=` trong liên kết bài), nên không ghép nhầm bản Remix / Live.
 Tài khoản không có gói: Apple chỉ cho 30 giây, Spotifree phát hiện, dừng và báo, không giả vờ phát cả bài.

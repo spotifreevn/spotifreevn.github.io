@@ -16,6 +16,7 @@ import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
 import { restoreAppleMusic } from './lib/applemusic'
+import { probeYouTube } from './lib/youtubeMatch'
 import { initPlayCounts } from './lib/plays'
 import { initAuth } from './store/auth'
 import { initBlends } from './store/blends'
@@ -27,6 +28,7 @@ const catalogReady = loadRemoteCatalog().catch(() => {})
 Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
 // Apple Music: a listener who connected before gets MusicKit back without signing in again.
 restoreAppleMusic()
+void probeYouTube()
 // Member sign-in and syncing their library.
 initAuth()
 // Giai điệu chung (blends) of signed-in members, once the music list is known.

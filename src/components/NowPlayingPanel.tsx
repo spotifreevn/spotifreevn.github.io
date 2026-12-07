@@ -96,7 +96,7 @@ export function NowPlayingPanel() {
             // YouTube requires its player to stay visible (at least 200×200), so it sits here, small.
             <div className="mt-5 flex flex-col items-center gap-2 glass-soft rounded-2xl p-3">
               <VideoSlot className="h-[200px] w-[200px] rounded-lg" />
-              <div className="text-center text-xs text-subdued">Phát từ MV chính thức trên YouTube • bật CC để xem lời</div>
+              <div className="text-center text-xs text-subdued">Phát từ video chính thức trên YouTube • bật CC để xem lời</div>
             </div>
           )}
 
@@ -133,23 +133,29 @@ export function NowPlayingPanel() {
             </div>
           )}
 
-          {track.youtubeId && (
+          {(track.youtubeId || track.catalogId) && (
             <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
               <div className="mb-2 font-bold">Nguồn</div>
               <div className="text-subdued">
                 {source === 'preview'
-                  ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
-                  : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
+                  ? track.youtubeId
+                    ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
+                    : 'Đang phát đoạn nghe thử 30 giây từ Apple Music: chưa có video chính thức trên YouTube cho bài này.'
+                  : track.catalogId
+                    ? `Phát cả bài từ video chính thức trên YouTube${track.youtubeChannel ? ` (kênh ${track.youtubeChannel})` : ''}. YouTube phát nhạc và có thể chèn quảng cáo; Spotifree không lưu bài hát.`
+                    : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
               </div>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                <a
-                  href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-                >
-                  <ExternalLink size={14} /> Xem trên YouTube
-                </a>
+                {track.youtubeId && (
+                  <a
+                    href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
+                  >
+                    <ExternalLink size={14} /> Xem trên YouTube
+                  </a>
+                )}
                 {track.appleUrl && (
                   <a
                     href={track.appleUrl}
