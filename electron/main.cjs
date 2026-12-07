@@ -21,9 +21,10 @@ function createWindow() {
     backgroundColor: '#0c0a09',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     show: false,
-    // Native window buttons drawn over our own dark title bar.
+    // Native window buttons drawn over the app, on a clear background so the wallpaper behind
+    // the glass (Kính lỏng) runs right up to the window's edge.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0c0a09', symbolColor: '#bdb2a7', height: 32 },
+    titleBarOverlay: { color: '#00000000', symbolColor: '#d8cec4', height: 32 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
