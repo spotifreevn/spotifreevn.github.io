@@ -624,16 +624,16 @@ input::-ms-clear {
    ===================================================================== */
 html[data-theme='liquid'] {
   --panel-line: rgb(255 255 255 / 0.1);
-  --glass-bg: rgb(28 22 19 / 0.36);
+  --glass-bg: rgb(28 22 19 / 0.16);
   --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0) 140px);
-  --glass-filter: blur(46px) saturate(1.9) brightness(1.05);
+  --glass-filter: blur(22px) saturate(1.8) brightness(1.04);
   --glass-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.17), inset 0 0 0 1px rgb(255 255 255 / 0.085), inset 0 -1px 0 rgb(255 255 255 / 0.04),
     0 30px 60px -30px rgb(0 0 0 / 0.75);
-  --soft-bg: rgb(255 255 255 / 0.065);
+  --soft-bg: rgb(255 255 255 / 0.05);
   --soft-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.075);
-  --dock-bg: rgb(38 30 26 / 0.3);
-  --dock-filter: blur(30px) saturate(2) brightness(1.1);
+  --dock-bg: rgb(38 30 26 / 0.12);
+  --dock-filter: blur(14px) saturate(2) brightness(1.08);
   --dock-shadow:
     inset 0 1.5px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.13),
     inset 0 0 32px rgb(255 255 255 / 0.05), 0 30px 60px -20px rgb(0 0 0 / 0.8);
@@ -679,14 +679,14 @@ html[data-theme='liquid'] .glass-btn,
 html[data-theme='liquid'] .lens {
   position: relative;
   isolation: isolate;
-  backdrop-filter: blur(var(--lens-blur, 8px)) saturate(var(--lens-sat, 1.9)) brightness(1.06);
+  backdrop-filter: blur(var(--lens-blur, 4px)) saturate(var(--lens-sat, 1.9)) brightness(1.06);
 }
 html[data-theme='liquid'][data-lens] .glass-btn,
 html[data-theme='liquid'][data-lens] .lens {
-  backdrop-filter: var(--lens,) blur(var(--lens-blur, 3px)) saturate(var(--lens-sat, 1.9)) brightness(1.06);
+  backdrop-filter: var(--lens,) blur(var(--lens-blur, 1.5px)) saturate(var(--lens-sat, 1.9)) brightness(1.06);
 }
 html[data-theme='liquid'] .glass-btn {
-  background-color: rgb(255 255 255 / 0.07);
+  background-color: rgb(255 255 255 / 0.035);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.06),
     inset 0 -6px 12px -6px rgb(255 255 255 / 0.12),
@@ -734,7 +734,7 @@ html[data-theme='liquid'] .glass-field:focus {
   --tw-ring-color: color-mix(in srgb, var(--color-accent) 75%, transparent);
 }
 html[data-theme='liquid'] .dock.lens {
-  --lens-blur: 22px;
+  --lens-blur: 10px;
 }
 
 /* ---- Liquid motion: glass swells under the pointer and squishes when pressed, then springs back ---- */
@@ -790,8 +790,8 @@ html[data-theme='liquid'] .bg-brand {
 /* ---- Menus, Cài đặt nhanh, dialogs: frosted glass that grows out of the button ---- */
 html[data-theme='liquid'] .bg-popover,
 html[data-theme='liquid'] .liquid-pop {
-  background-color: rgb(36 28 24 / 0.7);
-  backdrop-filter: blur(40px) saturate(1.9);
+  background-color: rgb(36 28 24 / 0.42);
+  backdrop-filter: blur(26px) saturate(1.9);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.18),
     inset 0 0 0 1px rgb(255 255 255 / 0.09),
@@ -877,20 +877,20 @@ html[data-theme='liquid'] .mobile-dock {
 html[data-theme='liquid'] .mobile-dock > * {
   pointer-events: auto;
 }
-/* Darker glass on phones: it stays easy to read over any page, even where the browser can't blur. */
+/* Glass on phones: a light tint; text on it gets a soft shadow so it reads over any page. */
 html[data-theme='liquid'] .mobile-dock .dock {
-  background-color: rgb(26 21 18 / 0.62);
+  background-color: rgb(26 21 18 / 0.3);
 }
 html[data-theme='liquid'] body:has(.mobile-dock) #main {
   padding-bottom: 170px;
 }
 html[data-theme='liquid'] .mobile-nav {
-  --lens-blur: 10px;
+  --lens-blur: 6px;
   margin: 4px 18px 8px;
   padding-bottom: 0;
   border: 0;
   border-radius: 999px;
-  background-color: rgb(26 21 18 / 0.66);
+  background-color: rgb(26 21 18 / 0.3);
   box-shadow: 0 14px 34px -12px rgb(0 0 0 / 0.75);
   transform-origin: 50% 100%;
   transition:
@@ -938,6 +938,41 @@ html[data-theme='liquid']:not([data-motion='reduce']) .drop-b {
   html[data-theme='liquid'] .liquid-pop,
   html[data-theme='liquid'] .tab-drop {
     animation: none;
+  }
+}
+
+/* Text on clear glass: a soft shadow keeps it readable over whatever passes behind. */
+html[data-theme='liquid'] .mobile-dock,
+html[data-theme='liquid'] .dock,
+html[data-theme='liquid'] .topbar {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+/* The wallpaper behind the glass: the cover of the song playing, large and softened, so
+   the clear panels have something to show through. Phones get it darker, since the page
+   itself sits on it. */
+.aurora-art {
+  display: none;
+}
+@keyframes art-in {
+  from {
+    opacity: 0;
+  }
+}
+html[data-theme='liquid'] .aurora-art {
+  display: block;
+  position: fixed;
+  inset: -8%;
+  z-index: -1;
+  pointer-events: none;
+  background: center / cover no-repeat;
+  filter: blur(28px) saturate(1.5) brightness(0.5);
+  opacity: 0.85;
+  animation: art-in 1.2s ease;
+}
+@media (max-width: 767px) {
+  html[data-theme='liquid'] .aurora-art {
+    filter: blur(48px) saturate(1.4) brightness(0.4);
   }
 }
 

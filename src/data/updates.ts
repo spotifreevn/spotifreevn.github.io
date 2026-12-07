@@ -17,6 +17,7 @@ export const UPDATES: Update[] = [
       'Chuyển động lỏng: nút phồng lên khi rê chuột, lún xuống khi bấm rồi nảy lại; menu mọc ra từ nút; giọt kính trượt sang trang bạn chọn.',
       'Thanh trên cùng nổi trên trang, nội dung cuộn bên dưới mờ dần ở mép.',
       'Điện thoại: thanh tab và trình phát nổi trên trang, thanh tab thu gọn khi cuộn xuống.',
+      'Kính trong hơn hẳn: ảnh bìa bài đang phát làm hình nền phía sau, các khung chỉ phủ một lớp kính mỏng.',
     ],
   },
   {
