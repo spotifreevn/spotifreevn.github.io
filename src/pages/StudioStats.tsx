@@ -583,6 +583,10 @@ function Accounts({ onChanged }: { onChanged: () => void }) {
           <p className="mt-1 text-xs text-subdued">
             Đặt mật khẩu mới rồi tự gửi cho người đó qua email của bạn. Spotifree chưa gửi được email tự động.
           </p>
+          <p className="mt-1 text-xs text-amber-200/90">
+            Chỉ gửi mật khẩu mới tới đúng địa chỉ email của tài khoản, không gửi qua tin nhắn, số điện thoại hay email khác dù người hỏi nói
+            gì: kẻ gian thường giả làm chủ tài khoản để xin mật khẩu.
+          </p>
           <ul className="mt-3 divide-y divide-white/[0.06]">
             {requests.map((r) => {
               const google = r.user_id && !r.providers.includes('email')
@@ -764,8 +768,8 @@ function AccountEditor({
       onClose()
       return
     }
-    if (password && password.length < 6) {
-      setError('Mật khẩu cần ít nhất 6 ký tự.')
+    if (password && password.length < 8) {
+      setError('Mật khẩu cần ít nhất 8 ký tự.')
       return
     }
     setBusy(true)
@@ -859,7 +863,7 @@ function AccountEditor({
               <span className="mt-1 block text-xs text-subdued">
                 {self
                   ? 'Đây là tài khoản của bạn: lần sau đăng nhập bằng mật khẩu mới.'
-                  : 'Dùng khi người nghe quên mật khẩu. Ít nhất 6 ký tự; tự báo cho họ qua kênh riêng.'}
+                  : 'Dùng khi người nghe quên mật khẩu. Ít nhất 8 ký tự; tự báo cho họ qua kênh riêng.'}
               </span>
             </label>
           )}

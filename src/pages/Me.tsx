@@ -280,7 +280,7 @@ export function AccountPage() {
   const savePassword = async (e: FormEvent) => {
     e.preventDefault()
     setPwError('')
-    if (password.length < 6) return setPwError('Mật khẩu cần ít nhất 6 ký tự.')
+    if (password.length < 8) return setPwError('Mật khẩu cần ít nhất 8 ký tự.')
     if (password !== again) return setPwError('Hai mật khẩu chưa khớp nhau.')
     setSavingPw(true)
     const { error } = await supabase!.auth.updateUser({ password })
@@ -324,7 +324,7 @@ export function AccountPage() {
           )}
         </Card>
         {hasPassword && (
-          <Card title="Đổi mật khẩu" hint="Ít nhất 6 ký tự." icon={<KeyRound size={17} />}>
+          <Card title="Đổi mật khẩu" hint="Ít nhất 8 ký tự." icon={<KeyRound size={17} />}>
             <form onSubmit={savePassword} className="space-y-2.5">
               <input
                 type="password"

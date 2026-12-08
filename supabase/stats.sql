@@ -184,6 +184,8 @@ grant execute on function public.admin_accounts(text, int, int) to authenticated
 -- ---------- for admins: edit or delete an account ----------
 -- Name for everyone; email and password only for accounts that sign in with email (a Google account's
 -- email belongs to Google, and it has no Spotifree password). Leave a value null to keep it.
+-- Another admin's email and password can't be changed here (one admin account can't take over another).
+-- A new email or password signs the account out everywhere else, so whoever had it can't stay signed in.
 create or replace function public.admin_update_account(
   target uuid,
   new_name text default null,
@@ -203,6 +205,10 @@ begin
     raise exception 'Không tìm thấy tài khoản này';
   end if;
   email_only := not exists (select 1 from auth.identities i where i.user_id = target and i.provider <> 'email');
+  if (coalesce(new_password, '') <> '' or (new_email is not null and lower(btrim(new_email)) <> lower(coalesce(cur_email, ''))))
+     and target <> auth.uid() and exists (select 1 from public.admins a where a.user_id = target) then
+    raise exception 'Không đổi email hay mật khẩu của tài khoản quản trị viên ở đây';
+  end if;
 
   if new_name is not null then
     new_name := btrim(new_name);
@@ -232,18 +238,20 @@ begin
     update auth.identities
       set identity_data = identity_data || jsonb_build_object('email', new_email), updated_at = now()
       where user_id = target and provider = 'email';
+    delete from auth.sessions where user_id = target and id::text <> coalesce(auth.jwt() ->> 'session_id', '');
   end if;
 
   if coalesce(new_password, '') <> '' then
     if not email_only then
       raise exception 'Tài khoản Google đăng nhập bằng Google, không có mật khẩu Spotifree';
     end if;
-    if char_length(new_password) < 6 then
-      raise exception 'Mật khẩu cần ít nhất 6 ký tự';
+    if char_length(new_password) < 8 then
+      raise exception 'Mật khẩu cần ít nhất 8 ký tự';
     end if;
     update auth.users
       set encrypted_password = crypt(new_password, gen_salt('bf')), updated_at = now()
       where id = target;
+    delete from auth.sessions where user_id = target and id::text <> coalesce(auth.jwt() ->> 'session_id', '');
   end if;
 end $$;
 revoke all on function public.admin_update_account(uuid, text, text, text) from public, anon;

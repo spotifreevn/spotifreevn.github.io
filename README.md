@@ -113,6 +113,8 @@ supabase/setup.sql     Bảng dữ liệu, kho file và quyền (chạy một l�
 supabase/stats.sql     Studio → Thống kê, sửa / xóa tài khoản (chạy sau setup.sql)
 supabase/features.sql  Tính năng cho người nghe: tự xóa tài khoản, quên mật khẩu, lời bài hát, hồ sơ công khai,
                        chia sẻ và cộng tác danh sách phát… (chạy sau stats.sql)
+supabase/security.sql  Xác minh 2 lớp cho quản trị viên, khóa đổi email / mật khẩu quản trị từ Studio
+                       (chạy sau cùng; chạy lại được)
 src/
   pages/Admin.tsx      Trang quản trị: đăng nhập, thêm bài hát, thêm album
   pages/Auth.tsx       Đăng nhập / đăng ký thành viên
@@ -222,6 +224,19 @@ quản trị viên không xóa được: database từ chối, kể cả khi g�
 
 Chỉ tải lên nhạc bạn có quyền phát hành (nhạc của bạn, nhạc được cấp phép, nhạc Creative Commons…): đăng nhạc
 có bản quyền của người khác lên web công khai là vi phạm bản quyền.
+
+#### Bảo mật
+
+- **Xác minh 2 lớp (Studio → Bảo mật):** quét mã QR bằng Google Authenticator / Microsoft Authenticator. Sau khi
+  chạy `supabase/security.sql`, database chỉ coi một tài khoản là quản trị viên khi lần đăng nhập đó đã nhập mã,
+  nên lộ mật khẩu thôi thì không sửa được nhạc hay tài khoản ai. Mất điện thoại: chạy lệnh khôi phục ở đầu file
+  `security.sql` trong SQL Editor.
+- Mật khẩu do Supabase lưu dạng băm (bcrypt): không ai đọc lại được, kể cả quản trị viên. Mật khẩu mới cần ít nhất
+  8 ký tự. Đổi email hay mật khẩu của người nghe từ Studio sẽ đăng xuất họ trên mọi thiết bị; email / mật khẩu của
+  tài khoản quản trị viên không đổi được từ Studio.
+- Trang web chỉ chạy mã của chính Spotifree (Content-Security-Policy), chỉ kết nối tới Supabase, LRCLIB và Jamendo,
+  và không hiện khi bị nhúng vào trang khác.
+- Spotifree không thu thập số tài khoản ngân hàng, thẻ hay căn cước: đừng thêm ô nhập những thông tin đó.
 
 ### Nhạc quốc tế tự do
 

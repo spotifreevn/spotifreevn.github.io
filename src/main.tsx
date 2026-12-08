@@ -59,19 +59,38 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !isElectron && !isNa
   window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}))
 }
 
-catalogReady.finally(() =>
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <UpdateBanner />
-      {isFile ? (
-        <HashRouter>
-          <App />
-        </HashRouter>
-      ) : (
-        <BrowserRouter basename={basename}>
-          <App />
-        </BrowserRouter>
-      )}
-    </StrictMode>,
-  ),
-)
+// Another site showing Spotifree inside a frame could lay invisible buttons over it and trick
+// someone into clicking "Xóa" or "Đổi mật khẩu" (clickjacking). Don't draw the app there.
+const framed = (() => {
+  try {
+    return window.top !== window.self
+  } catch {
+    return true
+  }
+})()
+
+if (framed) {
+  const root = document.getElementById('root')!
+  root.innerHTML =
+    '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0c0a09;color:#fff;font:600 15px system-ui,sans-serif">' +
+    '<a target="_blank" rel="noopener" style="color:#ffc35a"></a></div>'
+  const link = root.querySelector('a')!
+  link.href = location.href
+  link.textContent = 'Mở Spotifree trong tab mới'
+} else
+  catalogReady.finally(() =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <UpdateBanner />
+        {isFile ? (
+          <HashRouter>
+            <App />
+          </HashRouter>
+        ) : (
+          <BrowserRouter basename={basename}>
+            <App />
+          </BrowserRouter>
+        )}
+      </StrictMode>,
+    ),
+  )

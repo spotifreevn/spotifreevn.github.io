@@ -38,6 +38,7 @@ import { findLyrics, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
 import { formatTime, LyricsPreview, LyricsSync, SmallButton } from './StudioLyricsSync'
 import { BulkImport } from './StudioBulk'
 import { LyricsLibraryPanel } from './StudioLyricsBulk'
+import { MfaChallenge, MfaReminder, SecurityPanel, useAssurance, type Assurance } from './StudioSecurity'
 import { StatsPanel } from './StudioStats'
 import { audioDuration, ensureArtist, ensureReleaseOwner, findArtist, uploadFile } from '../lib/studio'
 
@@ -138,6 +139,9 @@ export default function AdminPage() {
   }, [])
 
   const admin = !!user && adminChecked && isAdmin
+  const assurance = useAssurance()
+  // 2FA on for this account but not passed in this sign-in: ask for the code first.
+  const needsCode = !!assurance && assurance.next === 'aal2' && assurance.current !== 'aal2'
 
   return (
     <div className="admin-bg scroll-area h-full overflow-y-auto bg-canvas">
@@ -210,10 +214,12 @@ export default function AdminPage() {
               setViaStudio(true)
             }}
           />
-        ) : !admin ? (
+        ) : !admin || !assurance ? (
           <Spinner />
+        ) : needsCode ? (
+          <MfaChallenge onDone={assurance.refresh} />
         ) : (
-          <Dashboard />
+          <Dashboard assurance={assurance} />
         )}
       </div>
     </div>
@@ -298,8 +304,8 @@ interface Lists {
   links: DbSongArtist[]
 }
 
-function Dashboard() {
-  const [tab, setTab] = useState<'song' | 'album' | 'artist' | 'stats'>('song')
+function Dashboard({ assurance }: { assurance: Assurance }) {
+  const [tab, setTab] = useState<'song' | 'album' | 'artist' | 'stats' | 'security'>('song')
   const [lists, setLists] = useState<Lists>({ artists: [], albums: [], songs: [], links: [] })
   const [loaded, setLoaded] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -403,6 +409,7 @@ function Dashboard() {
         })}
       </div>
 
+      {assurance.next !== 'aal2' && tab !== 'security' && <MfaReminder onOpen={() => setTab('security')} />}
       {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
       {loaded && <LyricsLibraryPanel songs={lists.songs} onDone={refresh} />}
 
@@ -419,8 +426,13 @@ function Dashboard() {
         <TabButton active={tab === 'stats'} onClick={() => setTab('stats')} icon={<BarChart3 size={17} />}>
           Thống kê
         </TabButton>
+        <TabButton active={tab === 'security'} onClick={() => setTab('security')} icon={<ShieldCheck size={17} />}>
+          Bảo mật
+        </TabButton>
       </div>
-      {tab === 'stats' ? (
+      {tab === 'security' ? (
+        <SecurityPanel assurance={assurance} />
+      ) : tab === 'stats' ? (
         <StatsPanel songs={lists.songs} artists={lists.artists} />
       ) : tab === 'song' ? (
         <>

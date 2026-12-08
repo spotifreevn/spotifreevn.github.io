@@ -14,9 +14,15 @@ alter table public.admins enable row level security;
 drop policy if exists "admins: read own row" on public.admins;
 create policy "admins: read own row" on public.admins for select using (user_id = auth.uid());
 
+-- An admin who turned on "Xác minh 2 lớp" (TOTP) in Studio → Bảo mật only counts as one once this sign-in
+-- has passed it (aal2): a stolen password alone then can't change the music, the files or any account.
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.admins where user_id = auth.uid())
+    and (
+      coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+      or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified')
+    )
 $$;
 
 -- ---------- Catalog ----------

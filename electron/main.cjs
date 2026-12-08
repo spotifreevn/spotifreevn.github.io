@@ -65,15 +65,9 @@ app.on('second-instance', () => {
 })
 
 app.whenReady().then(() => {
-  // The app is loaded from disk, which sends no Referer; YouTube's embedded
-  // player needs one to identify the site it is embedded in.
-  session.defaultSession.webRequest.onBeforeSendHeaders(
-    { urls: ['https://www.youtube.com/*', 'https://www.youtube-nocookie.com/*'] },
-    (details, callback) => {
-      details.requestHeaders.Referer ??= 'https://spotifreevn.github.io/'
-      callback({ requestHeaders: details.requestHeaders })
-    },
-  )
+  // Full screen and copying a link are all the app asks for; camera, microphone, location and the rest are refused.
+  const allowed = new Set(['fullscreen', 'clipboard-sanitized-write'])
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed.has(permission)))
   createWindow()
 })
 

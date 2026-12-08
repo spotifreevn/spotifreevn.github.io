@@ -85,7 +85,7 @@ export default function AuthPage() {
     useAuth.setState({ oauthError: null, needSignup: null })
     try {
       if (signup) {
-        if (password.length < 6) throw new Error('Mật khẩu cần ít nhất 6 ký tự.')
+        if (password.length < 8) throw new Error('Mật khẩu cần ít nhất 8 ký tự.')
         const signedIn = await signUp(name, email, password)
         if (!signedIn) setCheckEmail(true)
       } else {
@@ -239,7 +239,7 @@ export default function AuthPage() {
                       <input
                         type={show ? 'text' : 'password'}
                         required
-                        minLength={signup ? 6 : undefined}
+                        minLength={signup ? 8 : undefined}
                         autoComplete={signup ? 'new-password' : 'current-password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -247,7 +247,7 @@ export default function AuthPage() {
                         onKeyDown={onPasswordKey}
                         onBlur={() => setCapsLock(false)}
                         className={inputCls + ' pr-12'}
-                        placeholder={signup ? 'Ít nhất 6 ký tự' : 'Mật khẩu của bạn'}
+                        placeholder={signup ? 'Ít nhất 8 ký tự' : 'Mật khẩu của bạn'}
                       />
                     </Field>
                     {capsLock && <p className="-mt-2 text-xs font-semibold text-accent">Caps Lock đang bật</p>}
@@ -415,7 +415,7 @@ function ResetPassword() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
-    if (password.length < 6) return setError('Mật khẩu cần ít nhất 6 ký tự.')
+    if (password.length < 8) return setError('Mật khẩu cần ít nhất 8 ký tự.')
     if (password !== again) return setError('Hai mật khẩu chưa khớp nhau.')
     setBusy(true)
     const { error } = await supabase!.auth.updateUser({ password })
@@ -447,7 +447,7 @@ function ResetPassword() {
     <div className="fade-up">
       <h1 className="text-[30px] leading-[1.3] font-black tracking-[-0.01em]">Đặt mật khẩu mới</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-subdued">
-        Cho tài khoản <b className="text-white">{user.email}</b>. Ít nhất 6 ký tự.
+        Cho tài khoản <b className="text-white">{user.email}</b>. Ít nhất 8 ký tự.
       </p>
       <form onSubmit={submit} className="mt-7 space-y-4">
         <Field label="Mật khẩu mới" icon={<Lock size={18} />}>
@@ -641,7 +641,7 @@ function Field({ label, icon, after, children }: { label: string; icon: ReactNod
 /** A quick look at how strong a new password is: length and variety of characters. */
 function Strength({ password }: { password: string }) {
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(password)).length
-  const score = password.length < 6 ? 0 : password.length >= 10 && kinds >= 3 ? 3 : password.length >= 8 && kinds >= 2 ? 2 : 1
+  const score = password.length < 8 ? 0 : password.length >= 10 && kinds >= 3 ? 3 : password.length >= 8 && kinds >= 2 ? 2 : 1
   const [label, color] = (
     [
       ['Quá ngắn', 'bg-red-400'],
