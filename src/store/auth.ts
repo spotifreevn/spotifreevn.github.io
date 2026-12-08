@@ -4,6 +4,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import { isElectron, isNativeApp } from '../lib/platform'
 import { supabase } from '../lib/supabase'
 import { useLibrary } from './library'
+import { toast } from './ui'
 
 /**
  * Member accounts (Supabase Auth) and syncing each member's library
@@ -161,7 +162,11 @@ async function push() {
     .single()
   pushing = false
   if (id !== userId) return
-  if (error) return useAuth.setState({ sync: 'error' })
+  if (error) {
+    // The account is no longer there (deleted in Studio): find out now rather than in an hour.
+    if (error.code === '23503') void checkAccount()
+    return useAuth.setState({ sync: 'error' })
+  }
   remoteStamp = data.updated_at
   useAuth.setState({ sync: 'synced' })
 }
@@ -227,6 +232,7 @@ function onUser(user: User | null) {
     useAuth.setState({ isAdmin: false, adminChecked: false })
     void pull(user.id)
     void checkAdmin(user.id)
+    void checkAccount()
   } else {
     useAuth.setState({ isAdmin: false, adminChecked: false, sync: 'idle' })
     // Signed out: the library belonged to the account, so take it off this device.
@@ -257,9 +263,43 @@ export function initAuth() {
   })
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void refresh()
-    else if (pushTimer) void push()
+    if (document.visibilityState === 'visible') {
+      void checkAccount()
+      void refresh()
+    } else if (pushTimer) void push()
   })
+  window.addEventListener('focus', () => void checkAccount())
+  setInterval(() => void checkAccount(), CHECK_EVERY)
+}
+
+// ---------- account deleted ----------
+
+/** How often an open, visible Spotifree asks whether the signed-in account still exists. */
+const CHECK_EVERY = 60_000
+const MIN_GAP = 15_000
+let lastCheck = 0
+let checking = false
+
+/**
+ * Signed in to an account that an admin has since deleted (Studio → Thống kê) or whose sign-in was
+ * ended: Supabase would only notice when the session is renewed, up to an hour later. Ask now and
+ * then (and when coming back to the tab), and sign out here as soon as it's gone. Only Supabase's own
+ * answer "no such account / session" counts; being offline never signs anyone out.
+ */
+async function checkAccount() {
+  const id = userId
+  if (!supabase || !id || checking || document.visibilityState !== 'visible' || Date.now() - lastCheck < MIN_GAP) return
+  checking = true
+  lastCheck = Date.now()
+  const { error } = await supabase.auth.getUser()
+  checking = false
+  if (!error || id !== userId || !/^(user_not_found|session_not_found)$/.test(error.code ?? '')) return
+  // Nothing more goes to the deleted account; the library on this device was the account's, so it goes too.
+  clearTimeout(pushTimer)
+  pushTimer = undefined
+  loaded = false
+  await supabase.auth.signOut({ scope: 'local' })
+  toast('Tài khoản đã bị xóa, bạn đã được đăng xuất')
 }
 
 // ---------- account actions ----------

@@ -184,7 +184,8 @@ không lưu IP hay thông tin trình duyệt; chỉ quản trị viên đọc đ
 
 Trong danh sách tài khoản, quản trị viên có thể **sửa** (tên hiển thị; email và đặt mật khẩu mới cho tài khoản đăng
 nhập bằng email, ví dụ khi người nghe quên mật khẩu) và **xóa** tài khoản (xóa luôn thư viện của họ). Tài khoản
-quản trị viên không xóa được: database từ chối, kể cả khi gọi thẳng API.
+quản trị viên không xóa được: database từ chối, kể cả khi gọi thẳng API. Người bị xóa đang mở Spotifree sẽ tự
+đăng xuất trong vòng 1 phút (ngay lập tức khi họ quay lại tab), kèm thông báo "Tài khoản đã bị xóa".
 
 Chỉ tải lên nhạc bạn có quyền phát hành (nhạc của bạn, nhạc được cấp phép, nhạc Creative Commons…): đăng nhạc
 có bản quyền của người khác lên web công khai là vi phạm bản quyền.
