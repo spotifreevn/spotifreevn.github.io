@@ -10,7 +10,8 @@ export function Flag({ lang, className = 'h-4 w-6' }: { lang: Lang; className?: 
     return (
       <svg viewBox="0 0 30 20" className={box} aria-hidden preserveAspectRatio="xMidYMid slice">
         <rect width="30" height="20" fill="#da251d" />
-        <path d="M15 4 16.76 9.07H22.13L17.79 12.2 19.45 17.3 15 14.15 10.55 17.3 12.21 12.2 7.87 9.07H13.24Z" fill="#ff0" />
+        {/* Star centred on the flag (15, 10), radius 6, as in the official design. */}
+        <polygon points="15,4 11.47,14.85 20.71,8.15 9.29,8.15 18.53,14.85" fill="#ff0" />
       </svg>
     )
   if (lang === 'en-US') {
