@@ -35,7 +35,8 @@ import WrappedPage from './pages/Wrapped'
 import Search from './pages/Search'
 import NotificationsPage from './pages/Notifications'
 import { AccountPage, CopyrightPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
-import { currentDuration, currentTime, usePlayer } from './store/player'
+import { currentDuration, currentTime, usePlayer, useProgress } from './store/player'
+import { artistNames } from './components/ArtistLinks'
 import { FullscreenView } from './components/PlayerViews'
 import { useUi } from './store/ui'
 import { WelcomeNotice } from './components/WelcomeNotice'
@@ -49,6 +50,7 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   const showNowPlaying = useUi((s) => s.showNowPlaying)
+  const lyricsOpen = useUi((s) => s.lyricsOpen)
   const hasTrack = usePlayer((s) => !!s.currentId)
   const mobile = useIsMobile()
   const navigate = useNavigate()
@@ -82,6 +84,28 @@ export default function App() {
     useUi.setState({ scrolled: false })
   }, [pathname])
 
+  // Lyrics are shown over the page, as on Spotify: the address stays the page you were on (the album,
+  // the artist…). Going to another page puts them away; an old /lyrics link opens them over the home page.
+  const keepLyrics = useRef(false)
+  const pageScroll = useRef(0)
+  useEffect(() => {
+    if (pathname === '/lyrics') {
+      keepLyrics.current = true
+      useUi.setState({ lyricsOpen: true })
+      navigate('/', { replace: true })
+    } else if (keepLyrics.current) keepLyrics.current = false
+    else {
+      pageScroll.current = 0
+      useUi.setState({ lyricsOpen: false })
+    }
+  }, [pathname, navigate])
+  // Opening them starts at the top; closing them goes back to where the page was scrolled.
+  useEffect(() => {
+    const main = mainRef.current
+    if (!main) return
+    main.scrollTo(0, lyricsOpen ? 0 : pageScroll.current)
+  }, [lyricsOpen])
+
   useKeyboardShortcuts()
 
   if (pathname === '/login' || pathname === '/signup' || pathname === '/reset-password') {
@@ -106,6 +130,7 @@ export default function App() {
         {t('Bỏ qua tới nội dung chính')}
       </a>
       <Aurora />
+      <TabTitle />
       {isElectron && <TitleBar />}
       <div className="flex min-h-0 flex-1 md:gap-3">
         <Sidebar />
@@ -117,12 +142,15 @@ export default function App() {
             aria-label={t('Nội dung chính')}
             ref={mainRef}
             onScroll={(e) => {
+              // Where the page is scrolled to (not the lyrics over it), to come back to when they close.
+              if (!useUi.getState().lyricsOpen) pageScroll.current = e.currentTarget.scrollTop
               const scrolled = e.currentTarget.scrollTop > 40
               if (scrolled !== useUi.getState().scrolled) useUi.setState({ scrolled })
             }}
             className="scroll-area relative min-w-0 flex-1 overflow-y-auto bg-surface outline-none md:glass md:rounded-[var(--radius-panel)]"
           >
-            <div>
+            {lyricsOpen && <LyricsPage />}
+            <div hidden={lyricsOpen}>
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/search" element={<Search />} />
@@ -135,7 +163,7 @@ export default function App() {
                 <Route path="/collection/tracks" element={<Liked />} />
                 <Route path="/local" element={<LocalFiles />} />
                 <Route path="/queue" element={<Queue />} />
-                <Route path="/lyrics" element={<LyricsPage />} />
+                <Route path="/lyrics" element={null} />
                 <Route path="/library" element={<LibraryPage />} />
                 <Route path="/user/me" element={<ProfilePage />} />
                 <Route path="/user/:id" element={<UserPage />} />
@@ -191,6 +219,21 @@ function Aurora() {
   }, [track, color])
   // Only a colour from the artwork, never the artwork itself (Kính lỏng included).
   return <div className="aurora" style={{ '--tint': track ? color : undefined } as CSSProperties} aria-hidden />
+}
+
+/** While a song plays the browser tab shows it ("Falling For U • VSTRA, Tyronee"), as on Spotify. */
+function TabTitle() {
+  const track = useTrack(usePlayer((s) => s.currentId))
+  const playing = useProgress((s) => s.isPlaying)
+  useEffect(() => {
+    if (!track || !playing) return
+    const before = document.title
+    document.title = `${track.title} • ${artistNames(track)}`
+    return () => {
+      document.title = before
+    }
+  }, [track, playing])
+  return null
 }
 
 function useKeyboardShortcuts() {

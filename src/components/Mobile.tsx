@@ -230,7 +230,7 @@ export function FullPlayer() {
           aria-label={track?.hasLyrics ? t('Lời bài hát') : t('Bài này chưa có lời')}
           title={track?.hasLyrics ? undefined : t('Bài này chưa có lời')}
           disabled={!track?.hasLyrics}
-          onClick={() => navigate('/lyrics')}
+          onClick={() => useUi.setState({ lyricsOpen: true, fullPlayerOpen: false })}
           className="text-white/80 disabled:opacity-30"
         >
           <MicVocal size={22} />

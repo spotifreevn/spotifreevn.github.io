@@ -11,6 +11,8 @@ interface UiState {
   fullPlayerOpen: boolean
   /** Full-screen "now playing" view on computers (button next to the volume). */
   fullscreen: boolean
+  /** Lyrics shown over the page (like Spotify): the address stays the page you were on. */
+  lyricsOpen: boolean
 }
 
 export const useUi = create<UiState>()(() => ({
@@ -21,6 +23,7 @@ export const useUi = create<UiState>()(() => ({
   editingPlaylistId: null,
   fullPlayerOpen: false,
   fullscreen: false,
+  lyricsOpen: false,
 }))
 
 export interface ToastAction {

@@ -1,33 +1,29 @@
 import { MicVocal } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router'
 import { artistNames } from '../components/ArtistLinks'
 import { useCoverColor } from '../lib/color'
 import { songUuid } from '../lib/lyrics'
 import { usePlayer } from '../store/player'
 import { SyncedLyrics, useLyrics } from '../components/LyricsView'
 import { useTrack } from '../store/tracks'
+import { useUi } from '../store/ui'
 import { t } from '../lib/i18n'
 
-/** "Lời bài hát": the playing song's lyrics; synced ones follow the song and a line jumps there. */
+/** "Lời bài hát": the playing song's lyrics, shown over the page; synced ones follow the song and a line jumps there. */
 export default function LyricsPage() {
   const currentId = usePlayer((s) => s.currentId)
   const track = useTrack(currentId)
   const color = useCoverColor(track?.cover)
   const current = useLyrics(track)
-  const navigate = useNavigate()
 
-  // The song moved on to one without lyrics: close the page (back where you were), as if the mic button
-  // had been pressed, rather than stay open on "no lyrics" with the button still lit.
+  // The song moved on to one without lyrics: put the lyrics away (back to the page underneath), as if the
+  // mic button had been pressed, rather than stay open on "no lyrics" with the button still lit.
   const shown = useRef(track?.id)
   useEffect(() => {
     if (!track || track.id === shown.current) return
     shown.current = track.id
-    if (track.hasLyrics) return
-    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-    if (idx > 0) navigate(-1)
-    else navigate('/', { replace: true })
-  }, [track, navigate])
+    if (!track.hasLyrics) useUi.setState({ lyricsOpen: false })
+  }, [track])
 
   return (
     <div

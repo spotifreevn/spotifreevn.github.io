@@ -142,7 +142,7 @@ function RightControls() {
   const hasLyrics = !!useTrack(currentId)?.hasLyrics
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const onLyrics = pathname === '/lyrics'
+  const onLyrics = useUi((s) => s.lyricsOpen)
   const v = muted ? 0 : volume
   const VolumeIcon = v === 0 ? VolumeX : v < 0.5 ? Volume1 : Volume2
 
@@ -161,13 +161,13 @@ function RightControls() {
         label={hasLyrics || onLyrics ? t('Lời bài hát') : currentId ? t('Bài này chưa có lời') : t('Lời bài hát')}
         active={onLyrics}
         disabled={!hasLyrics && !onLyrics}
-        onClick={() => (onLyrics ? navigate(-1) : navigate('/lyrics'))}
+        onClick={() => useUi.setState({ lyricsOpen: !onLyrics })}
       >
         <MicVocal size={18} />
       </IconButton>
       <IconButton
         label={t('Danh sách chờ')}
-        active={pathname === '/queue'}
+        active={pathname === '/queue' && !onLyrics}
         onClick={() => (pathname === '/queue' ? navigate(-1) : navigate('/queue'))}
       >
         <ListMusic size={18} />
