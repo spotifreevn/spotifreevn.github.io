@@ -225,7 +225,13 @@ export function FullPlayer() {
       </div>
 
       <div className="mt-6 flex items-center justify-between">
-        <button aria-label="Lời bài hát" onClick={() => navigate('/lyrics')} className="text-white/80">
+        <button
+          aria-label={track?.hasLyrics ? 'Lời bài hát' : 'Bài này chưa có lời'}
+          title={track?.hasLyrics ? undefined : 'Bài này chưa có lời'}
+          disabled={!track?.hasLyrics}
+          onClick={() => navigate('/lyrics')}
+          className="text-white/80 disabled:opacity-30"
+        >
           <MicVocal size={22} />
         </button>
         <button

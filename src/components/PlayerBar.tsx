@@ -135,9 +135,12 @@ function RightControls() {
   const muted = usePlayer((s) => s.muted)
   const { setVolume, toggleMute } = usePlayer.getState()
   const showNowPlaying = useUi((s) => s.showNowPlaying)
-  const hasTrack = usePlayer((s) => !!s.currentId)
+  const currentId = usePlayer((s) => s.currentId)
+  const hasTrack = !!currentId
+  const hasLyrics = !!useTrack(currentId)?.hasLyrics
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const onLyrics = pathname === '/lyrics'
   const v = muted ? 0 : volume
   const VolumeIcon = v === 0 ? VolumeX : v < 0.5 ? Volume1 : Volume2
 
@@ -151,11 +154,12 @@ function RightControls() {
       >
         <PanelRight size={18} />
       </IconButton>
+      {/* No lyrics for the song playing: nothing to open (still closable when open). */}
       <IconButton
-        label="Lời bài hát"
-        active={pathname === '/lyrics'}
-        disabled={!hasTrack}
-        onClick={() => (pathname === '/lyrics' ? navigate(-1) : navigate('/lyrics'))}
+        label={hasLyrics || onLyrics ? 'Lời bài hát' : currentId ? 'Bài này chưa có lời' : 'Lời bài hát'}
+        active={onLyrics}
+        disabled={!hasLyrics && !onLyrics}
+        onClick={() => (onLyrics ? navigate(-1) : navigate('/lyrics'))}
       >
         <MicVocal size={18} />
       </IconButton>
