@@ -37,6 +37,11 @@ export class Decks {
   private outgoing: HTMLAudioElement | null = null
   private rampTimer: ReturnType<typeof setInterval> | undefined
   private readonly cb: DeckCallbacks
+  /** "Cân bằng âm lượng": how much each deck's song is turned down (1 = as is). */
+  private readonly gains = new WeakMap<HTMLAudioElement, number>()
+  private gain(d: HTMLAudioElement) {
+    return this.gains.get(d) ?? 1
+  }
 
   constructor(cb: DeckCallbacks) {
     this.cb = cb
@@ -122,7 +127,7 @@ export class Decks {
       this.outgoing = old
       this.ramp(fadeSeconds)
     } else {
-      next.volume = this.cb.volume()
+      next.volume = this.cb.volume() * this.gain(next)
       release(old)
     }
     return true
@@ -136,10 +141,10 @@ export class Decks {
       const v = this.cb.volume()
       const m = this.cb.muted()
       this.active.muted = m
-      this.active.volume = v * fadeInCurve(p)
+      this.active.volume = v * fadeInCurve(p) * this.gain(this.active)
       if (this.outgoing) {
         this.outgoing.muted = m
-        this.outgoing.volume = v * fadeOutCurve(p)
+        this.outgoing.volume = v * fadeOutCurve(p) * this.gain(this.outgoing)
       }
       if (p >= 1) this.finish()
     }
@@ -155,13 +160,19 @@ export class Decks {
       release(this.outgoing)
       this.outgoing = null
     }
-    this.active.volume = this.cb.volume()
+    this.active.volume = this.cb.volume() * this.gain(this.active)
+  }
+
+  /** Turn the song in this deck down by `gain` (≤ 1) to match the others; applies at once if it's playing alone. */
+  setGain(d: HTMLAudioElement, gain: number) {
+    this.gains.set(d, gain)
+    if (d === this.active && !this.transitioning) d.volume = this.cb.volume() * gain
   }
 
   /** Apply a volume / mute change to whatever is playing (both decks during a fade). */
   setVolume(v: number, muted: boolean) {
     for (const d of this.decks) d.muted = muted
-    if (!this.transitioning) this.active.volume = v
+    if (!this.transitioning) this.active.volume = v * this.gain(this.active)
   }
 }
 

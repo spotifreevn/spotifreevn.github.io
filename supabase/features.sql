@@ -1,4 +1,4 @@
--- Spotifree: listener features (deleting your own account, "Quên mật khẩu").
+-- Spotifree: listener features (deleting your own account, "Quên mật khẩu", lyrics).
 -- Run in Supabase → SQL Editor after setup.sql and stats.sql. Safe to run again.
 --
 -- Only adds things: tables and functions. Existing data is never deleted or changed.
@@ -84,3 +84,18 @@ begin
 end $$;
 revoke all on function public.admin_close_password_request(text) from public, anon;
 grant execute on function public.admin_close_password_request(text) to authenticated;
+
+-- ---------- Lời bài hát ----------
+-- Entered in Studio (Sửa bài hát → Lời bài hát): plain text, or LRC ("[00:12.30] Câu hát") for
+-- lyrics that follow the song. Kept apart from songs so the catalog doesn't download every song's lyrics.
+create table if not exists public.song_lyrics (
+  song_id uuid primary key references public.songs on delete cascade,
+  lyrics text not null check (char_length(lyrics) <= 20000),
+  updated_at timestamptz not null default now()
+);
+alter table public.song_lyrics enable row level security;
+drop policy if exists "song_lyrics: public read" on public.song_lyrics;
+create policy "song_lyrics: public read" on public.song_lyrics for select using (true);
+drop policy if exists "song_lyrics: admin write" on public.song_lyrics;
+create policy "song_lyrics: admin write" on public.song_lyrics
+  for all using (public.is_admin()) with check (public.is_admin());

@@ -30,9 +30,10 @@ export function AnalysisPanel({ songs, onDone }: { songs: DbSong[]; onDone: () =
   if (!songs.length) return null
   // select('*') returns the column (null when empty) once it exists.
   const hasColumn = songs.some((s) => 'analysis' in s)
-  const todo = songs.filter((s) => !s.analysis)
+  // Songs analysed before loudness was measured are done again, for "Cân bằng âm lượng".
+  const todo = songs.filter((s) => !s.analysis || (s.analysis as { db?: number }).db === undefined)
   const done = songs.length - todo.length
-  const last = songs.find((s) => s.analysis) as (DbSong & { analysis: { bpm: number; key: number } }) | undefined
+  const last = songs.find((s) => s.analysis && todo.indexOf(s) < 0) as (DbSong & { analysis: { bpm: number; key: number } }) | undefined
 
   const start = async () => {
     stop.current = false

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useLibrary } from '../store/library'
-import { usePlayer } from '../store/player'
+import { playSimilar, usePlayer } from '../store/player'
 import { useIsMobile } from '../lib/platform'
 import { toast } from '../store/ui'
 import { pageLink, shareLink } from './LibraryMenu'
@@ -122,6 +122,7 @@ export function TrackMenu({ menu, playlistId, onClose }: { menu: MenuState; play
             >
               Thêm vào hàng đợi
             </Item>
+            {!track.local && track.src && <Item onClick={act(() => playSimilar(track.id))}>Phát nhạc tương tự</Item>}
             <div className="my-1 h-px bg-white/10" />
             {track.artistId && <Item onClick={act(() => navigate(`/artist/${track.artistId}`))}>Chuyển tới nghệ sĩ</Item>}
             {track.albumId && <Item onClick={act(() => navigate(`/album/${track.albumId}`))}>Chuyển tới album</Item>}

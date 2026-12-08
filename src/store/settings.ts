@@ -31,6 +31,8 @@ interface Settings {
   gapless: boolean
   /** Hòa trộn thông minh: Tự động phát picks songs that blend (key, tempo, taste) and crossfades follow the music. */
   smartMix: boolean
+  /** Cân bằng âm lượng: loud songs are turned down to match the others (songs analysed for loudness). */
+  normalize: boolean
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -48,6 +50,7 @@ export const useSettings = create<Settings>()(
       crossfade: CROSSFADE_DEFAULT,
       gapless: true,
       smartMix: true,
+      normalize: true,
       set: (patch) => set(patch),
     }),
     {

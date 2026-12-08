@@ -32,6 +32,8 @@ export interface Track {
   addedAt?: number
   /** Tempo, key, energy… (Studio's music analysis), for smart transitions. */
   analysis?: SongAnalysis
+  /** Has lyrics entered in Studio (loaded when the Lời bài hát view opens). */
+  hasLyrics?: boolean
 }
 
 export type AlbumType = 'Album' | 'EP' | 'Đĩa đơn'
@@ -98,7 +100,7 @@ export interface Folder {
 /** What a library row is: "playlist:<id>", "album:<id>", "artist:<id>", "folder:<id>" or "liked". */
 export type LibraryKey = string
 
-export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search'
+export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search' | 'similar'
 
 export interface PlayContext {
   type: ContextType

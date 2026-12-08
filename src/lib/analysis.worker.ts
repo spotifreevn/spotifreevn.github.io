@@ -16,6 +16,8 @@ export interface AnalysisResult {
   start: number
   end: number
   outro: number
+  /** Average loudness of the song body (dB, RMS), to play songs equally loud. Missing in older analyses. */
+  db?: number
 }
 
 // ---------- FFT (radix-2, in place) ----------
@@ -141,7 +143,7 @@ function loudness(x: Float32Array, sr: number) {
   let lin = 0
   for (let f = first; f <= last; f++) lin += 10 ** (db[f] / 10)
   const bodyDb = 10 * Math.log10(lin / Math.max(1, last - first + 1) + 1e-12)
-  return { start, end, outro, loud: clamp((bodyDb + 28) / 19) }
+  return { start, end, outro, bodyDb, loud: clamp((bodyDb + 28) / 19) }
 }
 
 // ---------- tempo ----------
@@ -294,7 +296,7 @@ function key(x: Float32Array, sr: number, from: number, to: number) {
 }
 
 export function analyse(x: Float32Array, sr: number): AnalysisResult {
-  const { start, end, outro, loud } = loudness(x, sr)
+  const { start, end, outro, bodyDb, loud } = loudness(x, sr)
   const from = Math.floor(start * sr)
   const to = Math.max(from + 1, Math.floor(end * sr))
   const t = tempo(x, sr, from, to)
@@ -310,6 +312,7 @@ export function analyse(x: Float32Array, sr: number): AnalysisResult {
     start: r2(start),
     end: r2(end),
     outro: r2(outro),
+    db: Math.round(bodyDb * 10) / 10,
   }
 }
 

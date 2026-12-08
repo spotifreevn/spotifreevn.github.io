@@ -1,6 +1,8 @@
 import {
   ListMusic,
   Maximize2,
+  MicVocal,
+  Moon,
   PanelRight,
   Pause,
   PictureInPicture2,
@@ -14,11 +16,13 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
 import { canSetVolume } from '../lib/platform'
-import { usePlayer, useProgress } from '../store/player'
+import { usePlayer, useProgress, useSleep } from '../store/player'
+import { ContextMenu } from './ContextMenu'
+import { sleepMenu, useSleepLabel } from './SleepTimer'
 import { useDuration, useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { ArtistLinks } from './ArtistLinks'
@@ -148,6 +152,14 @@ function RightControls() {
         <PanelRight size={18} />
       </IconButton>
       <IconButton
+        label="Lời bài hát"
+        active={pathname === '/lyrics'}
+        disabled={!hasTrack}
+        onClick={() => (pathname === '/lyrics' ? navigate(-1) : navigate('/lyrics'))}
+      >
+        <MicVocal size={18} />
+      </IconButton>
+      <IconButton
         label="Danh sách chờ"
         active={pathname === '/queue'}
         onClick={() => (pathname === '/queue' ? navigate(-1) : navigate('/queue'))}
@@ -162,6 +174,7 @@ function RightControls() {
           <RangeSlider label="Âm lượng" value={v} max={1} step={0.01} onInput={setVolume} className="mr-1 w-24" />
         </>
       )}
+      <SleepButton />
       {miniPlayerSupported && (
         <IconButton
           label="Mở Trình phát thu nhỏ"
@@ -178,6 +191,28 @@ function RightControls() {
   )
 }
 
+/** Hẹn giờ tắt nhạc: a moon, lit while a timer is set (minutes left on hover). */
+function SleepButton() {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const on = useSleep((s) => s.at !== null || s.endOfSong)
+  const label = useSleepLabel()
+  return (
+    <>
+      <IconButton
+        label={label}
+        active={on}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          setMenu({ x: r.left, y: r.top - 8 })
+        }}
+      >
+        <Moon size={17} />
+      </IconButton>
+      {menu && <ContextMenu x={menu.x} y={menu.y} title="Hẹn giờ tắt nhạc" items={sleepMenu()} onClose={() => setMenu(null)} />}
+    </>
+  )
+}
+
 function IconButton({
   label,
   onClick,
@@ -187,7 +222,7 @@ function IconButton({
   className = '',
 }: {
   label: string
-  onClick: () => void
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void
   active?: boolean
   disabled?: boolean
   children: ReactNode

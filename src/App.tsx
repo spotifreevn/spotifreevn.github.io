@@ -29,6 +29,7 @@ import LocalFiles from './pages/LocalFiles'
 import NotFound from './pages/NotFound'
 import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
+import LyricsPage from './pages/Lyrics'
 import Search from './pages/Search'
 import NotificationsPage from './pages/Notifications'
 import { AccountPage, CopyrightPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
@@ -131,6 +132,7 @@ export default function App() {
                 <Route path="/collection/tracks" element={<Liked />} />
                 <Route path="/local" element={<LocalFiles />} />
                 <Route path="/queue" element={<Queue />} />
+                <Route path="/lyrics" element={<LyricsPage />} />
                 <Route path="/library" element={<LibraryPage />} />
                 <Route path="/user/me" element={<ProfilePage />} />
                 <Route path="/account" element={<AccountPage />} />

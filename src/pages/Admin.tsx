@@ -33,6 +33,7 @@ import { toast } from '../store/ui'
 import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
+import { parseLyrics } from '../lib/lyrics'
 import { BulkImport } from './StudioBulk'
 import { StatsPanel } from './StudioStats'
 import { audioDuration, ensureArtist, ensureReleaseOwner, findArtist, uploadFile } from '../lib/studio'
@@ -1168,6 +1169,29 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
   const [cover, setCover] = useState<File | null>(null)
   const [dropCover, setDropCover] = useState(false)
   const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
+  /** The lyrics as saved (null while loading, '' when none) and as being edited. */
+  const [savedLyrics, setSavedLyrics] = useState<string | null>(null)
+  const [lyrics, setLyrics] = useState('')
+  const [lyricsError, setLyricsError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    supabase!
+      .from('song_lyrics')
+      .select('lyrics')
+      .eq('song_id', song.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!live) return
+        if (error) return setLyricsError(lyricsProblem(error.message))
+        const text = (data?.lyrics as string | undefined) ?? ''
+        setSavedLyrics(text)
+        setLyrics(text)
+      })
+    return () => {
+      live = false
+    }
+  }, [song.id])
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
@@ -1200,6 +1224,13 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
       } else if (dropCover) coverPatch = { cover_url: null, cover_path: null }
 
       setStatus({ busy: true, msg: 'Đang lưu…' })
+      // Lyrics first: if they can't be saved, nothing else has changed yet.
+      if (savedLyrics !== null && lyrics.trim() !== savedLyrics.trim()) {
+        const res = lyrics.trim()
+          ? await db.from('song_lyrics').upsert({ song_id: song.id, lyrics: lyrics.trim(), updated_at: new Date().toISOString() })
+          : await db.from('song_lyrics').delete().eq('song_id', song.id)
+        if (res.error) throw new Error(lyricsProblem(res.error.message))
+      }
       const { error } = await db
         .from('songs')
         .update({
@@ -1326,9 +1357,51 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           }
           onPick={setAudio}
         />
+        <LyricsInput value={lyrics} onChange={setLyrics} loading={savedLyrics === null && !lyricsError} error={lyricsError} />
         <ModalActions status={status} onClose={onClose} />
       </form>
     </Modal>
+  )
+}
+
+/** The lyrics table is missing until features.sql has been run. */
+const lyricsProblem = (msg: string) =>
+  /song_lyrics|schema cache|does not exist/i.test(msg)
+    ? 'Chưa lưu được lời bài hát: hãy chạy supabase/features.sql trong Supabase → SQL Editor.'
+    : msg
+
+function LyricsInput({
+  value,
+  onChange,
+  loading,
+  error,
+}: {
+  value: string
+  onChange: (v: string) => void
+  loading: boolean
+  error: string
+}) {
+  const synced = value.trim() ? parseLyrics(value).synced : false
+  return (
+    <Field
+      label="Lời bài hát"
+      hint={
+        error ||
+        (loading
+          ? 'Đang tải lời bài hát…'
+          : `${synced ? 'Có mốc thời gian: lời chạy theo bài hát, người nghe bấm một câu để nhảy tới đó.' : 'Lời thường. Muốn lời chạy theo bài hát thì dán lời dạng LRC: [00:12.30] Câu hát.'} ${value.length}/20000`)
+      }
+    >
+      <textarea
+        value={value}
+        maxLength={20000}
+        rows={6}
+        disabled={loading || !!error}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputCls} h-auto resize-y py-3 font-mono text-[13px] leading-relaxed disabled:opacity-50`}
+        placeholder={'[00:12.30] Câu hát đầu tiên\n[00:17.80] Câu hát tiếp theo\n\n(hoặc dán lời thường, không có mốc thời gian)'}
+      />
+    </Field>
   )
 }
 

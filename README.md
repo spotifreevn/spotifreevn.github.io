@@ -83,6 +83,11 @@ Không có Mac thì có thể:
 - Trang chủ, Tìm kiếm (không phân biệt dấu), Album, Nghệ sĩ, Thể loại
 - Tệp cục bộ: thêm nhạc từ máy, lưu trong IndexedDB
 - Nhớ bài đang nghe, hàng đợi, âm lượng; điều khiển bằng phím media (Media Session API)
+- Lời bài hát (nút micro ở trình phát): lời thường, hoặc lời chạy theo bài khi nhập dạng LRC; bấm một câu để nhảy tới đó
+- Hẹn giờ tắt nhạc (nút mặt trăng): 5–60 phút, nhỏ dần rồi dừng; hoặc dừng khi hết bài đang phát
+- Cân bằng âm lượng (Cài đặt → Phát nhạc): bài thu âm to được giảm cho đều với bài khác. Cần bài đã được phân tích
+  (Studio → Phân tích nhạc; bài phân tích trước đây được phân tích lại để đo độ to)
+- Phát nhạc tương tự: từ menu của bài hát, hoặc menu "…" ở trang nghệ sĩ; chỉ dùng nhạc có trên Spotifree
 
 ### Phím tắt (máy tính)
 
@@ -98,7 +103,7 @@ Không có Mac thì có thể:
 ```
 supabase/setup.sql     Bảng dữ liệu, kho file và quyền (chạy một lần trên Supabase)
 supabase/stats.sql     Studio → Thống kê, sửa / xóa tài khoản (chạy sau setup.sql)
-supabase/features.sql  Tính năng cho người nghe: tự xóa tài khoản, quên mật khẩu… (chạy sau stats.sql)
+supabase/features.sql  Tính năng cho người nghe: tự xóa tài khoản, quên mật khẩu, lời bài hát… (chạy sau stats.sql)
 src/
   pages/Admin.tsx      Trang quản trị: đăng nhập, thêm bài hát, thêm album
   pages/Auth.tsx       Đăng nhập / đăng ký thành viên
@@ -130,6 +135,9 @@ Trang quản trị có 2 mục:
 - **Thêm bài hát:** tên bài hát, nghệ sĩ / nhóm nhạc / ban nhạc, album (có sẵn, tạo mới, hoặc đĩa đơn), hình bài
   hát, hình album, file nhạc, năm phát hành, thể loại.
 - **Thêm album:** tên album, nghệ sĩ hoặc nhóm nhạc / ban nhạc, hình album, năm phát hành, thể loại.
+
+Lời bài hát nhập ở **Sửa bài hát → Lời bài hát** (cần chạy `supabase/features.sql`). Dán lời thường, hoặc lời dạng
+LRC (`[00:12.30] Câu hát`) để lời chạy theo bài hát.
 
 Cài đặt một lần:
 

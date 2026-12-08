@@ -220,7 +220,7 @@ export function ShortcutList() {
 
 /** Phát nhạc: Tự động phát, then Chuyển tiếp bài hát (in the quick settings and on the Cài đặt page). */
 export function PlaybackControls() {
-  const { autoplay, smartMix, set } = useSettings()
+  const { autoplay, smartMix, normalize, set } = useSettings()
   return (
     <>
       <Toggle
@@ -239,6 +239,14 @@ export function PlaybackControls() {
         checked={smartMix}
         onChange={(v) => set({ smartMix: v })}
       />
+      {canSetVolume && (
+        <Toggle
+          label="Cân bằng âm lượng"
+          hint="Bài thu âm to được giảm bớt cho đều với các bài khác, không phải chỉnh âm lượng mỗi khi đổi bài."
+          checked={normalize}
+          onChange={(v) => set({ normalize: v })}
+        />
+      )}
       <TransitionSettings />
     </>
   )

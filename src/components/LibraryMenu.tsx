@@ -7,6 +7,7 @@ import {
   ListMusic,
   ListPlus,
   Pencil,
+  Radio,
   Pin,
   PinOff,
   Plus,
@@ -24,7 +25,7 @@ import { albumById, artistById } from '../data/catalog'
 import { blendName, leaveBlend, mixBlend, useBlends } from '../store/blends'
 import { useAuth } from '../store/auth'
 import { folderOf, useLibrary } from '../store/library'
-import { usePlayer } from '../store/player'
+import { playArtistSimilar, usePlayer } from '../store/player'
 import { getTrack } from '../store/tracks'
 import { toast, useUi } from '../store/ui'
 import type { LibraryKey } from '../types'
@@ -355,6 +356,7 @@ export function useLibraryMenu() {
           },
         },
         ...(following ? [pin('nghệ sĩ')] : []),
+        { label: 'Phát nhạc tương tự', icon: <Radio size={18} />, onSelect: () => playArtistSimilar(id, a.name) },
         'divider',
         {
           label: 'Chia sẻ',

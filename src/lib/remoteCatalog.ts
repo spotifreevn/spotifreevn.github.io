@@ -24,11 +24,13 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
     db.from('song_artists').select('*'),
     // Missing until setup.sql has been run again: then pages show play counts instead.
     db.rpc('monthly_listeners'),
+    // Missing until features.sql has been run: then no song shows lyrics.
+    db.from('song_lyrics').select('song_id'),
   ])
   const timeout = new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))
   const res = await Promise.race([load, timeout]).catch(() => null)
   if (!res) return
-  const [a, al, s, sa, ml] = res
+  const [a, al, s, sa, ml, ly] = res
   if (a.error || al.error || s.error || sa.error) return
   const dbArtists = a.data as DbArtist[]
   const dbAlbums = al.data as DbAlbum[]
@@ -37,6 +39,8 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
   const listeners = ml.error
     ? null
     : new Map((ml.data as { artist_id: string; listeners: number }[]).map((r) => [r.artist_id, Number(r.listeners)]))
+
+  const withLyrics = new Set(ly.error ? [] : (ly.data as { song_id: string }[]).map((r) => r.song_id))
 
   const performers = new Map<string, string[]>()
   for (const l of [...links].sort((x, y) => x.position - y.position)) {
@@ -125,6 +129,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       duration: s.duration ?? undefined,
       plays: s.plays ?? 0,
       analysis: isAnalysis(s.analysis) ? s.analysis : undefined,
+      hasLyrics: withLyrics.has(s.id) || undefined,
       cover: s.cover_url ? { ...coverFromString(s.id), image: s.cover_url } : album.cover,
     })
   }

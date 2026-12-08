@@ -89,13 +89,19 @@ export const isAnalysis = (a: unknown): a is SongAnalysis =>
 
 export function analysisOf(t: Track | undefined): SongAnalysis | undefined {
   if (!t) return undefined
-  return t.analysis ?? useAnalysisCache.getState().byId[t.id]
+  const stored = t.analysis
+  const here = useAnalysisCache.getState().byId[t.id]
+  // An analysis made here after an older stored one (without loudness) is the more complete.
+  return stored?.db !== undefined ? stored : (here ?? stored)
 }
+
+/** Nothing known about the song yet, or only an older analysis without its loudness. */
+export const needsAnalysis = (t: Track | undefined) => !!t?.src && analysisOf(t)?.db === undefined
 
 const busy = new Set<string>()
 /** Analyse a song in the background if nothing is known about it yet (one at a time, never twice). */
 export async function ensureAnalysis(t: Track | undefined) {
-  if (!t?.src || analysisOf(t) || busy.has(t.id) || busy.size) return
+  if (!t?.src || !needsAnalysis(t) || busy.has(t.id) || busy.size) return
   busy.add(t.id)
   try {
     const a = await analyseAudio(t.src)

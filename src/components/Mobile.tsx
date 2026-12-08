@@ -1,13 +1,30 @@
-import { ChevronDown, Compass, House, Library, ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react'
+import {
+  ChevronDown,
+  Compass,
+  House,
+  Library,
+  ListMusic,
+  MicVocal,
+  Moon,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useCoverColor } from '../lib/color'
-import { usePlayer, usePlayingFrom, useProgress } from '../store/player'
+import { usePlayer, usePlayingFrom, useProgress, useSleep } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
+import { ContextMenu } from './ContextMenu'
 import { Cover } from './Cover'
+import { sleepMenu, useSleepLabel } from './SleepTimer'
 import { MixBadge, MixCover } from './MixTransition'
 import { WaveProgress } from './WaveProgress'
 
@@ -140,6 +157,9 @@ export function FullPlayer() {
   const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
 
   const color = useCoverColor(track?.cover)
+  const [sleepOpen, setSleepOpen] = useState<{ x: number; y: number } | null>(null)
+  const sleepOn = useSleep((s) => s.at !== null || s.endOfSong)
+  const sleepLabel = useSleepLabel()
 
   // Close when navigating away (e.g. tapping the artist name).
   useEffect(() => useUi.setState({ fullPlayerOpen: false }), [pathname])
@@ -204,11 +224,27 @@ export function FullPlayer() {
         </button>
       </div>
 
-      <div className="mt-6 flex justify-end">
+      <div className="mt-6 flex items-center justify-between">
+        <button aria-label="Lời bài hát" onClick={() => navigate('/lyrics')} className="text-white/80">
+          <MicVocal size={22} />
+        </button>
+        <button
+          aria-label={sleepLabel}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            setSleepOpen({ x: r.left, y: r.top })
+          }}
+          className={sleepOn ? 'text-accent' : 'text-white/80'}
+        >
+          <Moon size={22} />
+        </button>
         <button aria-label="Danh sách chờ" onClick={() => navigate('/queue')} className="text-white/80">
           <ListMusic size={22} />
         </button>
       </div>
+      {sleepOpen && (
+        <ContextMenu x={sleepOpen.x} y={sleepOpen.y} title={sleepLabel} items={sleepMenu()} onClose={() => setSleepOpen(null)} />
+      )}
     </div>
   )
 }

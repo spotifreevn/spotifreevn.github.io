@@ -12,7 +12,7 @@ import { currentPath, navigateTo } from '../lib/nav'
 import { canSetVolume } from '../lib/platform'
 import { Decks } from '../lib/crossfade'
 import { albumById, tracks as catalogTracks } from '../data/catalog'
-import { analysisOf, describeMix, ensureAnalysis, mixScore, type MixInfo } from '../lib/analysis'
+import { analysisOf, describeMix, ensureAnalysis, mixScore, needsAnalysis, type MixInfo } from '../lib/analysis'
 import { smartQueue } from '../lib/recommend'
 import { recordListen } from '../lib/taste'
 
@@ -20,7 +20,9 @@ import { recordListen } from '../lib/taste'
  * Plays uploaded songs, local files and Creative Commons tracks:
  * two decks, so the next song can be preloaded and mixed in (see lib/crossfade).
  */
-const decks = new Decks({ volume: () => usePlayer.getState().volume, muted: () => usePlayer.getState().muted })
+/** Hẹn giờ tắt nhạc's fade-out (1 = no fade), applied to both decks even during a crossfade. */
+let sleepLevel = 1
+const decks = new Decks({ volume: () => usePlayer.getState().volume * sleepLevel, muted: () => usePlayer.getState().muted })
 /** The deck playing now. It changes at every crossfade or gapless switch. */
 let audio = decks.active
 /**
@@ -117,6 +119,68 @@ function finishDecks() {
   if (useMix.getState().mix) useMix.setState({ mix: null })
 }
 
+// ---------- Cân bằng âm lượng ----------
+
+/** Loudness songs are brought down to (the analysis' dB scale: about -28 soft … -9 loud). */
+const TARGET_DB = -15
+/** How much a song may be turned down for it (about -8 dB). */
+const MIN_GAIN = 0.4
+
+/** How much to turn this song down so it sounds as loud as the others (1 = as is; never louder). */
+function gainFor(t: Track | undefined) {
+  const db = analysisOf(t)?.db
+  if (!deckMode || !useSettings.getState().normalize || db === undefined) return 1
+  return Math.min(1, Math.max(MIN_GAIN, 10 ** ((TARGET_DB - db) / 20)))
+}
+
+/** Worth analysing this song now (what it's used for is turned on, and the connection allows it)? */
+const wantAnalysis = (t: Track) => {
+  const s = useSettings.getState()
+  return deckMode && (s.smartMix || s.normalize) && needsAnalysis(t) && !saveData()
+}
+
+// ---------- Hẹn giờ tắt nhạc ----------
+
+/** The sleep timer: off, at a time (ms), or at the end of the song playing. */
+export const useSleep = create<{ at: number | null; endOfSong: boolean }>(() => ({ at: null, endOfSong: false }))
+let sleepTimer: ReturnType<typeof setTimeout> | undefined
+let sleepFade: ReturnType<typeof setInterval> | undefined
+
+/** Stop the music in `minutes` (fading out over the last few seconds), or when this song ends (`'end'`), or cancel (`null`). */
+export function setSleepTimer(minutes: number | 'end' | null) {
+  clearTimeout(sleepTimer)
+  clearInterval(sleepFade)
+  sleepFade = undefined
+  sleepLevel = 1
+  const { volume, muted } = usePlayer.getState()
+  decks.setVolume(volume, muted)
+  if (minutes === null) return useSleep.setState({ at: null, endOfSong: false })
+  if (minutes === 'end') return useSleep.setState({ at: null, endOfSong: true })
+  const at = Date.now() + minutes * 60_000
+  useSleep.setState({ at, endOfSong: false })
+  sleepTimer = setTimeout(fallAsleep, Math.max(0, minutes * 60_000 - 8000))
+}
+
+/** Fade out over 8 seconds, then pause and put the volume back for next time. */
+function fallAsleep() {
+  const start = Date.now()
+  sleepFade = setInterval(() => {
+    const p = Math.min(1, (Date.now() - start) / 8000)
+    sleepLevel = 1 - p
+    const { volume, muted } = usePlayer.getState()
+    decks.setVolume(volume * sleepLevel, muted)
+    if (p < 1) return
+    clearInterval(sleepFade)
+    sleepFade = undefined
+    finishDecks()
+    audio.pause()
+    sleepLevel = 1
+    decks.setVolume(volume, muted)
+    useSleep.setState({ at: null, endOfSong: false })
+    toast('Hẹn giờ tắt nhạc: đã dừng phát')
+  }, 100)
+}
+
 /** Data saver or a slow connection: don't download songs a second time just to analyse them. */
 function saveData() {
   const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
@@ -155,12 +219,12 @@ function load(id: string, autoplay: boolean) {
     finishDecks()
     decks.clearPreload()
     if (!autoplay) audio.pause()
+    decks.setGain(audio, gainFor(t))
     audio.src = t.src
     if (autoplay) audio.play().catch(() => {})
   }
-  // Learn how this song sounds (tempo, key, ending) for smarter transitions, once it has settled in.
-  if (deckMode && useSettings.getState().smartMix && !analysisOf(t) && !saveData())
-    analyseTimer = setTimeout(() => void ensureAnalysis(t), 6000)
+  // Learn how this song sounds (tempo, key, ending, loudness) for transitions and even volume, once it has settled in.
+  if (wantAnalysis(t)) analyseTimer = setTimeout(() => void ensureAnalysis(t), 6000)
   updateMediaSession(id)
 }
 
@@ -231,6 +295,8 @@ function fadePlan(cur: Track | undefined, next: Track, d: number, base: number) 
 /** Runs as the song plays (timeupdate): preload the next song, then crossfade or line up a gapless switch. */
 function onPlaybackTick() {
   if (!deckMode || decks.transitioning) return
+  // "Khi hết bài này": no crossfade into a next song, the music stops when this one ends.
+  if (useSleep.getState().endOfSong) return decks.clearPreload()
   const d = audio.duration
   if (!isFinite(d) || d <= 0) return // live streams / unknown length: switch normally at the end
   const base = fadeFor(d)
@@ -243,9 +309,10 @@ function onPlaybackTick() {
   const { end, fade } = fadePlan(getTrack(usePlayer.getState().currentId ?? ''), next, d, base)
   const left = end - audio.currentTime
   if (left > fade + PRELOAD_LEAD) return
-  // Learn the next song's sound while it preloads, so the crossfade can use it.
-  if (smartMix && !saveData()) void ensureAnalysis(next)
+  // Learn the next song's sound while it preloads, so the crossfade and its volume can use it.
+  if ((smartMix || useSettings.getState().normalize) && !saveData()) void ensureAnalysis(next)
   decks.preload(id, next.src)
+  decks.setGain(decks.standby, gainFor(next))
   if (audio.paused || !decks.isReady(id)) return
 
   if (fade && left <= fade) {
@@ -328,6 +395,12 @@ export const usePlayer = create<PlayerState>()(
       next: (auto = false) => {
         if (!auto && !canPlay()) return
         const s = get()
+        // Hẹn giờ tắt nhạc → "Hết bài này": the song is over, so stop here.
+        if (auto && useSleep.getState().endOfSong) {
+          useSleep.setState({ endOfSong: false })
+          toast('Hẹn giờ tắt nhạc: đã dừng phát')
+          return
+        }
         if (auto && s.repeat === 'one') {
           audio.currentTime = 0
           audio.play().catch(() => {})
@@ -400,13 +473,13 @@ export const usePlayer = create<PlayerState>()(
       },
 
       setVolume: (v) => {
-        decks.setVolume(v, false)
+        decks.setVolume(v * sleepLevel, false)
         set({ volume: v, muted: false })
       },
 
       toggleMute: () => {
         const muted = !get().muted
-        decks.setVolume(get().volume, muted)
+        decks.setVolume(get().volume * sleepLevel, muted)
         set({ muted })
       },
 
@@ -497,6 +570,36 @@ function similarTracks(played: string[], count = 20): string[] {
   return again.length ? again : played.slice(-1)
 }
 
+/** "Phát nhạc tương tự": this song, then songs like it from the catalog (same artists first, then the same genre). */
+export function playSimilar(id: string) {
+  const t = getTrack(id)
+  if (!t) return
+  const more = similarTracks([id], 30).filter((x) => x !== id)
+  usePlayer.getState().playContext([id, ...more], 0, { type: 'similar', id, name: `Nhạc tương tự ${t.title}` })
+}
+
+/**
+ * "Phát nhạc tương tự" from an artist page: their songs (most played first, a little shuffled)
+ * taking turns with songs by artists in the same genres.
+ */
+export function playArtistSimilar(artistId: string, name: string) {
+  const own = catalogTracks
+    .filter((t) => t.src && (t.artistIds ?? [t.artistId]).includes(artistId))
+    .map((t) => ({ id: t.id, s: (t.plays ?? 0) * (0.7 + Math.random() * 0.6) }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 15)
+    .map((x) => x.id)
+  if (!own.length) return toast(`${name} chưa có bài hát nào để phát`)
+  const others = similarTracks(own, 30).filter((id) => !own.includes(id))
+  const mixed: string[] = []
+  for (let i = 0; mixed.length < own.length + others.length; i++) {
+    if (own[i]) mixed.push(own[i])
+    if (others[2 * i]) mixed.push(others[2 * i])
+    if (others[2 * i + 1]) mixed.push(others[2 * i + 1])
+  }
+  usePlayer.getState().playContext([...new Set(mixed)], 0, { type: 'similar', id: artistId, name: `Nhạc tương tự ${name}` })
+}
+
 /** "Đang phát từ …" / "Tự động phát" heading for the now-playing views. */
 export function usePlayingFrom() {
   const name = usePlayer((s) => s.context?.name ?? 'Spotifree')
@@ -542,6 +645,11 @@ export function initAudio() {
   } else if (s.currentId) {
     usePlayer.setState({ currentId: null })
   }
+
+  // "Cân bằng âm lượng" turned on or off: the song playing follows at once (a preloaded one on the next tick).
+  useSettings.subscribe((now, before) => {
+    if (now.normalize !== before.normalize) decks.setGain(audio, gainFor(getTrack(usePlayer.getState().currentId ?? '')))
+  })
 
   const on = (type: string, fn: () => void) => {
     for (const d of decks.decks) d.addEventListener(type, (e) => e.target === audio && fn())
