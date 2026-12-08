@@ -1028,6 +1028,11 @@ export const EN: Record<string, string> = {
   'Không xóa được tài khoản quản trị viên': "Admin accounts can't be deleted",
 
   // ---------- what's new (data/updates.ts) ----------
+  'Hai ngôn ngữ, cờ Việt Nam cân đối': 'Two languages, a centered Vietnamese flag',
+  'Chọn giữa hai ngôn ngữ: Tiếng Việt (mặc định) và English (US). Ai đã chọn English (UK) trước đó được chuyển sang English (US).':
+    'Choose between two languages: Tiếng Việt (default) and English (US). If you had picked English (UK), you now get English (US).',
+  'Ngôi sao trên cờ Việt Nam nằm chính giữa lá cờ.': 'The star on the Vietnamese flag sits right in the middle.',
+  'App Windows 1.2.1: có hai thay đổi trên.': 'Windows app 1.2.1: includes both changes above.',
   'Tiếng Việt và tiếng Anh': 'Vietnamese and English',
   'Chọn ngôn ngữ bằng nút lá cờ trên thanh trên cùng, trong Cài đặt nhanh hoặc ngay ở bảng chào mừng: Tiếng Việt (mặc định) và English (US).':
     'Choose your language with the flag button in the top bar, in Quick settings or right on the welcome panel: Tiếng Việt (default) and English (US).',

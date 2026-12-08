@@ -10,6 +10,16 @@ export interface Update {
 
 const UPDATES_VI: Update[] = [
   {
+    version: '1.2.1',
+    date: '2026-12-08',
+    title: 'Hai ngôn ngữ, cờ Việt Nam cân đối',
+    items: [
+      'Chọn giữa hai ngôn ngữ: Tiếng Việt (mặc định) và English (US). Ai đã chọn English (UK) trước đó được chuyển sang English (US).',
+      'Ngôi sao trên cờ Việt Nam nằm chính giữa lá cờ.',
+      'App Windows 1.2.1: có hai thay đổi trên.',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-08',
     title: 'Tiếng Việt và tiếng Anh',
