@@ -1,3 +1,4 @@
+import { ChevronRight, Headphones } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PlayButton } from '../components/Buttons'
@@ -30,6 +31,20 @@ function Browse() {
           {t('Hôm nay nghe')} <span className="text-brand">{t('gì')}</span>?
         </h1>
       </header>
+      <Link
+        to="/quiz"
+        className="lg-wash-card grain quiz-card group relative isolate mb-9 flex items-center gap-4 overflow-hidden rounded-[24px] p-5 ring-1 ring-white/[0.07] transition hover:ring-white/20 md:p-6"
+      >
+        <span className="quiz-glow" aria-hidden />
+        <span className="bg-brand flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-on-accent shadow-glow transition group-hover:scale-105">
+          <Headphones size={26} />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-xl leading-[1.25] font-extrabold tracking-[-0.01em]">{t('Đoán tên bài hát')}</span>
+          <span className="block text-sm text-white/70">{t('Nghe một đoạn, đoán đúng tên bài. Thử tai bạn với 10 câu!')}</span>
+        </span>
+        <ChevronRight size={22} className="ml-auto shrink-0 text-white/60 transition group-hover:translate-x-1 group-hover:text-white" />
+      </Link>
       <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em]">{t('Nhạc Việt')}</h2>
       <GenreGrid list={vnGenres} />
       <h2 className="mt-11 mb-4 text-[22px] font-extrabold tracking-[-0.01em]">{t('Nhạc quốc tế tự do')}</h2>

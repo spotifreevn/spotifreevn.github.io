@@ -31,6 +31,7 @@ import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
 import LyricsPage from './pages/Lyrics'
 import TrackPage from './pages/Track'
+import QuizPage from './pages/Quiz'
 import { SharedPlaylistPage, UserPage } from './pages/Social'
 import WrappedPage from './pages/Wrapped'
 import Search from './pages/Search'
@@ -157,6 +158,7 @@ export default function App() {
                 <Route path="/search" element={<Search />} />
                 <Route path="/album/:id" element={<AlbumPage />} />
                 <Route path="/track/:id" element={<TrackPage />} />
+                <Route path="/quiz" element={<QuizPage />} />
                 <Route path="/artist/:id" element={<ArtistPage />} />
                 <Route path="/playlist/:id" element={<PlaylistPage />} />
                 <Route path="/folder/:id" element={<FolderPage />} />

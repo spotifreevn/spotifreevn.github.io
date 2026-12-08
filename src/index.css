@@ -1859,3 +1859,14 @@ html[data-motion='reduce'] :is(.lyr-line, .lyr-gap, .lyr-in, .lyr-word) {
 .eq-dot circle { transition: r 0.15s; }
 .eq-dot:hover circle, .eq-dot:focus-visible circle, .eq-dot:active circle { r: 9.5; }
 .eq-dot:focus-visible circle { stroke: white; fill: var(--color-accent); }
+
+/* Đoán tên bài hát: the game's card, its glow, the countdown ring and the little pop of an answer. */
+.quiz-card { background: radial-gradient(120% 140% at 85% 0%, color-mix(in srgb, var(--quiz, var(--color-accent)) 42%, var(--color-canvas)), var(--color-canvas) 72%); }
+.quiz-glow { position: absolute; inset: -30% -10% auto auto; z-index: -1; width: 60%; aspect-ratio: 1; border-radius: 9999px; background: radial-gradient(closest-side, color-mix(in srgb, var(--quiz, var(--color-accent)) 45%, transparent), transparent); filter: blur(20px); pointer-events: none; }
+.quiz-count { stroke-dashoffset: 0; animation: quiz-count linear forwards paused; }
+.quiz-count[data-run] { animation-play-state: running; }
+@keyframes quiz-count { to { stroke-dashoffset: 100; } }
+.quiz-pop { animation: quiz-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) backwards; }
+@keyframes quiz-pop { from { opacity: 0; scale: 0.85; } }
+@media (prefers-reduced-motion: reduce) { .quiz-pop { animation: none; } }
+html[data-motion='reduce'] .quiz-pop { animation: none; }
