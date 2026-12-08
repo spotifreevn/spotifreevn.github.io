@@ -39,7 +39,6 @@ export function SyncedLyrics({
   scroller?: RefObject<HTMLElement | null>
 }) {
   const duration = useProgress((s) => s.duration)
-  const playing = useProgress((s) => s.isPlaying)
   const blocks = useMemo(() => lyricBlocks(lyrics, duration || undefined), [lyrics, duration])
   const time = useLyricsTime(blocks)
   const { seek } = usePlayer.getState()
@@ -70,16 +69,35 @@ export function SyncedLyrics({
 
   useEffect(() => {
     if (active < 0 || Date.now() - userScrolled.current < 4000) return
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-line="${active}"]`)
+    const list = listRef.current
+    const el = list?.querySelector<HTMLElement>(`[data-line="${active}"]`)
     const box = scroller?.current
-    if (!el) return
-    const behavior = reducedMotion() ? 'auto' : 'smooth'
-    // In a box: only that box scrolls (scrollIntoView would move everything around it too).
+    if (!list || !el) return
+    // The lines near the one being sung, and where they are on screen now.
+    const near = [...list.querySelectorAll<HTMLElement>('[data-line]')].filter((x) => Math.abs(Number(x.dataset.line) - active) <= 8)
+    const before = near.map((x) => x.getBoundingClientRect().top)
+    // Jump the view so the line is in the middle (in a box: only that box scrolls)…
     if (box) {
       const line = el.getBoundingClientRect()
       const view = box.getBoundingClientRect()
-      box.scrollTo({ top: box.scrollTop + line.top - view.top - (box.clientHeight - line.height) / 2, behavior })
-    } else el.scrollIntoView({ block: 'center', behavior })
+      box.scrollTo({ top: box.scrollTop + line.top - view.top - (box.clientHeight - line.height) / 2, behavior: 'auto' })
+    } else el.scrollIntoView({ block: 'center', behavior: 'auto' })
+    if (reducedMotion()) return
+    // …then let each line glide from where it was to its new place, the line being sung first and the ones
+    // after it a moment later each, so the lyrics flow up like a ribbon instead of moving as one block.
+    // Only `translate` moves (the graphics card does it); see .lyr-line in index.css.
+    near.forEach((x, k) => {
+      const dy = before[k] - x.getBoundingClientRect().top
+      if (Math.abs(dy) < 1) return
+      x.style.transition = 'none'
+      x.style.translate = `0 ${dy}px`
+      x.style.setProperty('--lyr-delay', `${Math.max(0, Number(x.dataset.line) - active + 1) * 45}ms`)
+    })
+    void list.offsetHeight
+    near.forEach((x) => {
+      x.style.transition = ''
+      x.style.translate = ''
+    })
   }, [active, scroller])
 
   const jump = (tk: number) => {
@@ -128,17 +146,6 @@ export function SyncedLyrics({
                     {k < b.words.length - 1 && ' '}
                   </span>
                 ))}
-                {/* Time left on this line: it runs out as the next one begins (both times are in the lyrics). A CSS
-                    animation set to where the song is, so the graphics card runs it and the page isn't redrawn. */}
-                <span
-                  aria-hidden
-                  className="lyr-bar bg-brand"
-                  style={{
-                    animationDuration: `${Math.max(0.1, (blocks[i + 1]?.start ?? b.end) - b.start)}s`,
-                    animationDelay: `${-(time - b.start)}s`,
-                    animationPlayState: playing ? 'running' : 'paused',
-                  }}
-                />
               </>
             )}
           </button>
@@ -188,7 +195,7 @@ function Dots({
       aria-label={label}
       title={label}
       aria-current={active ? 'true' : undefined}
-      className={`flex items-center gap-2.5 py-2 transition-all duration-300 ${active ? 'scale-110' : 'opacity-40'}`}
+      className={`lyr-gap flex items-center gap-2.5 py-2 ${active ? 'scale-110' : 'opacity-40'}`}
     >
       {[0, 1, 2].map((k) => {
         const fill = active ? Math.min(1, Math.max(0, p * 3 - k)) : 0
