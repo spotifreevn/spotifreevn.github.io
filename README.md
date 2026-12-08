@@ -145,7 +145,11 @@ Trang quản trị có 2 mục:
   hát, hình album, file nhạc, năm phát hành, thể loại.
 - **Thêm album:** tên album, nghệ sĩ hoặc nhóm nhạc / ban nhạc, hình album, năm phát hành, thể loại.
 
-Lời bài hát nhập ở **Sửa bài hát → Lời bài hát** (cần chạy `supabase/features.sql`). Nhanh nhất là bấm **Tìm lời tự động**:
+Cho cả thư viện một lần: ở đầu Studio, khung **Lời bài hát cho cả thư viện** → **Tìm lời cho … bài**. Studio tìm từng bài,
+so với lời đang có rồi chia nhóm: chưa có lời và tìm được bản khớp (chọn sẵn), lời đang có bị lệch giờ, đang là lời thường,
+độ dài bài khác, đã khớp, và không tìm được (tự canh nhịp). Lời bạn đã nhập chỉ bị thay khi bạn tick. Bấm **Lưu lời cho … bài**.
+
+Lời bài hát nhập ở **Sửa bài hát → Lời bài hát** (cần chạy `supabase/features.sql`). Từng bài: bấm **Tìm lời tự động**:
 Studio tìm lời đã canh giờ theo câu trên [LRCLIB](https://lrclib.net) (kho lời bài hát miễn phí do người dùng đóng góp; chỉ lấy lời,
 không lấy nhạc) theo tên bài, nghệ sĩ và độ dài bài, rồi bạn chọn bản, bấm **Nghe thử & chỉnh lệch** để dời cả bài sớm hoặc trễ
 nếu cần, và bấm Lưu. Lời thuộc về tác giả bài hát. Hoặc dán lời thường, hoặc lời dạng

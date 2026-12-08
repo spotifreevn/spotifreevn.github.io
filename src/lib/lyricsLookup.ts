@@ -4,6 +4,8 @@
  * and nothing is saved until the admin saves the song.
  */
 
+import { parseLyrics } from './lyrics'
+
 const API = 'https://lrclib.net/api'
 
 export interface FoundLyrics {
@@ -43,7 +45,13 @@ const norm = (s: string) =>
     .trim()
 
 async function search(params: Record<string, string>): Promise<Entry[]> {
-  const res = await fetch(`${API}/search?${new URLSearchParams(params)}`)
+  let res = await fetch(`${API}/search?${new URLSearchParams(params)}`)
+  // Too many requests: wait as long as LRCLIB asks, then try again.
+  for (let k = 0; res.status === 429 && k < 4; k++) {
+    const wait = Math.min(15, Number(res.headers.get('retry-after')) || 2 * (k + 1))
+    await new Promise((r) => setTimeout(r, wait * 1000))
+    res = await fetch(`${API}/search?${new URLSearchParams(params)}`)
+  }
   if (!res.ok) throw new Error(`LRCLIB ${res.status}`)
   const data = (await res.json()) as unknown
   return Array.isArray(data) ? (data as Entry[]) : []
@@ -93,3 +101,41 @@ function rank(r: FoundLyrics & { titleOk: boolean }) {
   const fits = r.off === null || Math.abs(r.off) <= SAME_LENGTH
   return (r.titleOk ? 0 : 100) + (r.synced && fits ? 0 : r.synced ? 20 : 40) + Math.min(Math.abs(r.off ?? 0), 19)
 }
+
+/**
+ * How far lyrics already saved run behind (+) or ahead (−) of another timed version, in seconds: the median over
+ * lines with the same words, matched in order (`shift`), and how much single lines stray from it (`spread`).
+ * Null when too few lines match to tell.
+ */
+export function lyricsOffset(mine: string, other: string): { shift: number; spread: number } | null {
+  const timed = (raw: string) =>
+    parseLyrics(raw)
+      .lines.filter((l) => l.time !== undefined && l.text)
+      .map((l) => ({ t: l.time!, key: words(l.text) }))
+  const a = timed(mine)
+  const b = timed(other)
+  const diffs: number[] = []
+  let j = 0
+  for (const line of a) {
+    for (let k = j; k < Math.min(b.length, j + 6); k++) {
+      if (b[k].key !== line.key) continue
+      diffs.push(line.t - b[k].t)
+      j = k + 1
+      break
+    }
+  }
+  if (diffs.length < Math.max(3, a.length * 0.3)) return null
+  diffs.sort((x, y) => x - y)
+  const median = diffs[Math.floor(diffs.length / 2)]
+  // How unevenly: most lines (4 in 5) are this close to that shift.
+  const apart = diffs.map((d) => Math.abs(d - median)).sort((x, y) => x - y)
+  const r = (x: number) => Math.round(x * 10) / 10
+  return { shift: r(median), spread: r(apart[Math.floor(apart.length * 0.8)]) }
+}
+
+/** The words alone: no case, punctuation or "(oh, oh)" backing parts. */
+const words = (s: string) =>
+  norm(s)
+    .replace(/[^\p{L}\p{N} ]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()

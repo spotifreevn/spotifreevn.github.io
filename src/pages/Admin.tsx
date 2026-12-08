@@ -20,8 +20,8 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { BarChart3, FastForward, FileSearch, Rewind, Timer } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { BarChart3, FileSearch, Timer } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
@@ -33,10 +33,11 @@ import { toast } from '../store/ui'
 import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
-import { activeBlock, lyricBlocks, parseLyrics, shiftLrc } from '../lib/lyrics'
+import { parseLyrics } from '../lib/lyrics'
 import { findLyrics, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
-import { LyricsSync } from './StudioLyricsSync'
+import { formatTime, LyricsPreview, LyricsSync, SmallButton } from './StudioLyricsSync'
 import { BulkImport } from './StudioBulk'
+import { LyricsLibraryPanel } from './StudioLyricsBulk'
 import { StatsPanel } from './StudioStats'
 import { audioDuration, ensureArtist, ensureReleaseOwner, findArtist, uploadFile } from '../lib/studio'
 
@@ -403,6 +404,7 @@ function Dashboard() {
       </div>
 
       {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
+      {loaded && <LyricsLibraryPanel songs={lists.songs} onDone={refresh} />}
 
       <div role="tablist" className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:flex sm:w-fit">
         <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
@@ -1542,122 +1544,6 @@ function LyricsInput({
           }}
         />
       )}
-    </div>
-  )
-}
-
-function SmallButton({
-  children,
-  onClick,
-  disabled,
-  pressed,
-}: {
-  children: ReactNode
-  onClick: () => void
-  disabled?: boolean
-  pressed?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      aria-pressed={pressed}
-      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition disabled:opacity-40 ${
-        pressed ? 'bg-white/20' : 'bg-white/[0.08] hover:bg-white/15'
-      }`}
-    >
-      {children}
-    </button>
-  )
-}
-
-const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
-
-/** Plays the song with the lyrics as they stand in the box, and moves them all earlier or later. */
-function LyricsPreview({
-  audioUrl,
-  value,
-  onChange,
-  onClose,
-}: {
-  audioUrl: string
-  value: string
-  onChange: (v: string) => void
-  onClose: () => void
-}) {
-  const audio = useRef<HTMLAudioElement>(null)
-  const [time, setTime] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  const [moved, setMoved] = useState(0)
-  const [duration, setDuration] = useState<number>()
-  const blocks = useMemo(() => lyricBlocks(parseLyrics(value), duration), [value, duration])
-  const now = activeBlock(blocks, time + 0.1)
-
-  useEffect(() => {
-    if (!playing) return
-    let raf = 0
-    const tick = () => {
-      setTime(audio.current?.currentTime ?? 0)
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [playing])
-
-  const shift = (d: number) => {
-    onChange(shiftLrc(value, d))
-    setMoved((m) => Math.round((m + d) * 100) / 100)
-  }
-  const show = (i: number) => {
-    const b = blocks[i]
-    if (!b) return '\u00a0'
-    if (b.kind === 'line') return b.text
-    return b.part === 'intro' ? '♪ Dạo đầu' : b.part === 'outro' ? '♪ Kết bài' : '♪ Dạo nhạc'
-  }
-  const seconds = (d: number) => `${d > 0 ? '+' : ''}${d.toLocaleString('vi-VN')} giây`
-
-  return (
-    <div className="mt-3 space-y-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-bold">Nghe thử & chỉnh lệch</p>
-        <button type="button" onClick={onClose} aria-label="Đóng" className="text-subdued hover:text-white">
-          <X size={16} />
-        </button>
-      </div>
-      <div className="rounded-xl bg-black/30 px-4 py-3" aria-live="off">
-        <p className="truncate text-sm text-white/35">{now > 0 ? show(now - 1) : '\u00a0'}</p>
-        <p className="line-clamp-2 text-xl leading-[1.35] font-bold" data-preview-line>
-          {now >= 0 ? show(now) : '\u00a0'}
-        </p>
-        <p className="truncate text-sm text-white/35">{show(now + 1)}</p>
-      </div>
-      <audio
-        ref={audio}
-        src={audioUrl}
-        controls
-        preload="metadata"
-        className="w-full"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onSeeked={() => setTime(audio.current?.currentTime ?? 0)}
-        onLoadedMetadata={() => setDuration(audio.current?.duration || undefined)}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <SmallButton onClick={() => shift(-1)}>
-          <Rewind size={16} /> Sớm hơn 1 giây
-        </SmallButton>
-        <SmallButton onClick={() => shift(-0.2)}>Sớm hơn 0,2</SmallButton>
-        <SmallButton onClick={() => shift(0.2)}>Trễ hơn 0,2</SmallButton>
-        <SmallButton onClick={() => shift(1)}>
-          Trễ hơn 1 giây <FastForward size={16} />
-        </SmallButton>
-        {moved !== 0 && <span className="text-sm text-subdued">Đã dời cả bài {seconds(moved)}</span>}
-      </div>
-      <p className="text-xs text-subdued">
-        Lời hiện <b>trước</b> tiếng hát thì bấm <b>Trễ hơn</b>; hiện <b>sau</b> tiếng hát thì bấm <b>Sớm hơn</b>. Mọi câu dời cùng lúc. Lệch
-        từng câu khác nhau thì bấm "Canh nhịp lại".
-      </p>
     </div>
   )
 }
