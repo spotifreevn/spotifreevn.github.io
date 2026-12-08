@@ -8,6 +8,21 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    version: '1.1.0',
+    date: '2026-12-08',
+    title: 'Lời bài hát, tài khoản và mạng xã hội',
+    items: [
+      'Lời bài hát (nút micro): lời chạy theo bài, câu đang hát sáng lên, bấm một câu để nhảy tới đó; tự nhận đoạn dạo đầu, dạo nhạc và kết bài. Bài chưa có lời thì nút micro bị khóa.',
+      'Toàn màn hình: đĩa nhạc quay khi đang phát và lời bài hát chạy bên cạnh (bật/tắt bằng nút micro).',
+      'Tài khoản: đăng ký, đăng nhập bằng Google, quên mật khẩu, tự xóa tài khoản.',
+      'Hồ sơ công khai: theo dõi người nghe khác, tìm người nghe theo tên, chia sẻ danh sách phát bằng đường link, danh sách phát cộng tác (cùng thêm bài với bạn bè).',
+      'Tổng kết năm: thời gian nghe, bài hát và nghệ sĩ bạn nghe nhiều nhất trong năm.',
+      'Hẹn giờ tắt nhạc (nút mặt trăng), cân bằng âm lượng giữa các bài, phát nhạc tương tự một bài hoặc nghệ sĩ, chia sẻ bài hát.',
+      'Nhãn E cho bài có nội dung nhạy cảm; tắt "Cho phép nội dung nhạy cảm" trong Cài đặt để bỏ qua những bài này.',
+      'App Windows 1.1.0: có đủ mọi thứ ở trên.',
+    ],
+  },
+  {
     version: '1.0.4',
     date: '2026-12-07',
     title: 'Sửa tiêu đề bảng Đang phát',
