@@ -31,7 +31,8 @@ export default function AuthPage() {
   const toListen = (state as { reason?: string } | null)?.reason === 'play'
 
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  // Sent here from "Đăng nhập bằng Google" without an account: start with that email.
+  const [email, setEmail] = useState(() => useAuth.getState().needSignup ?? '')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
@@ -40,6 +41,7 @@ export default function AuthPage() {
   const [checkEmail, setCheckEmail] = useState(false)
   const google = useAuth((s) => s.google)
   const oauthError = useAuth((s) => s.oauthError)
+  const needSignup = useAuth((s) => s.needSignup)
   const [leaving, setLeaving] = useState(false)
   const shownError = error || oauthError || ''
 
@@ -47,7 +49,7 @@ export default function AuthPage() {
     setLeaving(true)
     setError('')
     try {
-      await signInWithGoogle(back)
+      await signInWithGoogle(back, signup ? 'signup' : 'login')
     } catch (err) {
       setError((err as Error).message)
       setLeaving(false)
@@ -74,7 +76,7 @@ export default function AuthPage() {
     e.preventDefault()
     setBusy(true)
     setError('')
-    useAuth.setState({ oauthError: null })
+    useAuth.setState({ oauthError: null, needSignup: null })
     try {
       if (signup) {
         if (password.length < 6) throw new Error('Mật khẩu cần ít nhất 6 ký tự.')
@@ -152,13 +154,26 @@ export default function AuthPage() {
                       : 'Đăng nhập để mở thư viện và nghe tiếp những bài bạn yêu thích.'}
                   </p>
 
+                  {signup && needSignup !== null && (
+                    <p
+                      role="status"
+                      className="mt-6 flex items-start gap-2.5 rounded-2xl bg-accent/[0.1] px-4 py-3 text-sm leading-relaxed text-white/85 ring-1 ring-accent/25"
+                    >
+                      <UserRound size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                      <span>
+                        {needSignup ? <b className="text-white">{needSignup}</b> : 'Tài khoản Google này'} chưa có tài khoản Spotifree. Đăng
+                        ký trước{google ? ' bằng nút bên dưới' : ''}, những lần sau mới đăng nhập bằng Google được.
+                      </span>
+                    </p>
+                  )}
+
                   {google && (
                     <>
                       <button
                         type="button"
                         onClick={() => void withGoogle()}
                         disabled={leaving || busy}
-                        className="mt-7 flex h-12 w-full items-center justify-center gap-3 rounded-full bg-white px-5 text-[15px] font-semibold text-[#1f1f1f] shadow-sm transition hover:bg-white/90 disabled:opacity-60"
+                        className={`${signup && needSignup !== null ? 'mt-4' : 'mt-7'} flex h-12 w-full items-center justify-center gap-3 rounded-full bg-white px-5 text-[15px] font-semibold text-[#1f1f1f] shadow-sm transition hover:bg-white/90 disabled:opacity-60`}
                       >
                         {leaving ? <Loader2 size={18} className="animate-spin" /> : <GoogleMark />}
                         {signup ? 'Đăng ký bằng Google' : 'Đăng nhập bằng Google'}

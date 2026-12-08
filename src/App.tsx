@@ -65,7 +65,9 @@ export default function App() {
   useEffect(() => {
     if (!ready) return
     const next = takeAfterLogin()
-    if (useAuth.getState().oauthError) navigate('/login', { replace: true, state: { from: next ?? '/' } })
+    const { oauthError, needSignup } = useAuth.getState()
+    if (needSignup !== null) navigate('/signup', { replace: true, state: { from: next ?? '/' } })
+    else if (oauthError) navigate('/login', { replace: true, state: { from: next ?? '/' } })
     else if (user && next && next !== pathname) navigate(next, { replace: true })
     // Only when the session is first known (or changes).
     // eslint-disable-next-line react-hooks/exhaustive-deps

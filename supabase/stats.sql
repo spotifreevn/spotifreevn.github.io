@@ -1,5 +1,5 @@
--- Spotifree: Studio → Thống kê (accounts, visits, plays per day; edit or delete accounts).
--- Run in Supabase → SQL Editor after setup.sql. Safe to run again.
+-- Spotifree: Studio → Thống kê (accounts, visits, plays per day; edit or delete accounts) and the
+-- "Google sign-in only for existing accounts" check. Run in Supabase → SQL Editor after setup.sql. Safe to run again.
 --
 -- Only adds things: two tables (visits, daily_plays) and functions. Existing data is never deleted
 -- or changed. count_play / count_listen are replaced by the same functions that also add the play to
@@ -267,3 +267,27 @@ begin
 end $$;
 revoke all on function public.admin_delete_account(uuid) from public, anon;
 grant execute on function public.admin_delete_account(uuid) to authenticated;
+
+-- ---------- "Đăng nhập bằng Google" only for existing accounts ----------
+-- Google creates the account on the first sign-in. When that happened from the "Đăng nhập" page (the
+-- listener hasn't signed up), the app calls this to take the just-made account back, then sends them
+-- to "Đăng ký". It only deletes the caller's own account, and only one this very sign-in created:
+-- Google only, made in the last 10 minutes and signed in just that once. Never an admin.
+create or replace function public.cancel_google_signup() returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null or exists (select 1 from public.admins a where a.user_id = me) then
+    return false;
+  end if;
+  delete from auth.users u
+   where u.id = me
+     and u.created_at > now() - interval '10 minutes'
+     and (u.last_sign_in_at is null or u.last_sign_in_at < u.created_at + interval '10 seconds')
+     and exists (select 1 from auth.identities i where i.user_id = me and i.provider = 'google')
+     and not exists (select 1 from auth.identities i where i.user_id = me and i.provider <> 'google');
+  return found;
+end $$;
+revoke all on function public.cancel_google_signup() from public, anon;
+grant execute on function public.cancel_google_signup() to authenticated;

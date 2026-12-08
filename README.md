@@ -170,6 +170,10 @@ dụng Windows và iOS). Cài đặt, miễn phí:
 
 Google chỉ gửi tên, email và ảnh đại diện; Spotifree không thấy mật khẩu Google.
 
+Nút Google ở trang **Đăng nhập** chỉ mở tài khoản đã có. Email Google chưa đăng ký thì được chuyển sang trang
+**Đăng ký** (Google luôn tạo tài khoản ở lần đầu, nên app gọi `cancel_google_signup` trong `stats.sql` để hủy tài
+khoản vừa tạo đó). Nút "Đăng ký bằng Google" ở trang Đăng ký tạo tài khoản như bình thường.
+
 #### Thống kê (Studio → Thống kê)
 
 Chạy `supabase/stats.sql` một lần trong SQL Editor (chỉ thêm bảng và hàm mới). Studio → **Thống kê** cho quản trị

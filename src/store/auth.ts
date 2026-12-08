@@ -28,6 +28,8 @@ interface AuthState {
   google: boolean
   /** Why signing in with Google didn't work, coming back from Google; shown on the sign-in page. */
   oauthError: string | null
+  /** Pressed Google on "Đăng nhập" with no account yet: the Google email, shown on the sign-up page. */
+  needSignup: string | null
 }
 
 export const useAuth = create<AuthState>()(() => ({
@@ -38,6 +40,7 @@ export const useAuth = create<AuthState>()(() => ({
   sync: 'idle',
   google: false,
   oauthError: null,
+  needSignup: null,
 }))
 
 /** Name shown for a member: the name they signed up with (or their Google name), else the start of their email. */
@@ -207,6 +210,11 @@ async function checkAdmin(id: string) {
 }
 
 function onUser(user: User | null) {
+  if (user && refused.has(user.id)) return
+  if (user && user.id !== userId && takeGoogleIntent() === 'login' && justMadeByGoogle(user)) {
+    void refuseNewAccount(user)
+    return
+  }
   const prev = userId
   useAuth.setState({ user, ready: true })
   if ((user?.id ?? null) === prev) return
@@ -272,12 +280,14 @@ const MESSAGES: [RegExp, string][] = [
 export const authMessage = (msg: string) => MESSAGES.find(([re]) => re.test(msg))?.[1] ?? msg
 
 export async function signIn(email: string, password: string) {
+  takeGoogleIntent()
   const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
   if (error) throw new Error(authMessage(error.message))
 }
 
 /** Returns false when the account still has to be confirmed by email. */
 export async function signUp(name: string, email: string, password: string) {
+  takeGoogleIntent()
   const { data, error } = await supabase!.auth.signUp({
     email: email.trim(),
     password,
@@ -293,6 +303,44 @@ export async function signUp(name: string, email: string, password: string) {
 
 /** Where to go once signed in with Google (the page is left for Google's, then reloaded). */
 const AFTER_LOGIN = 'spotifree-after-login'
+/** Which page the Google button was pressed on: from "Đăng nhập" it may only open an account that exists. */
+const GOOGLE_INTENT = 'spotifree-google-intent'
+type GoogleIntent = 'login' | 'signup'
+
+/** The page the Google button was pressed on (once), or null. */
+function takeGoogleIntent() {
+  try {
+    const intent = sessionStorage.getItem(GOOGLE_INTENT)
+    sessionStorage.removeItem(GOOGLE_INTENT)
+    return intent
+  } catch {
+    return null
+  }
+}
+
+/** This Google sign-in has just made the account: Google only, first signed in when it was created. */
+function justMadeByGoogle(u: User) {
+  const providers = (u.app_metadata?.providers as string[] | undefined) ?? [u.app_metadata?.provider]
+  if (!providers.length || providers.some((p) => p !== 'google') || !u.last_sign_in_at) return false
+  return Math.abs(Date.parse(u.last_sign_in_at) - Date.parse(u.created_at)) < 10_000
+}
+
+/** Accounts taken back this visit: their sign-in is ignored. */
+const refused = new Set<string>()
+
+/**
+ * Google from "Đăng nhập" without an account: Google has just made one, so take it back (nothing of
+ * it was used: the library on this device wasn't touched) and send them to "Đăng ký".
+ */
+async function refuseNewAccount(user: User) {
+  refused.add(user.id)
+  useAuth.setState({ ready: true, needSignup: user.email ?? '', oauthError: null })
+  await supabase!.rpc('cancel_google_signup').then(
+    () => {},
+    () => {},
+  )
+  await supabase!.auth.signOut({ scope: 'local' })
+}
 
 /** Google sign-in needs a web address to come back to: not the Windows app (a file) or the iOS app. */
 const oauthPossible = !isElectron && !isNativeApp && location.protocol.startsWith('http')
@@ -310,13 +358,14 @@ async function checkProviders() {
 }
 
 /** Leave for Google's sign-in page; Supabase brings the listener back here, signed in. */
-export async function signInWithGoogle(next: string) {
+export async function signInWithGoogle(next: string, intent: GoogleIntent) {
   try {
     sessionStorage.setItem(AFTER_LOGIN, next)
+    sessionStorage.setItem(GOOGLE_INTENT, intent)
   } catch {
     /* storage blocked: they land on the home page */
   }
-  useAuth.setState({ oauthError: null })
+  useAuth.setState({ oauthError: null, needSignup: null })
   const { error } = await supabase!.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: location.origin + import.meta.env.BASE_URL, queryParams: { prompt: 'select_account' } },
@@ -343,6 +392,7 @@ function afterOAuthRedirect() {
   const description = get('error_description')
   const code = get('error_code') ?? get('error')
   if (description || code) {
+    takeGoogleIntent()
     useAuth.setState({
       oauthError:
         /access_denied/i.test(code ?? '') && !/signup/i.test(description ?? '')
