@@ -48,6 +48,9 @@ const SITE = 'https://spotifreevn.github.io'
 export const pageLink = (path: string) =>
   location.protocol === 'file:' ? SITE + path : location.origin + import.meta.env.BASE_URL.replace(/\/$/, '') + path
 
+/** The link to a song's own page; from a moment in it when `at` (seconds) is given. */
+export const trackLink = (id: string, at = 0) => pageLink(`/track/${encodeURIComponent(id)}${at >= 1 ? `?t=${Math.floor(at)}` : ''}`)
+
 /** Share a link: the phone's share sheet where there is one, otherwise copy it. */
 export async function shareLink(url: string, title: string) {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {

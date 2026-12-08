@@ -7,7 +7,7 @@ import { editCollab, useSocial } from '../store/social'
 import { playSimilar, usePlayer } from '../store/player'
 import { useIsMobile } from '../lib/platform'
 import { toast } from '../store/ui'
-import { pageLink, shareLink } from './LibraryMenu'
+import { shareLink, trackLink } from './LibraryMenu'
 import type { Track } from '../types'
 import { viError } from '../lib/errors'
 import { t } from '../lib/i18n'
@@ -141,16 +141,9 @@ export function TrackMenu({
             <div className="my-1 h-px bg-white/10" />
             {track.artistId && <Item onClick={act(() => navigate(`/artist/${track.artistId}`))}>{t('Chuyển tới nghệ sĩ')}</Item>}
             {track.albumId && <Item onClick={act(() => navigate(`/album/${track.albumId}`))}>{t('Chuyển tới album')}</Item>}
-            {track.albumId && !track.local && (
-              <Item
-                onClick={act(
-                  () =>
-                    void shareLink(
-                      pageLink(`/album/${track.albumId}?song=${encodeURIComponent(track.id)}`),
-                      `${track.title} – ${track.artistName}`,
-                    ),
-                )}
-              >
+            {!track.local && <Item onClick={act(() => navigate(`/track/${encodeURIComponent(track.id)}`))}>{t('Xem trang bài hát')}</Item>}
+            {!track.local && (
+              <Item onClick={act(() => void shareLink(trackLink(track.id), `${track.title} – ${track.artistName}`))}>
                 {t('Chia sẻ bài hát')}
               </Item>
             )}

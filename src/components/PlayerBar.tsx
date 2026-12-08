@@ -57,8 +57,8 @@ export function PlayerBar() {
             <Cover spec={track.cover} eager className="h-[56px] w-[56px] rounded-[22px] shadow-[0_6px_20px_rgba(0,0,0,0.5)]" />
             <div className="min-w-0">
               <div className="truncate text-[15px] font-semibold text-white">
-                {track.albumId ? (
-                  <Link to={`/album/${track.albumId}`} className="hover:underline">
+                {!track.local ? (
+                  <Link to={`/track/${encodeURIComponent(track.id)}`} className="hover:underline">
                     {track.title}
                   </Link>
                 ) : (

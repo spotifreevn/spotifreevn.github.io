@@ -13,7 +13,7 @@ import type { PlayContext, Track } from '../types'
 import { ArtistLinks } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
-import { pageLink, shareLink } from './LibraryMenu'
+import { shareLink, trackLink } from './LibraryMenu'
 import { Equalizer } from './TrackList'
 import { t } from '../lib/i18n'
 
@@ -473,12 +473,7 @@ function Card({
             aria-label={t('Chia sẻ')}
             title={t('Chia sẻ bài hát')}
             tabIndex={active ? 0 : -1}
-            onClick={() =>
-              void shareLink(
-                track.albumId ? pageLink(`/album/${track.albumId}?song=${encodeURIComponent(track.id)}`) : location.href,
-                `${track.title} – ${track.artistName}`,
-              )
-            }
+            onClick={() => void shareLink(track.local ? location.href : trackLink(track.id), `${track.title} – ${track.artistName}`)}
             className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] ring-1 ring-white/10 transition hover:bg-white/[0.16]"
           >
             <Share2 size={18} />

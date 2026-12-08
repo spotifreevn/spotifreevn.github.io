@@ -1203,4 +1203,12 @@ export const EN: Record<string, string> = {
   'Trang nghệ sĩ mới': 'New artist pages',
   'Ảnh bìa, dấu xác minh, người nghe hằng tháng, danh sách đĩa nhạc và mục Giới thiệu.':
     'Header image, verified mark, monthly listeners, discography and an About section.',
+  'Ngọt': 'Ngọt',
+  'Xem trang bài hát': 'Go to song page',
+  'Sao chép liên kết bài hát': 'Copy song link',
+  'Chia sẻ từ {0}': 'Share from {0}',
+  'Phát từ {0}': 'Play from {0}',
+  'Bài phổ biến khác của {0}': 'More popular songs by {0}',
+  'Thu gọn': 'Show less',
+  'Xem thêm': 'Show more',
 }

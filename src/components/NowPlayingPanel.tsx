@@ -75,8 +75,11 @@ export function NowPlayingPanel() {
           <MixBadge trackId={track.id} className="mt-4" />
           <div className="mt-5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              {track.albumId ? (
-                <Link to={`/album/${track.albumId}`} className="block truncate text-2xl font-black tracking-[-0.01em] hover:underline">
+              {!track.local ? (
+                <Link
+                  to={`/track/${encodeURIComponent(track.id)}`}
+                  className="block truncate text-2xl font-black tracking-[-0.01em] hover:underline"
+                >
                   {track.title}
                 </Link>
               ) : (
