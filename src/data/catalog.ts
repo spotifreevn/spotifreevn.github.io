@@ -160,6 +160,23 @@ function hash(s: string) {
 export const shuffled = <T extends { id: string }>(list: T[], salt = '') => [...list].sort((a, b) => hash(salt + a.id) - hash(salt + b.id))
 
 export const isWellKnown = (a: Artist | undefined) => !!a?.verified
+
+/**
+ * Artists shown in artist lists (home, genres, "Fan cũng thích"): verified ones, and the main
+ * artist of at least one release. Featured and guest artists aren't listed; their pages are
+ * still there, linked from the songs they're on.
+ */
+let mainIds = new Set<string>()
+let mainFor = -1
+export function isMainArtist(a: Artist | undefined) {
+  if (!a) return false
+  if (a.verified) return true
+  if (mainFor !== albums.length) {
+    mainIds = new Set(albums.map((al) => al.artistId))
+    mainFor = albums.length
+  }
+  return mainIds.has(a.id)
+}
 const byWellKnown = (a: Album | Track) =>
   ('trackIds' in a ? albumArtistIds(a) : (a.artistIds ?? [a.artistId])).some((id) => isWellKnown(artistById[id]))
 /** Well-known first, each part shuffled. */
@@ -197,7 +214,7 @@ export const albumsByGenre = (genreId: string) =>
 /** A genre's artists: well-known first, shuffled. */
 export const artistsByGenre = (genreId: string) =>
   knownFirst(
-    artists.filter((a) => a.genre === genreId),
+    artists.filter((a) => a.genre === genreId && isMainArtist(a)),
     isWellKnown,
     genreId,
   )
@@ -224,8 +241,8 @@ export const featuredAlbums: Album[] = (() => {
 })()
 
 /**
- * Every artist with songs is on the home page by itself: nobody has to be picked
- * or verified. The artists of the newest releases move up, verified artists a
+ * Every main artist with songs is on the home page by itself (see isMainArtist): nobody
+ * has to be picked. The artists of the newest releases move up, verified artists a
  * little, and a random part that changes each day keeps the page fresh (so the
  * spotlight isn't always the latest upload).
  */
@@ -239,7 +256,7 @@ function homeArtists(list: Artist[], newestFirst: Album[]) {
     return fresh + (a.verified ? 1 : 0) + (hash(`${day}:${a.id}`) / 2 ** 32) * 2.5
   }
   return list
-    .filter((a) => tracksByArtist(a.id).length > 0)
+    .filter((a) => isMainArtist(a) && tracksByArtist(a.id).length > 0)
     .map((a) => ({ a, s: score(a) }))
     .sort((x, y) => y.s - x.s)
     .map((x) => x.a)
