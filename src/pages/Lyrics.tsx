@@ -5,6 +5,7 @@ import { useCoverColor } from '../lib/color'
 import { songUuid } from '../lib/lyrics'
 import { usePlayer } from '../store/player'
 import { SyncedLyrics, useLyrics } from '../components/LyricsView'
+import { LyricsCardButton } from '../components/LyricsCard'
 import { useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { t } from '../lib/i18n'
@@ -34,10 +35,13 @@ export default function LyricsPage() {
         <Empty title={t('Chưa phát bài nào')} text={t('Chọn một bài hát, lời bài hát sẽ hiện ở đây.')} />
       ) : (
         <>
-          <div className="mb-10">
-            <div className="text-[13px] font-bold tracking-wide text-white/70 uppercase">{t('Lời bài hát')}</div>
-            <h1 className="mt-1 text-2xl leading-[1.25] font-extrabold tracking-[-0.01em] md:text-3xl">{track.title}</h1>
-            <div className="mt-1 text-white/70">{artistNames(track)}</div>
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold tracking-wide text-white/70 uppercase">{t('Lời bài hát')}</div>
+              <h1 className="mt-1 text-2xl leading-[1.25] font-extrabold tracking-[-0.01em] md:text-3xl">{track.title}</h1>
+              <div className="mt-1 text-white/70">{artistNames(track)}</div>
+            </div>
+            <LyricsCardButton track={track} lyrics={current?.lyrics} />
           </div>
           {!current ? (
             songUuid(track) && <div className="text-white/60">{t('Đang tải lời bài hát…')}</div>

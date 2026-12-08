@@ -8,6 +8,7 @@ import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { Cover } from '../components/Cover'
 import { shareLink, trackLink } from '../components/LibraryMenu'
 import { useLyrics } from '../components/LyricsView'
+import { LyricsCardButton } from '../components/LyricsCard'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
 import { TrackList } from '../components/TrackList'
 import { ArtistLinks, artistNames } from '../components/ArtistLinks'
@@ -196,7 +197,10 @@ function LyricsPreview({ track }: { track: Track }) {
   const shown = all ? lines : lines.slice(0, 10)
   return (
     <section className="mt-2 px-4 md:px-7">
-      <h2 className="mb-3 text-2xl leading-[1.25] font-bold tracking-[-0.01em]">{t('Lời bài hát')}</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl leading-[1.25] font-bold tracking-[-0.01em]">{t('Lời bài hát')}</h2>
+        <LyricsCardButton track={track} lyrics={loaded?.lyrics} />
+      </div>
       <div className="max-w-2xl space-y-1 text-lg leading-[1.45] font-semibold text-white/80">
         {shown.map((l, i) => (
           <p key={i}>{l}</p>
