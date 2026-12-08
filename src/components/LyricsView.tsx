@@ -47,12 +47,21 @@ export function SyncedLyrics({
   const listRef = useRef<HTMLDivElement>(null)
   /** Scrolled by hand recently: don't pull the view back to the song for a moment. */
   const userScrolled = useRef(0)
+  /** Reading by hand: every line comes into focus until the view follows the song again. */
+  const [browsing, setBrowsing] = useState(false)
 
   useEffect(() => {
-    const mark = () => (userScrolled.current = Date.now())
+    let timer = 0
+    const mark = () => {
+      userScrolled.current = Date.now()
+      setBrowsing(true)
+      clearTimeout(timer)
+      timer = window.setTimeout(() => setBrowsing(false), 4000)
+    }
     window.addEventListener('wheel', mark, { passive: true })
     window.addEventListener('touchmove', mark, { passive: true })
     return () => {
+      clearTimeout(timer)
       window.removeEventListener('wheel', mark)
       window.removeEventListener('touchmove', mark)
     }
@@ -74,11 +83,12 @@ export function SyncedLyrics({
 
   const jump = (tk: number) => {
     userScrolled.current = 0
+    setBrowsing(false)
     seek(tk)
   }
 
   return (
-    <div ref={listRef} className={big ? 'relative space-y-3' : 'max-w-3xl space-y-2'}>
+    <div ref={listRef} className={`lyr ${big ? 'relative space-y-3' : 'max-w-3xl space-y-2'}`} data-browsing={browsing || undefined}>
       {blocks.map((b, i) =>
         b.kind === 'gap' ? (
           <Dots
@@ -93,21 +103,40 @@ export function SyncedLyrics({
           <button
             key={i}
             data-line={i}
+            // How far from the line being sung (−3…3): the further, the smaller and softer (see .lyr-line).
+            data-dist={Math.max(-3, Math.min(3, active < 0 ? i + 1 : i - active))}
             onClick={() => jump(b.start)}
             aria-current={i === active ? 'true' : undefined}
-            className={`block text-left leading-[1.35] font-bold tracking-[-0.01em] transition-colors duration-300 hover:text-white ${big ? 'text-3xl xl:text-[40px]' : 'text-2xl md:text-[32px]'} ${
-              i === active ? '' : i < active ? 'text-white/45' : 'text-white/30'
-            }`}
+            className={`lyr-line relative block w-fit max-w-full pb-1.5 text-left leading-[1.35] font-bold tracking-[-0.01em] ${big ? 'text-3xl xl:text-[40px]' : 'text-2xl md:text-[32px]'}`}
           >
-            {/* Only lines timed word by word fill as they're sung: a guess would run ahead of or behind the singer. */}
-            {i === active && b.timed
-              ? b.words.map((w, k) => (
+            {i !== active ? (
+              b.text
+            ) : (
+              <>
+                {/* Only lines timed word by word fill as they're sung: a guess would run ahead of or behind the singer.
+                    Other lines light up whole, their words rising in one after another. */}
+                {b.words.map((w, k) => (
                   <span key={k}>
-                    <Word text={w.text} progress={(time - w.start) / (w.end - w.start)} />
+                    {b.timed ? (
+                      <Word text={w.text} progress={(time - w.start) / (w.end - w.start)} delay={k} />
+                    ) : (
+                      <span className="lyr-in" style={{ animationDelay: `${k * 45}ms` }}>
+                        {w.text}
+                      </span>
+                    )}
                     {k < b.words.length - 1 && ' '}
                   </span>
-                ))
-              : b.text}
+                ))}
+                {/* Time left on this line: it runs out as the next one begins (both times are in the lyrics). */}
+                <span
+                  aria-hidden
+                  className="lyr-bar bg-brand"
+                  style={{
+                    transform: `scaleX(${Math.min(1, Math.max(0, (time - b.start) / ((blocks[i + 1]?.start ?? b.end) - b.start)))})`,
+                  }}
+                />
+              </>
+            )}
           </button>
         ),
       )}
@@ -115,15 +144,19 @@ export function SyncedLyrics({
   )
 }
 
-/** A word lighting up from left to right as it's sung. */
-function Word({ text, progress }: { text: string; progress: number }) {
-  const p = Math.round(Math.min(1, Math.max(0, progress)) * 100)
+/** A word lighting up from left to right as it's sung, with a soft edge; the word being sung lifts a little. */
+function Word({ text, progress, delay }: { text: string; progress: number; delay: number }) {
+  const q = Math.min(1, Math.max(0, progress))
+  const p = Math.round(q * 116 - 8)
   return (
-    <span
-      className="bg-clip-text text-transparent"
-      style={{ backgroundImage: `linear-gradient(90deg, #fff ${p}%, rgba(255,255,255,0.38) ${p}%)` }}
-    >
-      {text}
+    <span className="lyr-in" style={{ animationDelay: `${delay * 45}ms` }}>
+      <span
+        className="lyr-word bg-clip-text text-transparent"
+        data-singing={q > 0 && q < 1 ? '' : undefined}
+        style={{ backgroundImage: `linear-gradient(90deg, #fff ${p - 8}%, rgba(255,255,255,0.38) ${p + 8}%)` }}
+      >
+        {text}
+      </span>
     </span>
   )
 }
