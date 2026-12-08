@@ -35,6 +35,11 @@ interface Settings {
   normalize: boolean
   /** "Cho phép nội dung nhạy cảm": off skips songs marked E. */
   explicit: boolean
+  /** "Bộ chỉnh âm" (equalizer) on. */
+  eqOn: boolean
+  /** Its six bands in dB (lib/eq EQ_BANDS), and the preset they came from ('custom' once moved by hand). */
+  eqGains: number[]
+  eqPreset: string
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -54,6 +59,9 @@ export const useSettings = create<Settings>()(
       smartMix: true,
       normalize: true,
       explicit: true,
+      eqOn: false,
+      eqGains: [0, 0, 0, 0, 0, 0],
+      eqPreset: 'flat',
       set: (patch) => set(patch),
     }),
     {

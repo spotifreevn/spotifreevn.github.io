@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase'
 import { currentPath, navigateTo } from '../lib/nav'
 import { canSetVolume } from '../lib/platform'
 import { Decks } from '../lib/crossfade'
+import { setEq } from '../lib/eq'
 import { albumById, tracks as catalogTracks } from '../data/catalog'
 import { analysisOf, describeMix, ensureAnalysis, mixScore, needsAnalysis, type MixInfo } from '../lib/analysis'
 import { smartQueue } from '../lib/recommend'
@@ -220,8 +221,8 @@ function load(id: string, autoplay: boolean) {
     finishDecks()
     decks.clearPreload()
     if (!autoplay) audio.pause()
+    audio = decks.loadActive(tk.src)
     decks.setGain(audio, gainFor(tk))
-    audio.src = tk.src
     if (autoplay) audio.play().catch(() => {})
   }
   // Learn how this song sounds (tempo, key, ending, loudness) for transitions and even volume, once it has settled in.
@@ -665,12 +666,16 @@ export function initAudio() {
   }
 
   // "Cân bằng âm lượng" turned on or off: the song playing follows at once (a preloaded one on the next tick).
+  // "Bộ chỉnh âm": bands change at once.
+  const eq = useSettings.getState()
+  setEq(eq.eqOn, eq.eqGains, decks.decks)
   useSettings.subscribe((now, before) => {
     if (now.normalize !== before.normalize) decks.setGain(audio, gainFor(getTrack(usePlayer.getState().currentId ?? '')))
+    if (now.eqOn !== before.eqOn || now.eqGains !== before.eqGains) setEq(now.eqOn, now.eqGains, decks.decks)
   })
 
   const on = (type: string, fn: () => void) => {
-    for (const d of decks.decks) d.addEventListener(type, (e) => e.target === audio && fn())
+    decks.on(type, (e) => e.target === audio && fn())
   }
   on('timeupdate', () => {
     useProgress.setState({ currentTime: audio.currentTime })

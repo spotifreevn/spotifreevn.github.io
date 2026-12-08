@@ -5,6 +5,7 @@ import { canSetVolume } from '../lib/platform'
 import { CROSSFADE_DEFAULT, CROSSFADE_STEPS, useSettings, type TextSize, type Theme } from '../store/settings'
 import { t } from '../lib/i18n'
 import { LanguageChoices } from './LanguagePicker'
+import { EqualizerSettings } from './Equalizer'
 
 const sizes = (): { id: TextSize; label: string; sample: string }[] => [
   { id: 'small', label: t('Nhỏ'), sample: 'text-[13px]' },
@@ -258,6 +259,7 @@ export function PlaybackControls() {
         onChange={(v) => set({ explicit: v })}
       />
       <TransitionSettings />
+      <EqualizerSettings />
     </>
   )
 }

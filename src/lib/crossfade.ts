@@ -10,6 +10,9 @@
  * the screen locks, and element volumes are read-only, so crossfading is off
  * there and the player keeps its single-element behaviour.
  *
+ * "Bộ chỉnh âm" is the exception, and only for songs whose server allows it (lib/eq): a deck passed
+ * through the equalizer can't play anything else, so it is swapped for a fresh element first.
+ *
  * This module knows nothing about queues or stores: the player decides *what*
  * plays next and *when*; the decks only load, swap and mix.
  */
@@ -18,6 +21,8 @@ export type Curve = (p: number) => number
 /** Equal-power curves: the overall loudness stays even through the overlap (no dip, no clipping). */
 export const fadeInCurve: Curve = (p) => Math.sin((p * Math.PI) / 2)
 export const fadeOutCurve: Curve = (p) => Math.cos((p * Math.PI) / 2)
+
+import { canRoute, isRouted, route, wake } from './eq'
 
 const RAMP_STEP_MS = 40
 
@@ -28,7 +33,10 @@ export interface DeckCallbacks {
 }
 
 export class Decks {
+  /** The two elements. A slot may get a new element (see fit), so don't keep references to them. */
   readonly decks: [HTMLAudioElement, HTMLAudioElement]
+  /** Listeners the player added (on), put on replacement elements too. */
+  private readonly listeners: [string, (e: Event) => void][] = []
   private activeIndex = 0
   /** Song id loaded (or loading) in the standby deck, and how that's going. */
   private preloadedId: string | null = null
@@ -45,20 +53,62 @@ export class Decks {
 
   constructor(cb: DeckCallbacks) {
     this.cb = cb
-    this.decks = [new Audio(), new Audio()]
-    for (const d of this.decks) {
-      d.preload = 'auto'
-      d.addEventListener('canplaythrough', () => d === this.standby && this.preloadedId && (this.preloadState = 'ready'))
-      d.addEventListener('canplay', () => {
-        // Some browsers hold back canplaythrough on slow networks; enough data to start is fine.
-        if (d === this.standby && this.preloadedId && this.preloadState === 'loading' && d.readyState >= 3) this.preloadState = 'ready'
-      })
-      d.addEventListener('error', () => {
-        if (d === this.standby && this.preloadedId) this.preloadState = 'failed'
-      })
-      // The fading-out song reached its end before the fade did: drop it.
-      d.addEventListener('ended', () => d === this.outgoing && this.finish())
+    this.decks = [this.fresh(), this.fresh()]
+  }
+
+  /** A new element with this module's listeners and the player's. */
+  private fresh() {
+    const d = new Audio()
+    d.preload = 'auto'
+    d.addEventListener('canplaythrough', () => d === this.standby && this.preloadedId && (this.preloadState = 'ready'))
+    d.addEventListener('canplay', () => {
+      // Some browsers hold back canplaythrough on slow networks; enough data to start is fine.
+      if (d === this.standby && this.preloadedId && this.preloadState === 'loading' && d.readyState >= 3) this.preloadState = 'ready'
+    })
+    d.addEventListener('error', () => {
+      if (d === this.standby && this.preloadedId) this.preloadState = 'failed'
+    })
+    // The fading-out song reached its end before the fade did: drop it.
+    d.addEventListener('ended', () => d === this.outgoing && this.finish())
+    // The equalizer's audio context may only run once playback starts.
+    d.addEventListener('play', wake)
+    for (const [type, fn] of this.listeners) d.addEventListener(type, fn)
+    return d
+  }
+
+  /** Listen to both decks (and any element that later takes a deck's place). */
+  on(type: string, fn: (e: Event) => void) {
+    this.listeners.push([type, fn])
+    for (const d of this.decks) d.addEventListener(type, fn)
+  }
+
+  /**
+   * Get a deck ready for `src`: asked with CORS when its server allows (so the equalizer can hear it),
+   * and swapped for a plain element if it went through the equalizer but this song can't.
+   */
+  private fit(slot: number, src: string) {
+    let d = this.decks[slot]
+    const ok = canRoute(src)
+    if (!ok && isRouted(d)) {
+      const old = d
+      d = this.fresh()
+      d.muted = old.muted
+      d.volume = old.volume
+      this.gains.set(d, this.gain(old))
+      release(old)
+      this.decks[slot] = d
     }
+    if (ok) d.crossOrigin = 'anonymous'
+    else d.removeAttribute('crossorigin')
+    return d
+  }
+
+  /** Load `src` into the playing deck (a plain switch, no fade) and return the element now playing. */
+  loadActive(src: string) {
+    const d = this.fit(this.activeIndex, src)
+    d.src = src
+    route(d)
+    return d
   }
 
   get active() {
@@ -83,13 +133,14 @@ export class Decks {
   preload(id: string, src: string) {
     if (this.preloadedId === id) return
     if (this.transitioning) return // the standby deck is busy fading the old song out
-    const d = this.standby
+    const d = this.fit(1 - this.activeIndex, src)
     this.preloadedId = id
     this.preloadState = 'loading'
     d.muted = this.cb.muted()
     d.volume = 0
     d.src = src
     d.load()
+    route(d)
   }
 
   /** Forget the preloaded song and free its buffer (the next song changed, or none will play). */
