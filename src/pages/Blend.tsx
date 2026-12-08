@@ -11,6 +11,7 @@ import { blendInvite, blendName, joinBlend, loadBlends, mixBlend, SQL_HINT, tast
 import { useContextState, usePlayer } from '../store/player'
 import { getTrack } from '../store/tracks'
 import { toast } from '../store/ui'
+import { copyText } from '../lib/clipboard'
 import { supabase } from '../lib/supabase'
 
 const COLOR = '#7a3bd6'
@@ -165,10 +166,7 @@ function share(id: string) {
     navigator.share({ title: 'Giai điệu chung trên Spotifree', text: 'Tham gia Giai điệu chung với mình nhé!', url }).catch(() => {})
     return
   }
-  navigator.clipboard.writeText(url).then(
-    () => toast('Đã sao chép link mời. Gửi cho bạn bè để họ tham gia.'),
-    () => toast('Không sao chép được'),
-  )
+  void copyText(url).then((ok) => toast(ok ? 'Đã sao chép link mời. Gửi cho bạn bè để họ tham gia.' : 'Không sao chép được'))
 }
 
 function InvitePanel({ id, highlight }: { id: string; highlight: boolean }) {
@@ -198,7 +196,8 @@ function InvitePanel({ id, highlight }: { id: string; highlight: boolean }) {
         />
         <button
           onClick={() =>
-            navigator.clipboard.writeText(url).then(() => {
+            void copyText(url).then((ok) => {
+              if (!ok) return toast('Không sao chép được')
               setCopied(true)
               setTimeout(() => setCopied(false), 2000)
             })

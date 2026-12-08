@@ -82,5 +82,5 @@ export function tasteProfile(): TasteProfile {
 }
 
 /** Playable songs from the catalog (uploads, Creative Commons, music videos). */
-export const playableTracks = () => catalogTracks.filter((t) => t.src || t.youtubeId)
+export const playableTracks = () => catalogTracks.filter((t) => t.src)
 export { artistsOf, genreOf }

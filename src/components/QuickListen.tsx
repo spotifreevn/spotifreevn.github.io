@@ -13,6 +13,7 @@ import type { PlayContext, Track } from '../types'
 import { ArtistLinks } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
+import { pageLink, shareLink } from './LibraryMenu'
 import { Equalizer } from './TrackList'
 
 /** Seconds of each song played while browsing. */
@@ -24,7 +25,7 @@ const SNIPPET = 15
  */
 export function QuickListenButton({ tracks, context, title }: { tracks: Track[]; context: PlayContext; title: string }) {
   const [open, setOpen] = useState(false)
-  const playable = tracks.filter((t) => t.src && !t.youtubeId)
+  const playable = tracks.filter((t) => t.src)
   if (playable.length < 2) return null
   return (
     <>
@@ -468,17 +469,14 @@ function Card({
           </button>
           <button
             aria-label="Chia sẻ"
-            title="Sao chép liên kết"
+            title="Chia sẻ bài hát"
             tabIndex={active ? 0 : -1}
-            onClick={() => {
-              const url = track.albumId
-                ? `${location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/album/${track.albumId}`
-                : location.href
-              void navigator.clipboard?.writeText(url).then(
-                () => toast('Đã sao chép liên kết'),
-                () => toast('Không sao chép được liên kết'),
+            onClick={() =>
+              void shareLink(
+                track.albumId ? pageLink(`/album/${track.albumId}?song=${encodeURIComponent(track.id)}`) : location.href,
+                `${track.title} – ${track.artistName}`,
               )
-            }}
+            }
             className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] ring-1 ring-white/10 transition hover:bg-white/[0.16]"
           >
             <Share2 size={18} />

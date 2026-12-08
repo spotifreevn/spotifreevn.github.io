@@ -1,6 +1,6 @@
 import { ArrowDownUp, ChevronDown, ChevronUp, Clock3, Ellipsis, Pause, Play } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { DRAG_TRACK } from '../lib/drag'
 import { formatDate, formatTime } from '../lib/format'
 import { formatPlays, usePlaysAdded } from '../lib/plays'
@@ -101,6 +101,22 @@ export function TrackList({
   )
 
   const ids = useMemo(() => shown.map((r) => r.track.id), [shown])
+
+  // A shared song link (`?song=<id>`): bring that song into view and light it up for a moment.
+  const [params] = useSearchParams()
+  const song = params.get('song')
+  useEffect(() => {
+    if (!song || !ids.includes(song)) return
+    const t = setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-song="${CSS.escape(song)}"]`)
+      if (!el) return
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      el.classList.remove('song-flash')
+      void el.offsetWidth
+      el.classList.add('song-flash')
+    }, 300)
+    return () => clearTimeout(t)
+  }, [song, ids])
 
   const playAt = useCallback(
     (i: number) => {
@@ -305,6 +321,7 @@ function MobileRow({
 }) {
   return (
     <div
+      data-song={track.id}
       onClick={onPlay}
       className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors active:bg-white/10 ${active ? 'bg-white/[0.06]' : ''}`}
     >
@@ -363,6 +380,7 @@ const Row = memo(function Row({
 
   return (
     <div
+      data-song={t.id}
       draggable
       onDragStart={(e) => {
         // Drop on a playlist (or Bài hát đã thích) in the library to add it.

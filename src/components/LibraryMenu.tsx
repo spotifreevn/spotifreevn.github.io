@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router'
+import { copyText } from '../lib/clipboard'
 import { deleteFolderUndoable, deletePlaylistUndoable } from '../lib/undo'
 import { albumById, artistById } from '../data/catalog'
 import { blendName, leaveBlend, mixBlend, useBlends } from '../store/blends'
@@ -39,11 +40,20 @@ const SITE = 'https://spotifreevn.github.io'
 export const pageLink = (path: string) =>
   location.protocol === 'file:' ? SITE + path : location.origin + import.meta.env.BASE_URL.replace(/\/$/, '') + path
 
-const copy = (text: string, done: string) =>
-  navigator.clipboard.writeText(text).then(
-    () => toast(done),
-    () => toast('Không sao chép được'),
-  )
+/** Share a link: the phone's share sheet where there is one, otherwise copy it. */
+export async function shareLink(url: string, title: string) {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ title, url })
+      return
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return
+    }
+  }
+  await copy(url, 'Đã sao chép liên kết')
+}
+
+const copy = async (text: string, done: string) => toast((await copyText(text)) ? done : 'Không sao chép được')
 
 /** The tracks a library row plays, in order (missing ones skipped). */
 export function libraryTrackIds(key: LibraryKey): string[] {
@@ -129,16 +139,14 @@ export function useLibraryMenu() {
         ...(lib.playlists.some((p) => p.id !== id) ? (['divider'] as MenuItem[]) : []),
         ...lib.playlists
           .filter((p) => p.id !== id)
-          .map(
-            (p): MenuItem => ({
-              label: p.name,
-              icon: <ListMusic size={18} />,
-              onSelect: () => {
-                const n = useLibrary.getState().addManyToPlaylist(p.id, ids)
-                toast(n ? `Đã thêm ${n} bài vào ${p.name}` : `Các bài này đã có trong ${p.name}`)
-              },
-            }),
-          ),
+          .map((p): MenuItem => ({
+            label: p.name,
+            icon: <ListMusic size={18} />,
+            onSelect: () => {
+              const n = useLibrary.getState().addManyToPlaylist(p.id, ids)
+              toast(n ? `Đã thêm ${n} bài vào ${p.name}` : `Các bài này đã có trong ${p.name}`)
+            },
+          })),
       ],
     })
 
@@ -206,16 +214,14 @@ export function useLibraryMenu() {
           submenu: [
             { label: 'Thư mục mới', icon: <FolderPlus size={18} />, onSelect: () => newFolder(id) },
             ...(lib.folders.length ? (['divider'] as MenuItem[]) : []),
-            ...lib.folders.map(
-              (f): MenuItem => ({
-                label: f.name,
-                checked: inFolder?.id === f.id,
-                onSelect: () => {
-                  useLibrary.getState().moveToFolder(id, f.id)
-                  toast(`Đã chuyển vào ${f.name}`)
-                },
-              }),
-            ),
+            ...lib.folders.map((f): MenuItem => ({
+              label: f.name,
+              checked: inFolder?.id === f.id,
+              onSelect: () => {
+                useLibrary.getState().moveToFolder(id, f.id)
+                toast(`Đã chuyển vào ${f.name}`)
+              },
+            })),
             ...(inFolder
               ? ([
                   'divider',
@@ -353,9 +359,7 @@ export function useLibraryMenu() {
         {
           label: 'Chia sẻ',
           icon: <Share2 size={18} />,
-          submenu: [
-            { label: 'Sao chép liên kết nghệ sĩ', onSelect: () => void copy(pageLink(`/artist/${id}`), 'Đã sao chép liên kết') },
-          ],
+          submenu: [{ label: 'Sao chép liên kết nghệ sĩ', onSelect: () => void copy(pageLink(`/artist/${id}`), 'Đã sao chép liên kết') }],
         },
       ]
     }

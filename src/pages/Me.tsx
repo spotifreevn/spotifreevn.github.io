@@ -20,10 +20,11 @@ import {
   Radio,
   Settings,
   Sparkles,
+  Trash2,
   UserRoundCog,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Avatar } from '../components/Account'
 import { ContextCard, Shelf } from '../components/Card'
 import { confirmDialog } from '../components/ConfirmDialog'
@@ -31,7 +32,7 @@ import { LIKED_CONTEXT, useResolveContext, type ResolvedContext } from '../compo
 import { DisplayControls, PlaybackControls, ShortcutList, Toggle } from '../components/DisplaySettings'
 import { LATEST_UPDATE, markUpdatesSeen, UPDATES } from '../data/updates'
 import { supabase } from '../lib/supabase'
-import { authMessage, displayName, signOut, useAuth } from '../store/auth'
+import { authMessage, deleteMyAccount, displayName, signOut, useAuth } from '../store/auth'
 import { useLibrary } from '../store/library'
 import { useSettings } from '../store/settings'
 import { toast, useHeaderColor } from '../store/ui'
@@ -226,9 +227,40 @@ export function AccountPage() {
   const [again, setAgain] = useState('')
   const [savingPw, setSavingPw] = useState(false)
   const [pwError, setPwError] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const isAdmin = useAuth((s) => s.isAdmin)
+  const navigate = useNavigate()
+  /** Signs in with email and password (a Google-only account has no Spotifree password). */
+  const hasPassword = ((user?.app_metadata?.providers as string[] | undefined) ?? [user?.app_metadata?.provider]).includes('email')
 
   useEffect(() => setName(displayName(user)), [user])
   if (redirect) return redirect
+
+  const removeAccount = async () => {
+    const lib = useLibrary.getState()
+    const ok = await confirmDialog({
+      title: 'Xóa tài khoản của bạn?',
+      message: (
+        <>
+          Tài khoản <b className="text-white">{user?.email}</b> và thư viện của bạn sẽ bị xóa vĩnh viễn, trên mọi thiết bị. Không khôi phục
+          được.
+        </>
+      ),
+      details: [`${lib.liked.length} bài đã thích`, `${lib.playlists.length} danh sách phát`],
+      confirmLabel: 'Xóa vĩnh viễn',
+      cancelLabel: 'Giữ lại',
+    })
+    if (!ok) return
+    setDeleting(true)
+    try {
+      await deleteMyAccount()
+      toast('Đã xóa tài khoản của bạn')
+      navigate('/', { replace: true })
+    } catch (err) {
+      toast((err as Error).message)
+      setDeleting(false)
+    }
+  }
 
   const saveName = async (e: FormEvent) => {
     e.preventDefault()
@@ -280,36 +312,38 @@ export function AccountPage() {
             </button>
           </form>
         </Card>
-        <Card title="Email đăng nhập" icon={<Mail size={17} />}>
+        <Card title="Email đăng nhập" hint={hasPassword ? undefined : 'Bạn đăng nhập bằng Google.'} icon={<Mail size={17} />}>
           <div className="rounded-xl bg-black/30 px-4 py-3 text-[15px] break-all ring-1 ring-white/10">{user?.email}</div>
           {user?.created_at && (
             <p className="mt-2 text-sm text-subdued">Thành viên từ {new Date(user.created_at).toLocaleDateString('vi-VN')}</p>
           )}
         </Card>
-        <Card title="Đổi mật khẩu" hint="Ít nhất 6 ký tự." icon={<KeyRound size={17} />}>
-          <form onSubmit={savePassword} className="space-y-2.5">
-            <input
-              type="password"
-              autoComplete="new-password"
-              placeholder="Mật khẩu mới"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputCls}
-            />
-            <input
-              type="password"
-              autoComplete="new-password"
-              placeholder="Nhập lại mật khẩu mới"
-              value={again}
-              onChange={(e) => setAgain(e.target.value)}
-              className={inputCls}
-            />
-            {pwError && <p className="rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">{pwError}</p>}
-            <button disabled={savingPw || !password} className={primaryBtn}>
-              {savingPw && <Loader2 size={17} className="animate-spin" />} Đổi mật khẩu
-            </button>
-          </form>
-        </Card>
+        {hasPassword && (
+          <Card title="Đổi mật khẩu" hint="Ít nhất 6 ký tự." icon={<KeyRound size={17} />}>
+            <form onSubmit={savePassword} className="space-y-2.5">
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="Mật khẩu mới"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputCls}
+              />
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="Nhập lại mật khẩu mới"
+                value={again}
+                onChange={(e) => setAgain(e.target.value)}
+                className={inputCls}
+              />
+              {pwError && <p className="rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">{pwError}</p>}
+              <button disabled={savingPw || !password} className={primaryBtn}>
+                {savingPw && <Loader2 size={17} className="animate-spin" />} Đổi mật khẩu
+              </button>
+            </form>
+          </Card>
+        )}
         <Card title="Thư viện và đăng nhập" icon={<Heart size={17} />}>
           <p className="text-sm text-subdued">
             {sync === 'error'
@@ -325,13 +359,24 @@ export function AccountPage() {
           >
             <LogOut size={16} /> Đăng xuất khỏi máy này
           </button>
-          <p className="mt-4 text-xs text-white/45">
-            Muốn xóa hẳn tài khoản? Gửi yêu cầu ở trang{' '}
-            <Link to="/help" className="underline hover:text-white">
-              Hỗ trợ
-            </Link>
-            .
-          </p>
+        </Card>
+        <Card title="Xóa tài khoản" hint="Xóa vĩnh viễn tài khoản và thư viện của bạn." icon={<Trash2 size={17} />}>
+          {isAdmin ? (
+            <p className="text-sm text-subdued">Tài khoản quản trị viên không tự xóa được. Một quản trị viên khác cần gỡ quyền trước.</p>
+          ) : (
+            <>
+              <p className="text-sm text-subdued">
+                Bài đã thích, danh sách phát, album và nghệ sĩ đã lưu sẽ mất. Sau này bạn vẫn đăng ký lại được bằng email này.
+              </p>
+              <button
+                onClick={() => void removeAccount()}
+                disabled={deleting}
+                className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-red-500/15 px-5 font-bold text-red-200 ring-1 ring-red-400/25 transition hover:bg-red-500/25 disabled:opacity-50"
+              >
+                {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Xóa tài khoản của tôi
+              </button>
+            </>
+          )}
         </Card>
       </div>
     </div>
@@ -489,8 +534,9 @@ const FAQ: [string, ReactNode][] = [
   ],
   [
     'Quên mật khẩu thì sao?',
-    'Gửi yêu cầu qua mục Góp ý bên dưới, kèm email tài khoản. Nếu còn đăng nhập, bạn đổi mật khẩu ở trang Tài khoản.',
+    'Bấm "Quên mật khẩu?" ở trang Đăng nhập và nhập email tài khoản. Nếu còn đăng nhập, bạn đổi mật khẩu ở trang Tài khoản. Tài khoản Google thì không có mật khẩu: dùng nút Đăng nhập bằng Google.',
   ],
+  ['Làm sao xóa tài khoản?', 'Vào Tài khoản → Xóa tài khoản. Tài khoản và thư viện của bạn bị xóa vĩnh viễn trên mọi thiết bị.'],
   [
     'Bài hát vi phạm bản quyền?',
     <>

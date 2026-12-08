@@ -1,7 +1,6 @@
 import {
   ListMusic,
   Maximize2,
-  MicVocal,
   PanelRight,
   Pause,
   PictureInPicture2,
@@ -28,14 +27,12 @@ import { Cover } from './Cover'
 import { RangeSlider } from './RangeSlider'
 import { WaveProgress } from './WaveProgress'
 import { enterFullscreen, miniPlayerSupported, openMiniPlayer } from './PlayerViews'
-import { yt } from '../lib/youtube'
 import { toast } from '../store/ui'
 
 export function PlayerBar() {
   const currentId = usePlayer((s) => s.currentId)
   const track = useTrack(currentId)
   const color = useCoverColor(track?.cover)
-  const waiting = useProgress((s) => s.waitingForYouTube)
 
   return (
     // The "dock": a floating, rounded player.
@@ -62,13 +59,9 @@ export function PlayerBar() {
                   track.title
                 )}
               </div>
-              {waiting ? (
-                <AdNotice />
-              ) : (
-                <div className="truncate text-xs text-subdued">
-                  <ArtistLinks track={track} />
-                </div>
-              )}
+              <div className="truncate text-xs text-subdued">
+                <ArtistLinks track={track} />
+              </div>
             </div>
             <div className="ml-2">
               <LikeButton trackId={track.id} />
@@ -138,8 +131,6 @@ function RightControls() {
   const muted = usePlayer((s) => s.muted)
   const { setVolume, toggleMute } = usePlayer.getState()
   const showNowPlaying = useUi((s) => s.showNowPlaying)
-  const lyrics = useUi((s) => s.lyrics)
-  const source = useProgress((s) => s.source)
   const hasTrack = usePlayer((s) => !!s.currentId)
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -156,16 +147,6 @@ function RightControls() {
       >
         <PanelRight size={18} />
       </IconButton>
-      {source === 'youtube' && (
-        <IconButton
-          label={source === 'youtube' ? (lyrics ? 'Tắt lời bài hát' : 'Lời bài hát') : 'Lời bài hát (chỉ có với nhạc Việt từ YouTube)'}
-          active={source === 'youtube' && lyrics}
-          disabled={source !== 'youtube'}
-          onClick={() => toggleLyrics(!lyrics)}
-        >
-          <MicVocal size={18} />
-        </IconButton>
-      )}
       <IconButton
         label="Danh sách chờ"
         active={pathname === '/queue'}
@@ -197,17 +178,6 @@ function RightControls() {
   )
 }
 
-/** Lyrics are the music video's captions: turn them on or off, and show the video when turning them on. */
-function toggleLyrics(on: boolean) {
-  useUi.setState({ lyrics: on })
-  yt.setCaptions(on)
-  if (!on) return
-  useUi.setState({ showNowPlaying: true })
-  setTimeout(() => {
-    if (useUi.getState().lyrics && yt.captionTracks() === 0) toast('MV này không có phụ đề lời bài hát')
-  }, 1500)
-}
-
 function IconButton({
   label,
   onClick,
@@ -234,18 +204,5 @@ function IconButton({
       {children}
       {active && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden />}
     </button>
-  )
-}
-
-/** Shown while YouTube plays an ad before the song (see waitingForYouTube in the player store). */
-export function AdNotice({ className = '' }: { className?: string }) {
-  return (
-    <div
-      title='YouTube đang phát quảng cáo trước bài hát. Bấm "Bỏ qua" trong khung video, bài hát sẽ tự phát tiếp.'
-      className={`flex items-center gap-1.5 truncate text-xs font-semibold text-amber-300 ${className}`}
-    >
-      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" />
-      <span className="truncate">Quảng cáo YouTube · bấm "Bỏ qua"</span>
-    </div>
   )
 }

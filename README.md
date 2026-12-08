@@ -97,6 +97,8 @@ Không có Mac thì có thể:
 
 ```
 supabase/setup.sql     Bảng dữ liệu, kho file và quyền (chạy một lần trên Supabase)
+supabase/stats.sql     Studio → Thống kê, sửa / xóa tài khoản (chạy sau setup.sql)
+supabase/features.sql  Tính năng cho người nghe: tự xóa tài khoản, quên mật khẩu… (chạy sau stats.sql)
 src/
   pages/Admin.tsx      Trang quản trị: đăng nhập, thêm bài hát, thêm album
   pages/Auth.tsx       Đăng nhập / đăng ký thành viên
@@ -104,8 +106,6 @@ src/
   lib/remoteCatalog.ts Nạp nhạc đã tải lên từ Supabase vào danh mục
   data/catalog.json    Nhạc quốc tế tự do (Jamendo, Creative Commons)
   data/catalog.ts      Đọc danh mục, tra cứu album/nghệ sĩ/thể loại
-  lib/youtube.ts       Trình phát YouTube nhúng (không còn dùng cho danh mục hiện tại)
-  components/Video.tsx Đặt khung video vào khung "Đang phát" hoặc cửa sổ nổi
   store/               Trình phát, thư viện, bài hát, trạng thái UI
   lib/platform.ts      Nhận biết Web / Windows / iOS, bố cục điện thoại
   lib/localFiles.ts    Tệp nhạc cục bộ (IndexedDB)
@@ -169,6 +169,13 @@ dụng Windows và iOS). Cài đặt, miễn phí:
    `https://spotifreevn.github.io/**` vào Redirect URLs.
 
 Google chỉ gửi tên, email và ảnh đại diện; Spotifree không thấy mật khẩu Google.
+
+#### Quên mật khẩu, xóa tài khoản
+
+Chạy `supabase/features.sql`. Người nghe tự xóa tài khoản ở **Tài khoản → Xóa tài khoản** (tài khoản quản trị viên
+thì không). "Quên mật khẩu?" ở trang Đăng nhập gửi email đặt lại mật khẩu nếu Supabase có bộ gửi mail (SMTP, ở
+**Authentication → Emails → SMTP Settings**); chưa có thì yêu cầu hiện trong Studio → Thống kê → Tài khoản người
+nghe, quản trị viên đặt mật khẩu mới rồi tự gửi cho người đó.
 
 Nút Google ở trang **Đăng nhập** chỉ mở tài khoản đã có. Email Google chưa đăng ký thì được chuyển sang trang
 **Đăng ký** (Google luôn tạo tài khoản ở lần đầu, nên app gọi `cancel_google_signup` trong `stats.sql` để hủy tài

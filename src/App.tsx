@@ -33,7 +33,6 @@ import Search from './pages/Search'
 import NotificationsPage from './pages/Notifications'
 import { AccountPage, CopyrightPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
 import { currentDuration, currentTime, usePlayer } from './store/player'
-import { VideoDock } from './components/Video'
 import { FullscreenView } from './components/PlayerViews'
 import { useUi } from './store/ui'
 import { WelcomeNotice } from './components/WelcomeNotice'
@@ -81,7 +80,7 @@ export default function App() {
 
   useKeyboardShortcuts()
 
-  if (pathname === '/login' || pathname === '/signup') {
+  if (pathname === '/login' || pathname === '/signup' || pathname === '/reset-password') {
     return (
       <Suspense fallback={null}>
         <AuthPage />
@@ -163,7 +162,6 @@ export default function App() {
       ) : (
         <PlayerBar />
       )}
-      <VideoDock />
       <FullscreenView />
       <Toast />
       <ConfirmHost />

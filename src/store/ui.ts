@@ -11,8 +11,6 @@ interface UiState {
   fullPlayerOpen: boolean
   /** Full-screen "now playing" view on computers (button next to the volume). */
   fullscreen: boolean
-  /** Lyrics: the music video's captions, when the channel uploaded them. */
-  lyrics: boolean
 }
 
 export const useUi = create<UiState>()(() => ({
@@ -23,7 +21,6 @@ export const useUi = create<UiState>()(() => ({
   editingPlaylistId: null,
   fullPlayerOpen: false,
   fullscreen: false,
-  lyrics: true,
 }))
 
 export interface ToastAction {

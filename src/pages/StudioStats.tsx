@@ -4,6 +4,7 @@ import {
   Check,
   Eye,
   Headphones,
+  KeyRound,
   Loader2,
   MousePointerClick,
   Pencil,
@@ -52,6 +53,13 @@ interface Stats {
   sessions_30d: number
   views_30d: number
   daily: Day[]
+}
+interface PasswordRequest {
+  id: number
+  email: string
+  created_at: string
+  user_id: string | null
+  providers: string[]
 }
 interface Account {
   id: string
@@ -457,6 +465,28 @@ function Accounts({ onChanged }: { onChanged: () => void }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Account | null>(null)
+  const [requests, setRequests] = useState<PasswordRequest[]>([])
+
+  /** "Quên mật khẩu" requests waiting for an admin (features.sql); none when it isn't run yet. */
+  const loadRequests = useCallback(async () => {
+    const { data, error } = await supabase!.rpc('admin_password_requests')
+    setRequests(error ? [] : ((data ?? []) as PasswordRequest[]))
+  }, [])
+  useEffect(() => void loadRequests(), [loadRequests])
+
+  const closeRequest = async (email: string) => {
+    const { error } = await supabase!.rpc('admin_close_password_request', { email })
+    if (error) toast(error.message)
+    void loadRequests()
+  }
+
+  /** Open the account a request is about, to set its new password. */
+  const answerRequest = async (r: PasswordRequest) => {
+    const { data, error } = await supabase!.rpc('admin_accounts', { search: r.email, lim: 5, off: 0 })
+    const account = ((data ?? []) as Account[]).find((a) => a.email?.toLowerCase() === r.email.toLowerCase())
+    if (error || !account) return toast(error?.message ?? 'Không tìm thấy tài khoản này')
+    setEditing(account)
+  }
   const [deleting, setDeleting] = useState<string | null>(null)
   const me = useAuth((s) => s.user?.id)
 
@@ -544,6 +574,49 @@ function Accounts({ onChanged }: { onChanged: () => void }) {
       </div>
 
       {error && <p className="mt-3 text-sm text-red-200">{error}</p>}
+
+      {requests.length > 0 && (
+        <div className="mt-4 rounded-2xl bg-accent/[0.07] p-4 ring-1 ring-accent/20">
+          <h4 className="flex items-center gap-2 text-sm font-bold">
+            <KeyRound size={16} className="text-accent" /> Yêu cầu quên mật khẩu ({num(requests.length)})
+          </h4>
+          <p className="mt-1 text-xs text-subdued">
+            Đặt mật khẩu mới rồi tự gửi cho người đó qua email của bạn. Spotifree chưa gửi được email tự động.
+          </p>
+          <ul className="mt-3 divide-y divide-white/[0.06]">
+            {requests.map((r) => {
+              const google = r.user_id && !r.providers.includes('email')
+              return (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{r.email}</div>
+                    <div className="text-xs text-subdued">
+                      {when(r.created_at)} ·{' '}
+                      {!r.user_id ? 'không có tài khoản' : google ? 'tài khoản Google: không có mật khẩu' : 'tài khoản email'}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {r.user_id && !google && (
+                      <button
+                        onClick={() => void answerRequest(r)}
+                        className="bg-brand rounded-full px-4 py-1.5 text-xs font-bold text-on-accent transition hover:brightness-110"
+                      >
+                        Đặt mật khẩu mới
+                      </button>
+                    )}
+                    <button
+                      onClick={() => void closeRequest(r.email)}
+                      className="rounded-full bg-white/[0.07] px-4 py-1.5 text-xs font-bold ring-1 ring-white/10 transition hover:bg-white/[0.12]"
+                    >
+                      {r.user_id && !google ? 'Bỏ qua' : 'Xong'}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-4 divide-y divide-white/[0.06] overflow-hidden rounded-2xl ring-1 ring-white/[0.08]">
         <div className="hidden grid-cols-[minmax(0,2fr)_110px_150px_150px_100px_84px] gap-4 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-subdued lg:grid">
@@ -638,8 +711,13 @@ function Accounts({ onChanged }: { onChanged: () => void }) {
           account={editing}
           self={editing.id === me}
           onClose={() => setEditing(null)}
-          onSaved={(patch) => {
+          onSaved={(patch, passwordSet) => {
             setRows((r) => r.map((x) => (x.id === editing.id ? { ...x, ...patch } : x)))
+            // A new password answers this account's "Quên mật khẩu" request.
+            const email = (patch.email ?? editing.email ?? '').toLowerCase()
+            if (passwordSet && requests.some((q) => q.email.toLowerCase() === email || q.user_id === editing.id))
+              for (const q of requests.filter((q) => q.email.toLowerCase() === email || q.user_id === editing.id))
+                void closeRequest(q.email)
             setEditing(null)
           }}
         />
@@ -661,7 +739,7 @@ function AccountEditor({
   account: Account
   self: boolean
   onClose: () => void
-  onSaved: (patch: Partial<Account>) => void
+  onSaved: (patch: Partial<Account>, passwordSet: boolean) => void
 }) {
   const canLogin = emailOnly(account)
   const [name, setName] = useState(account.name ?? '')
@@ -704,7 +782,7 @@ function AccountEditor({
       return
     }
     toast(password ? 'Đã lưu, kể cả mật khẩu mới' : 'Đã lưu thay đổi')
-    onSaved({ name: newName || null, ...(emailChanged ? { email: newEmail } : {}) })
+    onSaved({ name: newName || null, ...(emailChanged ? { email: newEmail } : {}) }, !!password)
   }
 
   return createPortal(

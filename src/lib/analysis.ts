@@ -95,7 +95,7 @@ export function analysisOf(t: Track | undefined): SongAnalysis | undefined {
 const busy = new Set<string>()
 /** Analyse a song in the background if nothing is known about it yet (one at a time, never twice). */
 export async function ensureAnalysis(t: Track | undefined) {
-  if (!t?.src || t.youtubeId || analysisOf(t) || busy.has(t.id) || busy.size) return
+  if (!t?.src || analysisOf(t) || busy.has(t.id) || busy.size) return
   busy.add(t.id)
   try {
     const a = await analyseAudio(t.src)

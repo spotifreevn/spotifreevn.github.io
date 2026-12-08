@@ -6,6 +6,7 @@ import { useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
 import { useIsMobile } from '../lib/platform'
 import { toast } from '../store/ui'
+import { pageLink, shareLink } from './LibraryMenu'
 import type { Track } from '../types'
 
 export interface MenuState {
@@ -124,6 +125,19 @@ export function TrackMenu({ menu, playlistId, onClose }: { menu: MenuState; play
             <div className="my-1 h-px bg-white/10" />
             {track.artistId && <Item onClick={act(() => navigate(`/artist/${track.artistId}`))}>Chuyển tới nghệ sĩ</Item>}
             {track.albumId && <Item onClick={act(() => navigate(`/album/${track.albumId}`))}>Chuyển tới album</Item>}
+            {track.albumId && !track.local && (
+              <Item
+                onClick={act(
+                  () =>
+                    void shareLink(
+                      pageLink(`/album/${track.albumId}?song=${encodeURIComponent(track.id)}`),
+                      `${track.title} – ${track.artistName}`,
+                    ),
+                )}
+              >
+                Chia sẻ bài hát
+              </Item>
+            )}
           </>
         ) : (
           <>

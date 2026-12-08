@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   HeartHandshake,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
@@ -17,7 +18,8 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Logo } from '../components/Logo'
 import { featuredArtists } from '../data/catalog'
 import { supabase } from '../lib/supabase'
-import { signIn, signInWithGoogle, signUp, useAuth } from '../store/auth'
+import { requestPasswordReset, signIn, signInWithGoogle, signUp, useAuth } from '../store/auth'
+import { toast } from '../store/ui'
 import type { Artist } from '../types'
 
 /** /login and /signup: member accounts, so a listener's library follows them to every device. */
@@ -25,6 +27,8 @@ export default function AuthPage() {
   const { pathname, state } = useLocation()
   const navigate = useNavigate()
   const signup = pathname.startsWith('/signup')
+  /** Opened from the reset email's link: set a new password. */
+  const reset = pathname.startsWith('/reset-password')
   const user = useAuth((s) => s.user)
   const back = (state as { from?: string } | null)?.from ?? '/'
   // Sent here by pressing play while signed out.
@@ -43,6 +47,7 @@ export default function AuthPage() {
   const oauthError = useAuth((s) => s.oauthError)
   const needSignup = useAuth((s) => s.needSignup)
   const [leaving, setLeaving] = useState(false)
+  const [forgot, setForgot] = useState(false)
   const shownError = error || oauthError || ''
 
   const withGoogle = async () => {
@@ -61,16 +66,17 @@ export default function AuthPage() {
 
   // Signed in (now or already): back to where they came from.
   useEffect(() => {
-    if (user) navigate(back, { replace: true })
-  }, [user, back, navigate])
+    if (user && !reset) navigate(back, { replace: true })
+  }, [user, back, navigate, reset])
 
   useEffect(() => {
     setError('')
-    document.title = (signup ? 'Đăng ký' : 'Đăng nhập') + ' – Spotifree'
+    setForgot(false)
+    document.title = (reset ? 'Đặt mật khẩu mới' : signup ? 'Đăng ký' : 'Đăng nhập') + ' – Spotifree'
     return () => {
       document.title = 'Spotifree – Nghe nhạc miễn phí'
     }
-  }, [signup])
+  }, [signup, reset])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -118,6 +124,10 @@ export default function AuthPage() {
                 <h1 className="text-[28px] leading-tight font-black tracking-[-0.01em]">Chưa mở tài khoản</h1>
                 <p className="mt-2 text-subdued">Spotifree chưa kết nối máy chủ tài khoản. Bạn vẫn nghe nhạc bình thường được.</p>
               </>
+            ) : reset ? (
+              <ResetPassword />
+            ) : forgot ? (
+              <ForgotPassword email={email} onEmail={setEmail} onBack={() => setForgot(false)} />
             ) : checkEmail ? (
               <div className="fade-up text-center">
                 <span className="bg-brand mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] text-on-accent shadow-glow">
@@ -241,6 +251,21 @@ export default function AuthPage() {
                       />
                     </Field>
                     {capsLock && <p className="-mt-2 text-xs font-semibold text-accent">Caps Lock đang bật</p>}
+                    {!signup && (
+                      <div className="-mt-1.5 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError('')
+                            useAuth.setState({ oauthError: null })
+                            setForgot(true)
+                          }}
+                          className="rounded-full px-1 py-0.5 text-sm font-semibold text-subdued underline-offset-4 hover:text-white hover:underline"
+                        >
+                          Quên mật khẩu?
+                        </button>
+                      </div>
+                    )}
                     {signup && password && <Strength password={password} />}
 
                     {shownError && (
@@ -284,6 +309,181 @@ export default function AuthPage() {
           </p>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** "Quên mật khẩu": a reset email when Supabase can send one, otherwise a request to the admins. */
+function ForgotPassword({ email, onEmail, onBack }: { email: string; onEmail: (v: string) => void; onBack: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState<'mail' | 'admin' | null>(null)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      setDone(await requestPasswordReset(email))
+    } catch (err) {
+      setError((err as Error).message)
+    }
+    setBusy(false)
+  }
+
+  if (done)
+    return (
+      <div className="fade-up text-center">
+        <span className="bg-brand mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] text-on-accent shadow-glow">
+          {done === 'mail' ? <MailCheck size={30} aria-hidden /> : <KeyRound size={30} aria-hidden />}
+        </span>
+        <h1 className="mt-6 text-[28px] leading-[1.3] font-black tracking-[-0.01em]">
+          {done === 'mail' ? 'Kiểm tra email của bạn' : 'Đã gửi yêu cầu'}
+        </h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-subdued">
+          {done === 'mail' ? (
+            <>
+              Nếu <b className="text-white">{email.trim()}</b> có tài khoản Spotifree, bạn sẽ nhận được thư có liên kết đặt lại mật khẩu. Mở
+              liên kết trên chính trình duyệt này.
+            </>
+          ) : (
+            <>
+              Spotifree chưa gửi được email tự động, nên yêu cầu đã chuyển tới quản trị viên. Nếu{' '}
+              <b className="text-white">{email.trim()}</b> có tài khoản, quản trị viên sẽ đặt mật khẩu mới và gửi tới email đó.
+            </>
+          )}
+        </p>
+        <button type="button" onClick={onBack} className={primaryBtn + ' mt-8 w-full'}>
+          Quay lại đăng nhập <ArrowRight size={18} />
+        </button>
+      </div>
+    )
+
+  return (
+    <div className="fade-up">
+      <h1 className="text-[30px] leading-[1.3] font-black tracking-[-0.01em]">Quên mật khẩu</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-subdued">
+        Nhập email bạn dùng để đăng nhập. Tài khoản Google thì không cần mật khẩu: dùng nút Đăng nhập bằng Google.
+      </p>
+      <form onSubmit={submit} className="mt-7 space-y-4">
+        <Field label="Email" icon={<Mail size={18} />}>
+          <input
+            type="email"
+            required
+            autoFocus
+            autoComplete="username"
+            value={email}
+            onChange={(e) => onEmail(e.target.value)}
+            className={inputCls}
+            placeholder="ten@email.com"
+          />
+        </Field>
+        {error && (
+          <p
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl bg-red-500/[0.12] px-4 py-3 text-sm text-red-200 ring-1 ring-red-400/20"
+          >
+            <AlertCircle size={18} className="mt-px shrink-0" />
+            {error}
+          </p>
+        )}
+        <button disabled={busy} className={primaryBtn + ' w-full'}>
+          {busy && <Loader2 size={18} className="animate-spin" />} Gửi yêu cầu
+        </button>
+      </form>
+      <button
+        type="button"
+        onClick={onBack}
+        className="mx-auto mt-6 flex items-center gap-1.5 text-sm font-bold text-subdued hover:text-white"
+      >
+        <ArrowLeft size={16} /> Quay lại đăng nhập
+      </button>
+    </div>
+  )
+}
+
+/** The reset email's link signs in for this one purpose: choose the new password. */
+function ResetPassword() {
+  const ready = useAuth((s) => s.ready)
+  const user = useAuth((s) => s.user)
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (password.length < 6) return setError('Mật khẩu cần ít nhất 6 ký tự.')
+    if (password !== again) return setError('Hai mật khẩu chưa khớp nhau.')
+    setBusy(true)
+    const { error } = await supabase!.auth.updateUser({ password })
+    setBusy(false)
+    if (error) return setError(/different from the old/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.message)
+    toast('Đã đặt mật khẩu mới')
+    navigate('/', { replace: true })
+  }
+
+  if (!ready)
+    return (
+      <div className="flex justify-center text-subdued">
+        <Loader2 size={24} className="animate-spin" />
+      </div>
+    )
+  if (!user)
+    return (
+      <div className="fade-up text-center">
+        <h1 className="text-[28px] leading-[1.3] font-black tracking-[-0.01em]">Liên kết đã hết hạn</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-subdued">
+          Liên kết đặt lại mật khẩu chỉ dùng được một lần, trên chính trình duyệt đã gửi yêu cầu. Gửi lại yêu cầu ở trang đăng nhập.
+        </p>
+        <Link to="/login" replace className={primaryBtn + ' mt-8 w-full'}>
+          Tới trang đăng nhập <ArrowRight size={18} />
+        </Link>
+      </div>
+    )
+  return (
+    <div className="fade-up">
+      <h1 className="text-[30px] leading-[1.3] font-black tracking-[-0.01em]">Đặt mật khẩu mới</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-subdued">
+        Cho tài khoản <b className="text-white">{user.email}</b>. Ít nhất 6 ký tự.
+      </p>
+      <form onSubmit={submit} className="mt-7 space-y-4">
+        <Field label="Mật khẩu mới" icon={<Lock size={18} />}>
+          <input
+            type="password"
+            required
+            autoFocus
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Nhập lại mật khẩu mới" icon={<Lock size={18} />}>
+          <input
+            type="password"
+            required
+            autoComplete="new-password"
+            value={again}
+            onChange={(e) => setAgain(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        {error && (
+          <p
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl bg-red-500/[0.12] px-4 py-3 text-sm text-red-200 ring-1 ring-red-400/20"
+          >
+            <AlertCircle size={18} className="mt-px shrink-0" />
+            {error}
+          </p>
+        )}
+        <button disabled={busy} className={primaryBtn + ' w-full'}>
+          {busy && <Loader2 size={18} className="animate-spin" />} Lưu mật khẩu mới
+        </button>
+      </form>
     </div>
   )
 }

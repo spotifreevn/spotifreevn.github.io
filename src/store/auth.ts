@@ -445,6 +445,40 @@ function afterOAuthRedirect() {
   history.replaceState(history.state, '', url.pathname + url.search + (hash.has('error') ? '' : url.hash))
 }
 
+// ---------- Quên mật khẩu / Xóa tài khoản ----------
+
+/** Where the reset email's link opens (the Windows app runs from files, so the website). */
+const resetLink = () =>
+  location.protocol === 'file:'
+    ? 'https://spotifreevn.github.io/reset-password'
+    : location.origin + import.meta.env.BASE_URL + 'reset-password'
+
+/**
+ * "Quên mật khẩu": Supabase emails a reset link when an email sender (SMTP) is set up. Without one
+ * (or when it refuses), the request goes to the admins, who set a new password in Studio.
+ * Says nothing about whether the email has an account.
+ */
+export async function requestPasswordReset(email: string): Promise<'mail' | 'admin'> {
+  const clean = email.trim()
+  const { error } = await supabase!.auth.resetPasswordForEmail(clean, { redirectTo: resetLink() })
+  if (!error) return 'mail'
+  if (/failed to fetch|network/i.test(error.message)) throw new Error(authMessage(error.message))
+  const { error: e2 } = await supabase!.rpc('request_password_help', { email: clean })
+  if (e2)
+    throw new Error(/request_password_help|schema cache/i.test(e2.message) ? 'Spotifree chưa bật chức năng này.' : authMessage(e2.message))
+  return 'admin'
+}
+
+/** The signed-in listener deletes their own account (and its library), then is signed out here. */
+export async function deleteMyAccount() {
+  const { error } = await supabase!.rpc('delete_my_account')
+  if (error) throw new Error(/delete_my_account|schema cache/i.test(error.message) ? 'Spotifree chưa bật chức năng này.' : error.message)
+  clearTimeout(pushTimer)
+  pushTimer = undefined
+  loaded = false
+  await supabase!.auth.signOut({ scope: 'local' })
+}
+
 export async function signOut() {
   if (pushTimer) await push()
   await supabase?.auth.signOut()

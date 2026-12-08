@@ -1,11 +1,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { ContextType, PlayContext } from '../types'
-import { yt, YTState } from '../lib/youtube'
 import type { Track } from '../types'
 import { useLibrary } from './library'
 import { getTrack, useTrackStore } from './tracks'
-import { toast, useUi } from './ui'
+import { toast } from './ui'
 import { useAuth } from './auth'
 import { useSettings } from './settings'
 import { supabase } from '../lib/supabase'
@@ -18,7 +17,7 @@ import { smartQueue } from '../lib/recommend'
 import { recordListen } from '../lib/taste'
 
 /**
- * Plays uploaded songs, local files, Creative Commons tracks and 30-second previews:
+ * Plays uploaded songs, local files and Creative Commons tracks:
  * two decks, so the next song can be preloaded and mixed in (see lib/crossfade).
  */
 const decks = new Decks({ volume: () => usePlayer.getState().volume, muted: () => usePlayer.getState().muted })
@@ -30,14 +29,8 @@ let audio = decks.active
  */
 const deckMode = canSetVolume
 
-/**
- * Which player is in charge: the audio element, or the embedded YouTube player
- * for songs that play from their official music video.
- */
-let engine: 'audio' | 'yt' = 'audio'
-
 /** Position and length of whatever is playing, in seconds. */
-export const currentTime = () => (engine === 'yt' ? yt.time() : audio.currentTime)
+export const currentTime = () => audio.currentTime
 export const currentDuration = () => useProgress.getState().duration
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -81,31 +74,11 @@ export const useProgress = create<{
   currentTime: number
   duration: number
   isPlaying: boolean
-  /** youtube: the music video; preview: Apple Music's 30-second preview, used when the video can't play here. */
-  source: 'audio' | 'youtube' | 'preview'
-  /** Asked YouTube to play, but the song hasn't started yet — usually because YouTube is showing an ad. */
-  waitingForYouTube: boolean
 }>()(() => ({
   currentTime: 0,
   duration: 0,
   isPlaying: false,
-  source: 'audio',
-  waitingForYouTube: false,
 }))
-
-let waitTimer: ReturnType<typeof setTimeout> | undefined
-/** After asking YouTube to play, flag it if the song still hasn't started a moment later. */
-function expectYouTube() {
-  clearTimeout(waitTimer)
-  useProgress.setState({ waitingForYouTube: false })
-  waitTimer = setTimeout(() => {
-    if (engine === 'yt' && !useProgress.getState().isPlaying) useProgress.setState({ waitingForYouTube: true })
-  }, 2500)
-}
-function stopWaiting() {
-  clearTimeout(waitTimer)
-  if (useProgress.getState().waitingForYouTube) useProgress.setState({ waitingForYouTube: false })
-}
 
 const RECENT_TYPES: ContextType[] = ['album', 'artist', 'playlist', 'liked', 'local', 'genre']
 
@@ -164,48 +137,30 @@ function load(id: string, autoplay: boolean) {
   const from = loadedId
   loadedId = id
   clearTimeout(analyseTimer)
-  if (t.youtubeId) {
+  // Not starting on its own: say so now (changing the source of a playing element doesn't always fire "pause").
+  if (!autoplay) useProgress.setState({ isPlaying: false })
+  if (deckMode && decks.swapTo(id, fade ?? 0)) {
+    // The song was preloaded: no new download, it starts at once.
+    audio = decks.active
+    if (isFinite(audio.duration) && audio.duration > 0) useProgress.setState({ duration: audio.duration })
+    if (fade) {
+      // Hòa trộn thông minh: come in where the music starts, not on the silence before it.
+      const b = analysisOf(t)
+      if (useSettings.getState().smartMix && b && b.start > 0.3 && b.start < 12) audio.currentTime = b.start
+      if (from) startMix(from, id, fade)
+    }
+    if (autoplay) audio.play().catch(() => {})
+  } else {
+    // Skipped by hand, or nothing preloaded: any fade ends and this deck loads the song.
     finishDecks()
     decks.clearPreload()
-    if (audio.getAttribute('src')) {
-      audio.pause()
-      audio.removeAttribute('src')
-      audio.load()
-    }
-    engine = 'yt'
-    useProgress.setState({ source: 'youtube', isPlaying: false })
-    if (autoplay) expectYouTube()
-    else stopWaiting()
-    yt.load(t.youtubeId, autoplay).catch(() => playPreview(t, autoplay))
-  } else {
-    stopWaiting()
-    if (engine === 'yt') yt.stop()
-    engine = 'audio'
-    // Not starting on its own: say so now (changing the source of a playing element doesn't always fire "pause").
-    useProgress.setState(autoplay ? { source: 'audio' } : { source: 'audio', isPlaying: false })
-    if (deckMode && decks.swapTo(id, fade ?? 0)) {
-      // The song was preloaded: no new download, it starts at once.
-      audio = decks.active
-      if (isFinite(audio.duration) && audio.duration > 0) useProgress.setState({ duration: audio.duration })
-      if (fade) {
-        // Hòa trộn thông minh: come in where the music starts, not on the silence before it.
-        const b = analysisOf(t)
-        if (useSettings.getState().smartMix && b && b.start > 0.3 && b.start < 12) audio.currentTime = b.start
-        if (from) startMix(from, id, fade)
-      }
-      if (autoplay) audio.play().catch(() => {})
-    } else {
-      // Skipped by hand, or nothing preloaded: any fade ends and this deck loads the song.
-      finishDecks()
-      decks.clearPreload()
-      if (!autoplay) audio.pause()
-      audio.src = t.src
-      if (autoplay) audio.play().catch(() => {})
-    }
-    // Learn how this song sounds (tempo, key, ending) for smarter transitions, once it has settled in.
-    if (deckMode && useSettings.getState().smartMix && !analysisOf(t) && !saveData())
-      analyseTimer = setTimeout(() => void ensureAnalysis(t), 6000)
+    if (!autoplay) audio.pause()
+    audio.src = t.src
+    if (autoplay) audio.play().catch(() => {})
   }
+  // Learn how this song sounds (tempo, key, ending) for smarter transitions, once it has settled in.
+  if (deckMode && useSettings.getState().smartMix && !analysisOf(t) && !saveData())
+    analyseTimer = setTimeout(() => void ensureAnalysis(t), 6000)
   updateMediaSession(id)
 }
 
@@ -275,7 +230,7 @@ function fadePlan(cur: Track | undefined, next: Track, d: number, base: number) 
 
 /** Runs as the song plays (timeupdate): preload the next song, then crossfade or line up a gapless switch. */
 function onPlaybackTick() {
-  if (!deckMode || engine !== 'audio' || useProgress.getState().source !== 'audio' || decks.transitioning) return
+  if (!deckMode || decks.transitioning) return
   const d = audio.duration
   if (!isFinite(d) || d <= 0) return // live streams / unknown length: switch normally at the end
   const base = fadeFor(d)
@@ -284,7 +239,7 @@ function onPlaybackTick() {
 
   const id = upcomingId()
   const next = id ? getTrack(id) : undefined
-  if (!id || !next || next.youtubeId || !next.src) return decks.clearPreload()
+  if (!id || !next || !next.src) return decks.clearPreload()
   const { end, fade } = fadePlan(getTrack(usePlayer.getState().currentId ?? ''), next, d, base)
   const left = end - audio.currentTime
   if (left > fade + PRELOAD_LEAD) return
@@ -302,64 +257,10 @@ function onPlaybackTick() {
     gaplessTimer = setTimeout(
       () => {
         gaplessTimer = undefined
-        if (!audio.paused && engine === 'audio' && decks.isReady(id)) handOver(0)
+        if (!audio.paused && decks.isReady(id)) handOver(0)
       },
       Math.max(0, (left - 0.03) * 1000),
     )
-  }
-}
-
-/** The video can't play here (embedding turned off, blocked network…): play the 30-second preview instead. */
-function playPreview(t: Track, autoplay: boolean) {
-  stopWaiting()
-  yt.stop()
-  stopPolling()
-  engine = 'audio'
-  decks.finish()
-  decks.clearPreload()
-  if (t.preview) {
-    useProgress.setState({ source: 'preview', currentTime: 0, duration: 30, isPlaying: false })
-    audio.src = t.preview
-    if (autoplay) audio.play().catch(() => {})
-    toast('Video không phát được ở đây — đang phát đoạn nghe thử 30 giây')
-  } else {
-    useProgress.setState({ source: 'audio', isPlaying: false })
-    toast('Không phát được bài hát này')
-  }
-}
-
-let poll: ReturnType<typeof setInterval> | undefined
-function startPolling() {
-  stopPolling()
-  poll = setInterval(() => useProgress.setState({ currentTime: yt.time() }), 250)
-}
-function stopPolling() {
-  clearInterval(poll)
-  poll = undefined
-}
-
-function onYouTubeState(state: number) {
-  if (engine !== 'yt') return
-  // Only the song itself starting (or ending) clears the notice; YouTube reports other states during ads.
-  if (state === YTState.PLAYING || state === YTState.ENDED) stopWaiting()
-  if (state === YTState.PLAYING) {
-    // Captions show by default; keep them off if the listener turned lyrics off.
-    if (!useUi.getState().lyrics) yt.setCaptions(false)
-    useProgress.setState({ isPlaying: true, currentTime: yt.time() })
-    startPolling()
-    const d = yt.duration()
-    const id = usePlayer.getState().currentId
-    if (d > 0) {
-      useProgress.setState({ duration: d })
-      if (id) useTrackStore.getState().setDuration(id, d)
-    }
-  } else if (state === YTState.ENDED) {
-    stopPolling()
-    useProgress.setState({ isPlaying: false })
-    usePlayer.getState().next(true)
-  } else if (state === YTState.PAUSED || state === YTState.CUED) {
-    stopPolling()
-    useProgress.setState({ isPlaying: false, currentTime: yt.time() })
   }
 }
 
@@ -418,19 +319,7 @@ export const usePlayer = create<PlayerState>()(
         const { currentId } = get()
         if (!currentId) return
         // Pausing is always allowed; starting needs an account.
-        if (!useProgress.getState().isPlaying && !useProgress.getState().waitingForYouTube && !canPlay()) return
-        if (engine === 'yt') {
-          if (!yt.has(getTrack(currentId)?.youtubeId)) return load(currentId, true)
-          const st = yt.state()
-          if (st === YTState.PLAYING || st === YTState.BUFFERING) {
-            stopWaiting()
-            yt.pause()
-          } else {
-            expectYouTube()
-            yt.play()
-          }
-          return
-        }
+        if (!useProgress.getState().isPlaying && !canPlay()) return
         if (!audio.src) load(currentId, true)
         else if (audio.paused) audio.play().catch(() => {})
         else audio.pause()
@@ -440,13 +329,8 @@ export const usePlayer = create<PlayerState>()(
         if (!auto && !canPlay()) return
         const s = get()
         if (auto && s.repeat === 'one') {
-          if (engine === 'yt') {
-            yt.seek(0)
-            yt.play()
-          } else {
-            audio.currentTime = 0
-            audio.play().catch(() => {})
-          }
+          audio.currentTime = 0
+          audio.play().catch(() => {})
           return
         }
         if (s.userQueue.length) {
@@ -511,21 +395,18 @@ export const usePlayer = create<PlayerState>()(
         // Seeking during a crossfade ends it: the old song stops, the new one carries on.
         finishDecks()
         clearGaplessTimer()
-        if (engine === 'yt') yt.seek(seconds)
-        else audio.currentTime = seconds
+        audio.currentTime = seconds
         useProgress.setState({ currentTime: seconds })
       },
 
       setVolume: (v) => {
         decks.setVolume(v, false)
-        yt.setVolume(v, false)
         set({ volume: v, muted: false })
       },
 
       toggleMute: () => {
         const muted = !get().muted
         decks.setVolume(get().volume, muted)
-        yt.setVolume(get().volume, muted)
         set({ muted })
       },
 
@@ -605,7 +486,7 @@ function similarTracks(played: string[], count = 20): string[] {
     (t.albumId && genresPlayed.has(albumById[t.albumId]?.genre) ? 2 : 0) +
     Math.random()
   const fresh = catalogTracks
-    .filter((t) => !done.has(t.id) && (t.src || t.youtubeId))
+    .filter((t) => !done.has(t.id) && t.src)
     .map((t) => ({ id: t.id, s: score(t) }))
     .sort((a, b) => b.s - a.s)
     .slice(0, count)
@@ -639,10 +520,13 @@ function updateMediaSession(id: string) {
   if (!('mediaSession' in navigator)) return
   const t = getTrack(id)
   if (!t) return
+  // The cover on the lock screen, the Windows media panel and headphones' displays.
+  const image = t.cover.image
   navigator.mediaSession.metadata = new MediaMetadata({
     title: t.title,
     artist: t.artistName,
     album: t.albumTitle ?? '',
+    artwork: image ? [{ src: new URL(image, location.href).href }] : [],
   })
 }
 
@@ -650,15 +534,6 @@ function updateMediaSession(id: string) {
 export function initAudio() {
   const s = usePlayer.getState()
   decks.setVolume(s.volume, s.muted)
-  yt.setVolume(s.volume, s.muted)
-  yt.setHandlers({
-    onState: onYouTubeState,
-    onError: () => {
-      const t = getTrack(usePlayer.getState().currentId ?? '')
-      if (engine === 'yt' && t) playPreview(t, true)
-    },
-  })
-  yt.preload()
 
   // Restore the last track (paused), like Spotify does on launch.
   const last = s.currentId ? getTrack(s.currentId) : undefined
@@ -679,7 +554,7 @@ export function initAudio() {
     if (!isFinite(audio.duration)) return
     useProgress.setState({ duration: audio.duration })
     const id = usePlayer.getState().currentId
-    if (id && useProgress.getState().source === 'audio') useTrackStore.getState().setDuration(id, audio.duration)
+    if (id) useTrackStore.getState().setDuration(id, audio.duration)
   })
   on('play', () => useProgress.setState({ isPlaying: true }))
   on('pause', () => {
@@ -719,10 +594,8 @@ export function initAudio() {
   // Signed out: stop the music on this device.
   useAuth.subscribe((now, before) => {
     if (!before.user || now.user) return
-    stopWaiting()
     finishDecks()
     audio.pause()
-    if (engine === 'yt') yt.pause()
   })
 
   if ('mediaSession' in navigator) {

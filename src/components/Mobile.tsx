@@ -9,9 +9,7 @@ import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { MixBadge, MixCover } from './MixTransition'
-import { AdNotice } from './PlayerBar'
 import { WaveProgress } from './WaveProgress'
-import { VideoSlot } from './Video'
 
 const TABS = ['/', '/search', '/library']
 
@@ -83,7 +81,6 @@ function Tab({ to, icon, label }: { to: string; icon: ReactNode; label: string }
 export function MiniPlayer() {
   const currentId = usePlayer((s) => s.currentId)
   const track = useTrack(currentId)
-  const waiting = useProgress((s) => s.waitingForYouTube)
   const isPlaying = useProgress((s) => s.isPlaying)
   const currentTime = useProgress((s) => s.currentTime)
   const liveDuration = useProgress((s) => s.duration)
@@ -105,7 +102,7 @@ export function MiniPlayer() {
         <Cover spec={track.cover} eager className="h-11 w-11 rounded-xl" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{track.title}</div>
-          {waiting ? <AdNotice /> : <div className="truncate text-xs text-white/70">{artistNames(track)}</div>}
+          <div className="truncate text-xs text-white/70">{artistNames(track)}</div>
         </div>
         <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-4 pr-1">
           <LikeButton trackId={track.id} size={22} />
@@ -133,7 +130,6 @@ export function FullPlayer() {
   const shuffle = usePlayer((s) => s.shuffle)
   const repeat = usePlayer((s) => s.repeat)
   const track = useTrack(currentId)
-  const waiting = useProgress((s) => s.waitingForYouTube)
   const isPlaying = useProgress((s) => s.isPlaying)
   const currentTime = useProgress((s) => s.currentTime)
   const liveDuration = useProgress((s) => s.duration)
@@ -144,7 +140,6 @@ export function FullPlayer() {
   const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
 
   const color = useCoverColor(track?.cover)
-  const source = useProgress((s) => s.source)
 
   // Close when navigating away (e.g. tapping the artist name).
   useEffect(() => useUi.setState({ fullPlayerOpen: false }), [pathname])
@@ -169,15 +164,10 @@ export function FullPlayer() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 py-4">
-        <div
-          className="w-full"
-          // Leave room for the small video under the cover when one is playing.
-          style={{ maxWidth: track.youtubeId && source === 'youtube' ? 'max(140px, min(420px, calc(100dvh - 590px)))' : 420 }}
-        >
+        <div className="w-full max-w-[420px]">
           <MixCover track={track} className="aspect-square w-full rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)]" />
         </div>
         <MixBadge trackId={track.id} />
-        {track.youtubeId && source === 'youtube' && <VideoSlot z={45} className="h-[200px] w-[200px] shrink-0 rounded-lg" />}
       </div>
 
       <div className="flex items-center justify-between gap-4">
@@ -186,7 +176,6 @@ export function FullPlayer() {
           <div className="truncate text-white/70">
             <ArtistLinks track={track} className="" />
           </div>
-          {waiting && <AdNotice className="mt-1" />}
         </div>
         <LikeButton trackId={track.id} size={26} />
       </div>

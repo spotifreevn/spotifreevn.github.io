@@ -9,10 +9,8 @@ import { toast, useUi } from '../store/ui'
 import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
-import { AdNotice } from './PlayerBar'
 import { WaveProgress } from './WaveProgress'
 import { MixBadge, MixCover, useMixInto } from './MixTransition'
-import { VideoSlot } from './Video'
 
 /** Current track, progress and the actions used by both views. */
 function useNowPlaying() {
@@ -21,10 +19,8 @@ function useNowPlaying() {
   const isPlaying = useProgress((s) => s.isPlaying)
   const currentTime = useProgress((s) => s.currentTime)
   const liveDuration = useProgress((s) => s.duration)
-  const source = useProgress((s) => s.source)
-  const waiting = useProgress((s) => s.waitingForYouTube)
   const cached = useDuration(currentId ?? '')
-  return { track, isPlaying, currentTime, duration: liveDuration || cached || 0, source, waiting }
+  return { track, isPlaying, currentTime, duration: liveDuration || cached || 0 }
 }
 
 // ---------- Full screen ----------
@@ -73,7 +69,7 @@ function whenResized(change: () => Promise<void> | undefined, cancelled: () => b
 /** Spotify-style full-screen view: big artwork, title and controls. */
 export function FullscreenView() {
   const open = useUi((s) => s.fullscreen)
-  const { track, isPlaying, currentTime, duration, source, waiting } = useNowPlaying()
+  const { track, isPlaying, currentTime, duration } = useNowPlaying()
   const shuffle = usePlayer((s) => s.shuffle)
   const repeat = usePlayer((s) => s.repeat)
   const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
@@ -155,7 +151,6 @@ export function FullscreenView() {
   }, [open])
 
   if (!shown || !track) return null
-  const showVideo = !!track.youtubeId && source === 'youtube'
   const rise = (ms: number) => ({ className: 'fs-rise', style: { '--d': `${ms}ms` } as CSSProperties })
 
   return (
@@ -201,12 +196,7 @@ export function FullscreenView() {
           <div className="mt-3 text-2xl text-white/80">
             <ArtistLinks track={track} className="hover:text-white hover:underline" />
           </div>
-          {waiting && <AdNotice className="mt-3 text-sm" />}
         </div>
-        {showVideo && (
-          // YouTube requires its player to stay visible, so it comes along, small.
-          <VideoSlot z={65} className="h-[200px] w-[200px] shrink-0 rounded-lg" />
-        )}
       </div>
 
       <div {...rise(220)}>
@@ -308,7 +298,7 @@ export async function openMiniPlayer() {
 }
 
 function MiniPlayerWindow() {
-  const { track, isPlaying, currentTime, duration, waiting } = useNowPlaying()
+  const { track, isPlaying, currentTime, duration } = useNowPlaying()
   const { toggle, next, prev, seek } = usePlayer.getState()
   const color = useCoverColor(track?.cover)
   if (!track) {
@@ -325,7 +315,7 @@ function MiniPlayerWindow() {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate font-bold">{track.title}</div>
-          {waiting ? <AdNotice /> : <div className="truncate text-sm text-white/70">{artistNames(track)}</div>}
+          <div className="truncate text-sm text-white/70">{artistNames(track)}</div>
         </div>
         <LikeButton trackId={track.id} size={20} />
       </div>

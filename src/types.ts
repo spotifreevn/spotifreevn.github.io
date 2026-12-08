@@ -28,12 +28,6 @@ export interface Track {
   licenseUrl?: string
   /** Page of the track on its source site (Jamendo). */
   sourceUrl?: string
-  /** Plays from this official YouTube music video instead of `src`. */
-  youtubeId?: string
-  /** 30-second preview (Apple Music), used when the video can't play. */
-  preview?: string
-  /** The song on Apple Music. */
-  appleUrl?: string
   local?: boolean
   addedAt?: number
   /** Tempo, key, energy… (Studio's music analysis), for smart transitions. */

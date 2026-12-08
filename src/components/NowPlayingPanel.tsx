@@ -5,7 +5,7 @@ import { useCoverColor } from '../lib/color'
 import { formatPlays } from '../lib/plays'
 import { clampPanel, PANEL, useLayout } from '../store/layout'
 import { useLibrary } from '../store/library'
-import { usePlayer, usePlayingFrom, useProgress, useUpNext } from '../store/player'
+import { usePlayer, usePlayingFrom, useUpNext } from '../store/player'
 import { useTrack } from '../store/tracks'
 import { useUi } from '../store/ui'
 import { ArtistLinks } from './ArtistLinks'
@@ -13,7 +13,6 @@ import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
 import { MixBadge, MixCover } from './MixTransition'
 import { ResizeHandle } from './ResizeHandle'
-import { VideoSlot } from './Video'
 
 export function NowPlayingPanel() {
   const currentId = usePlayer((s) => s.currentId)
@@ -23,7 +22,6 @@ export function NowPlayingPanel() {
   const artist = track?.artistId ? artistById[track.artistId] : undefined
   const following = useLibrary((s) => (artist ? s.followedArtists.includes(artist.id) : false))
   const color = useCoverColor(track?.cover)
-  const source = useProgress((s) => s.source)
   const width = useLayout((s) => s.panelWidth)
 
   if (!track) return null
@@ -90,14 +88,6 @@ export function NowPlayingPanel() {
             <LikeButton trackId={track.id} size={22} />
           </div>
 
-          {track.youtubeId && source === 'youtube' && (
-            // YouTube requires its player to stay visible (at least 200×200), so it sits here, small.
-            <div className="mt-5 flex flex-col items-center gap-2 glass-soft rounded-2xl p-3">
-              <VideoSlot className="h-[200px] w-[200px] rounded-lg" />
-              <div className="text-center text-xs text-subdued">Phát từ MV chính thức trên YouTube • bật CC để xem lời</div>
-            </div>
-          )}
-
           {artist && (
             <div className="mt-6 overflow-hidden glass-soft rounded-2xl">
               <Link to={`/artist/${artist.id}`} className="relative block">
@@ -127,37 +117,6 @@ export function NowPlayingPanel() {
                   </OutlineButton>
                 </div>
                 {artist.bio && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-subdued">{artist.bio}</p>}
-              </div>
-            </div>
-          )}
-
-          {track.youtubeId && (
-            <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
-              <div className="mb-2 font-bold">Nguồn</div>
-              <div className="text-subdued">
-                {source === 'preview'
-                  ? 'Đang phát đoạn nghe thử 30 giây từ Apple Music, vì video không phát được ở đây.'
-                  : 'Phát từ MV chính thức trên YouTube. Bật phụ đề (CC) trong video để xem lời nếu kênh có đăng.'}
-              </div>
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                <a
-                  href={`https://www.youtube.com/watch?v=${track.youtubeId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-                >
-                  <ExternalLink size={14} /> Xem trên YouTube
-                </a>
-                {track.appleUrl && (
-                  <a
-                    href={track.appleUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
-                  >
-                    <ExternalLink size={14} /> Apple Music
-                  </a>
-                )}
               </div>
             </div>
           )}
