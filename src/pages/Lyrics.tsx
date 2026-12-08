@@ -120,7 +120,8 @@ function SyncedLyrics({ lyrics }: { lyrics: Lyrics }) {
               i === active ? '' : i < active ? 'text-white/45' : 'text-white/30'
             }`}
           >
-            {i === active
+            {/* Only lines timed word by word fill as they're sung: a guess would run ahead of or behind the singer. */}
+            {i === active && b.timed
               ? b.words.map((w, k) => (
                   <span key={k}>
                     <Word text={w.text} progress={(time - w.start) / (w.end - w.start)} />

@@ -96,7 +96,8 @@ export interface BlockWord {
 
 /** A sung line, or a stretch with no singing (intro, dạo nhạc, outro). */
 export type LyricBlock =
-  | { kind: 'line'; start: number; end: number; text: string; words: BlockWord[] }
+  /** `timed`: the lyrics give each word's time; otherwise the words' times are only a guess (the line lights up whole). */
+  | { kind: 'line'; start: number; end: number; text: string; words: BlockWord[]; timed: boolean }
   | { kind: 'gap'; start: number; end: number; part: 'intro' | 'break' | 'outro' }
 
 /** About how long one Vietnamese word (a syllable) is sung, when the lyrics only time each line. */
@@ -124,7 +125,7 @@ export function lyricBlocks(lyrics: Lyrics, duration?: number): LyricBlock[] {
     }
     const words = blockWords(line, next)
     const end = words[words.length - 1].end
-    blocks.push({ kind: 'line', start: line.time, end, text: line.text, words })
+    blocks.push({ kind: 'line', start: line.time, end, text: line.text, words, timed: !!line.words?.length })
     // A long wait before the next line (or the song's end): the music plays on.
     if (nextLine?.text === '') continue
     if (next - end >= MIN_BREAK) blocks.push({ kind: 'gap', start: end, end: next, part: nextLine ? 'break' : 'outro' })
@@ -163,6 +164,14 @@ export function toLrc(lines: LyricLine[]) {
     .filter((l) => l.time !== undefined)
     .map((l) => `[${stamp(l.time!)}]${l.words?.length ? l.words.map((w) => `<${stamp(w.time)}>${w.text}`).join(' ') : l.text}`)
     .join('\n')
+}
+
+/** Every time in LRC text moved by `delta` seconds (positive = later), the rest kept as written. */
+export function shiftLrc(raw: string, delta: number) {
+  const move = (m: string, s: string) => stamp(Math.max(0, seconds(m, s) + delta))
+  return raw
+    .replace(STAMP, (_, m: string, s: string) => `[${move(m, s)}]`)
+    .replace(WORD_STAMP, (_, m: string, s: string) => `<${move(m, s)}>`)
 }
 
 /** 75.5 → "01:15.50" */

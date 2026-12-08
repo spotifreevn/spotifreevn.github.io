@@ -20,8 +20,8 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { BarChart3, Timer } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { BarChart3, FastForward, FileSearch, Rewind, Timer } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
@@ -33,7 +33,8 @@ import { toast } from '../store/ui'
 import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
-import { parseLyrics } from '../lib/lyrics'
+import { activeBlock, lyricBlocks, parseLyrics, shiftLrc } from '../lib/lyrics'
+import { findLyrics, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
 import { LyricsSync } from './StudioLyricsSync'
 import { BulkImport } from './StudioBulk'
 import { StatsPanel } from './StudioStats'
@@ -1369,6 +1370,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           loading={savedLyrics === null && !lyricsError}
           error={lyricsError}
           audioUrl={song.audio_url}
+          song={{ title, artists: splitNames(names), duration: song.duration }}
         />
         <ModalActions status={status} onClose={onClose} />
       </form>
@@ -1388,16 +1390,40 @@ function LyricsInput({
   loading,
   error,
   audioUrl,
+  song,
 }: {
   value: string
   onChange: (v: string) => void
   loading: boolean
   error: string
   audioUrl: string
+  /** What the lyrics are looked up by. */
+  song: { title: string; artists: string[]; duration: number | null }
 }) {
   const parsed = value.trim() ? parseLyrics(value) : null
   const byWord = !!parsed?.lines.some((l) => l.words?.length)
   const [syncing, setSyncing] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
+  const [lookup, setLookup] = useState<{ busy: boolean; msg?: string; found: FoundLyrics[]; pick: number } | null>(null)
+  const off = loading || !!error
+
+  const find = async () => {
+    if (!song.title.trim()) return setLookup({ busy: false, msg: 'Nhập tên bài hát trước.', found: [], pick: 0 })
+    setLookup({ busy: true, found: [], pick: 0 })
+    try {
+      const found = await findLyrics(song)
+      setLookup({
+        busy: false,
+        found,
+        pick: 0,
+        msg: found.length ? undefined : 'Không tìm thấy lời bài này trên LRCLIB. Dán lời rồi bấm "Canh nhịp".',
+      })
+    } catch {
+      setLookup({ busy: false, found: [], pick: 0, msg: 'Không kết nối được LRCLIB. Kiểm tra mạng rồi thử lại.' })
+    }
+  }
+  const chosen = lookup?.found[lookup.pick]
+
   return (
     <div>
       <Field
@@ -1406,27 +1432,105 @@ function LyricsInput({
           error ||
           (loading
             ? 'Đang tải lời bài hát…'
-            : `${byWord ? 'Đã canh theo từng chữ: lời sáng lên từng chữ theo ca sĩ.' : parsed?.synced ? 'Đã canh theo câu: lời chạy theo bài hát.' : 'Lời thường. Bấm "Canh nhịp" để lời chạy theo bài hát.'} ${value.length}/20000`)
+            : `${byWord ? 'Đã canh theo từng chữ: lời sáng lên từng chữ theo ca sĩ.' : parsed?.synced ? 'Đã canh theo câu: lời chạy theo bài hát, sáng cả câu.' : 'Lời thường. Bấm "Tìm lời tự động", hoặc dán lời rồi bấm "Canh nhịp".'} ${value.length}/20000`)
         }
       >
         <textarea
           value={value}
           maxLength={20000}
           rows={6}
-          disabled={loading || !!error}
+          disabled={off}
           onChange={(e) => onChange(e.target.value)}
           className={`${inputCls} h-auto resize-y py-3 font-mono text-[13px] leading-relaxed disabled:opacity-50`}
-          placeholder={'Dán lời bài hát, mỗi câu một dòng, rồi bấm "Canh nhịp".'}
+          placeholder={'Bấm "Tìm lời tự động", hoặc dán lời bài hát, mỗi câu một dòng, rồi bấm "Canh nhịp".'}
         />
       </Field>
-      <button
-        type="button"
-        disabled={loading || !!error}
-        onClick={() => setSyncing(true)}
-        className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15 disabled:opacity-40"
-      >
-        <Timer size={16} /> Canh nhịp {parsed?.synced ? 'lại' : ''}
-      </button>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <SmallButton disabled={off || !!lookup?.busy} onClick={() => void find()}>
+          {lookup?.busy ? <Loader2 size={16} className="animate-spin" /> : <FileSearch size={16} />} Tìm lời tự động
+        </SmallButton>
+        <SmallButton disabled={off} onClick={() => setSyncing(true)}>
+          <Timer size={16} /> Canh nhịp {parsed?.synced ? 'lại' : ''}
+        </SmallButton>
+        {parsed?.synced && (
+          <SmallButton disabled={off} onClick={() => setPreviewing((p) => !p)} pressed={previewing}>
+            <Headphones size={16} /> Nghe thử & chỉnh lệch
+          </SmallButton>
+        )}
+      </div>
+
+      {lookup && !lookup.busy && (
+        <div className="mt-3 space-y-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-sm">
+              {lookup.msg ?? (
+                <>
+                  Tìm thấy {lookup.found.length} bản trên <b>LRCLIB</b>. Lời do người dùng LRCLIB đóng góp: nghe thử để kiểm tra trước khi
+                  lưu.
+                </>
+              )}
+            </p>
+            <button type="button" onClick={() => setLookup(null)} aria-label="Đóng" className="text-subdued hover:text-white">
+              <X size={16} />
+            </button>
+          </div>
+          {lookup.found.length > 0 && (
+            <div className="space-y-1.5" role="radiogroup" aria-label="Bản lời tìm thấy">
+              {lookup.found.map((f, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  role="radio"
+                  aria-checked={i === lookup.pick}
+                  onClick={() => setLookup({ ...lookup, pick: i })}
+                  className={`flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl px-3 py-2 text-left text-sm ring-1 transition ${
+                    i === lookup.pick ? 'bg-accent/15 ring-accent/60' : 'ring-white/10 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <b className="font-bold">{f.track}</b>
+                  <span className="text-subdued">
+                    {f.artist}
+                    {f.album && ` · ${f.album}`} · {formatTime(f.duration)}
+                  </span>
+                  <span className={`ml-auto text-xs font-bold ${f.synced ? 'text-accent' : 'text-subdued'}`}>
+                    {f.synced ? 'Đã canh giờ theo câu' : 'Lời thường'}
+                  </span>
+                  {f.synced && f.off !== null && Math.abs(f.off) > SAME_LENGTH && (
+                    <span className="w-full text-xs text-amber-300">
+                      Bản này {f.off > 0 ? 'dài' : 'ngắn'} hơn bài đã tải lên {Math.abs(f.off).toLocaleString('vi-VN')} giây: giờ có thể
+                      lệch, nhớ nghe thử và chỉnh.
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {chosen && (
+            <>
+              <pre className="max-h-40 overflow-y-auto rounded-xl bg-black/30 p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-white/80">
+                {chosen.lyrics}
+              </pre>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(chosen.lyrics)
+                  setLookup(null)
+                  if (chosen.synced) setPreviewing(true)
+                }}
+                className="rounded-full bg-accent px-4 py-2 text-sm font-bold text-black transition hover:brightness-110"
+              >
+                {value.trim() ? 'Thay lời trong ô bằng bản này' : 'Dùng bản này'}
+              </button>
+              <p className="text-xs text-subdued">Chỉ thay lời trong ô ở trên; lời chỉ được lưu khi bạn bấm Lưu thay đổi.</p>
+            </>
+          )}
+        </div>
+      )}
+
+      {previewing && parsed?.synced && (
+        <LyricsPreview audioUrl={audioUrl} value={value} onChange={onChange} onClose={() => setPreviewing(false)} />
+      )}
+
       {syncing && (
         <LyricsSync
           audioUrl={audioUrl}
@@ -1438,6 +1542,122 @@ function LyricsInput({
           }}
         />
       )}
+    </div>
+  )
+}
+
+function SmallButton({
+  children,
+  onClick,
+  disabled,
+  pressed,
+}: {
+  children: ReactNode
+  onClick: () => void
+  disabled?: boolean
+  pressed?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-pressed={pressed}
+      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition disabled:opacity-40 ${
+        pressed ? 'bg-white/20' : 'bg-white/[0.08] hover:bg-white/15'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+
+/** Plays the song with the lyrics as they stand in the box, and moves them all earlier or later. */
+function LyricsPreview({
+  audioUrl,
+  value,
+  onChange,
+  onClose,
+}: {
+  audioUrl: string
+  value: string
+  onChange: (v: string) => void
+  onClose: () => void
+}) {
+  const audio = useRef<HTMLAudioElement>(null)
+  const [time, setTime] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [moved, setMoved] = useState(0)
+  const [duration, setDuration] = useState<number>()
+  const blocks = useMemo(() => lyricBlocks(parseLyrics(value), duration), [value, duration])
+  const now = activeBlock(blocks, time + 0.1)
+
+  useEffect(() => {
+    if (!playing) return
+    let raf = 0
+    const tick = () => {
+      setTime(audio.current?.currentTime ?? 0)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing])
+
+  const shift = (d: number) => {
+    onChange(shiftLrc(value, d))
+    setMoved((m) => Math.round((m + d) * 100) / 100)
+  }
+  const show = (i: number) => {
+    const b = blocks[i]
+    if (!b) return '\u00a0'
+    if (b.kind === 'line') return b.text
+    return b.part === 'intro' ? '♪ Dạo đầu' : b.part === 'outro' ? '♪ Kết bài' : '♪ Dạo nhạc'
+  }
+  const seconds = (d: number) => `${d > 0 ? '+' : ''}${d.toLocaleString('vi-VN')} giây`
+
+  return (
+    <div className="mt-3 space-y-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-bold">Nghe thử & chỉnh lệch</p>
+        <button type="button" onClick={onClose} aria-label="Đóng" className="text-subdued hover:text-white">
+          <X size={16} />
+        </button>
+      </div>
+      <div className="rounded-xl bg-black/30 px-4 py-3" aria-live="off">
+        <p className="truncate text-sm text-white/35">{now > 0 ? show(now - 1) : '\u00a0'}</p>
+        <p className="line-clamp-2 text-xl leading-[1.35] font-bold" data-preview-line>
+          {now >= 0 ? show(now) : '\u00a0'}
+        </p>
+        <p className="truncate text-sm text-white/35">{show(now + 1)}</p>
+      </div>
+      <audio
+        ref={audio}
+        src={audioUrl}
+        controls
+        preload="metadata"
+        className="w-full"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onSeeked={() => setTime(audio.current?.currentTime ?? 0)}
+        onLoadedMetadata={() => setDuration(audio.current?.duration || undefined)}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <SmallButton onClick={() => shift(-1)}>
+          <Rewind size={16} /> Sớm hơn 1 giây
+        </SmallButton>
+        <SmallButton onClick={() => shift(-0.2)}>Sớm hơn 0,2</SmallButton>
+        <SmallButton onClick={() => shift(0.2)}>Trễ hơn 0,2</SmallButton>
+        <SmallButton onClick={() => shift(1)}>
+          Trễ hơn 1 giây <FastForward size={16} />
+        </SmallButton>
+        {moved !== 0 && <span className="text-sm text-subdued">Đã dời cả bài {seconds(moved)}</span>}
+      </div>
+      <p className="text-xs text-subdued">
+        Lời hiện <b>trước</b> tiếng hát thì bấm <b>Trễ hơn</b>; hiện <b>sau</b> tiếng hát thì bấm <b>Sớm hơn</b>. Mọi câu dời cùng lúc. Lệch
+        từng câu khác nhau thì bấm "Canh nhịp lại".
+      </p>
     </div>
   )
 }

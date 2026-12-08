@@ -153,8 +153,8 @@ export function LyricsSync({
           {phase === 'text' && (
             <div className="space-y-4">
               <p className="text-sm text-subdued">
-                Dán lời bài hát, mỗi câu một dòng (không cần mốc thời gian). Sau đó bài hát phát, bạn bấm <Key>Space</Key> mỗi khi ca sĩ bắt
-                đầu hát câu mới.
+                Dán lời bài hát, mỗi câu một dòng (không cần mốc thời gian). Sau đó bài hát phát, bạn bấm <Key>Space</Key> ngay lúc ca sĩ
+                bắt đầu hát câu tiếp theo (không phải lúc hát xong câu).
               </p>
               <textarea
                 value={text}
@@ -169,7 +169,7 @@ export function LyricsSync({
                   active={mode === 'line'}
                   onClick={() => setMode('line')}
                   title="Theo câu"
-                  text="Bấm 1 lần mỗi câu. Từng chữ tự chạy đều trong câu."
+                  text="Bấm 1 lần mỗi câu. lúc ca sĩ bắt đầu hát câu đó. Cả câu sáng lên cùng lúc."
                 />
                 <Choice
                   active={mode === 'word'}
@@ -192,6 +192,11 @@ export function LyricsSync({
               </div>
               <div className="min-h-40 rounded-2xl bg-black/30 p-5">
                 {lines[lineNow - 1] && <p className="mb-2 truncate text-white/30">{lines[lineNow - 1]}</p>}
+                {!done && (
+                  <p className="mb-1 text-xs font-bold tracking-wide text-accent uppercase">
+                    Bấm Space ngay khi ca sĩ bắt đầu hát {mode === 'line' ? 'câu' : 'chữ'} này
+                  </p>
+                )}
                 <p className="text-2xl leading-[1.35] font-bold md:text-3xl">
                   {done ? (
                     <span className="text-accent">Đã canh hết lời. Bấm Enter khi nhạc lời cuối dứt, rồi bấm Xong.</span>
