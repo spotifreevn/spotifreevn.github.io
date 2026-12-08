@@ -9,6 +9,7 @@ import { useIsMobile } from '../lib/platform'
 import { toast } from '../store/ui'
 import { shareLink, trackLink } from './LibraryMenu'
 import { addToJam, useJam } from '../lib/jam'
+import { openGift } from './Gift'
 import type { Track } from '../types'
 import { viError } from '../lib/errors'
 import { t } from '../lib/i18n'
@@ -150,6 +151,7 @@ export function TrackMenu({
                 {t('Chia sẻ bài hát')}
               </Item>
             )}
+            {!track.local && <Item onClick={act(() => openGift(track))}>{t('Gửi tặng bài hát')}</Item>}
           </>
         ) : (
           <>

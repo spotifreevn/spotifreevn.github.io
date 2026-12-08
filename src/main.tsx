@@ -20,6 +20,7 @@ import { loadRemoteCatalog } from './lib/remoteCatalog'
 import { initPlayCounts } from './lib/plays'
 import { initVisits } from './lib/visits'
 import { initAuth } from './store/auth'
+import { startGifts } from './lib/gifts'
 import { initBlends } from './store/blends'
 import { initAudio } from './store/player'
 
@@ -29,6 +30,8 @@ const catalogReady = loadRemoteCatalog().catch(() => {})
 Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
 // Member sign-in and syncing their library.
 initAuth()
+// Songs other listeners gave you (Có gì mới).
+startGifts()
 // Giai điệu chung (blends) of signed-in members, once the music list is known.
 catalogReady.finally(initBlends)
 // Play counts for uploaded songs.

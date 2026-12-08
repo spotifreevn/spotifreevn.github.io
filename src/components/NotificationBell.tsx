@@ -1,13 +1,16 @@
 import { Bell } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { useNotifications } from '../lib/notifications'
+import { useGifts } from '../lib/gifts'
 import { useAuth } from '../store/auth'
 import { t } from '../lib/i18n'
 
 /** Bell in the top bar (members): opens "Có gì mới", with the number of unread items. */
 export function NotificationBell() {
   const user = useAuth((s) => s.user)
-  const { unread } = useNotifications()
+  const news = useNotifications().unread
+  const gifts = useGifts((s) => s.items.filter((g) => !g.seen).length)
+  const unread = news + gifts
   const { pathname } = useLocation()
   if (!user) return null
   const here = pathname === '/notifications'

@@ -35,7 +35,7 @@ for (const file of walk(src).filter((f) => /\.tsx?$/.test(f) && !f.includes(join
     }
 }
 wanted.set('Đĩa đơn', 'album type')
-for (const f of ['setup.sql', 'stats.sql', 'features.sql', 'security.sql']) {
+for (const f of ['setup.sql', 'stats.sql', 'features.sql', 'security.sql', 'gifts.sql']) {
   const sql = readFileSync(join(root, 'supabase', f), 'utf8')
   for (const m of sql.matchAll(/raise exception '((?:[^']|'')+)'/g))
     if (VI.test(m[1])) wanted.set(m[1].replace(/''/g, "'"), 'supabase/' + f)

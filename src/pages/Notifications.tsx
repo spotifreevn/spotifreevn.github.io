@@ -6,6 +6,8 @@ import { Cover } from '../components/Cover'
 import { AlbumArtistLinks } from '../components/ArtistLinks'
 import { timeAgo } from '../lib/format'
 import { markNotificationsSeen, useNotifications, type Notification } from '../lib/notifications'
+import { markGiftsSeen } from '../lib/gifts'
+import { GiftInbox } from '../components/Gift'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { toast, useHeaderColor } from '../store/ui'
@@ -23,6 +25,12 @@ export default function NotificationsPage() {
   useHeaderColor('#1b3a5c')
   useEffect(() => {
     markNotificationsSeen()
+    // Leave the "Mới" badges on screen a moment before marking gifts read.
+    const timer = setTimeout(() => void markGiftsSeen(), 4000)
+    return () => {
+      clearTimeout(timer)
+      void markGiftsSeen()
+    }
   }, [])
 
   const shown = items.filter((n) => (filter === 'all' ? true : filter === 'app' ? n.kind === 'app' : n.kind !== 'app'))
@@ -35,6 +43,8 @@ export default function NotificationsPage() {
       <p className="mt-2 text-subdued">
         {t('Bản phát hành mới từ nghệ sĩ bạn theo dõi, nhạc mới trên Spotifree và tin cập nhật của ứng dụng.')}
       </p>
+
+      <GiftInbox />
 
       <div role="tablist" className="mt-6 flex gap-2">
         {(

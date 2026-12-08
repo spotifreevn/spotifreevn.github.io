@@ -33,6 +33,7 @@ import LyricsPage from './pages/Lyrics'
 import TrackPage from './pages/Track'
 import QuizPage from './pages/Quiz'
 import { JamBar, JamPage } from './components/Jam'
+import { GiftHost, GiftPage } from './components/Gift'
 import { resumeJam } from './lib/jam'
 import { SharedPlaylistPage, UserPage } from './pages/Social'
 import WrappedPage from './pages/Wrapped'
@@ -140,6 +141,7 @@ export default function App() {
       </a>
       <Aurora />
       <TabTitle />
+      <GiftHost />
       {isElectron && <TitleBar />}
       <div className="flex min-h-0 flex-1 md:gap-3">
         <Sidebar />
@@ -167,6 +169,7 @@ export default function App() {
                 <Route path="/track/:id" element={<TrackPage />} />
                 <Route path="/quiz" element={<QuizPage />} />
                 <Route path="/jam/:id" element={<JamPage />} />
+                <Route path="/gift/:code" element={<GiftPage />} />
                 <Route path="/artist/:id" element={<ArtistPage />} />
                 <Route path="/playlist/:id" element={<PlaylistPage />} />
                 <Route path="/folder/:id" element={<FolderPage />} />

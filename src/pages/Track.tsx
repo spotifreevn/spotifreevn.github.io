@@ -1,4 +1,5 @@
-import { Link2, Share2, Timer } from 'lucide-react'
+import { Gift, Link2, Share2, Timer } from 'lucide-react'
+import { openGift } from '../components/Gift'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { LikeButton, PlayButton } from '../components/Buttons'
@@ -151,6 +152,14 @@ export default function TrackPage() {
           className="glass-soft flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition hover:scale-105 hover:bg-white/10 hover:text-white"
         >
           <Share2 size={20} />
+        </button>
+        <button
+          aria-label={t('Gửi tặng bài hát')}
+          title={t('Gửi tặng bài hát')}
+          onClick={() => openGift(track)}
+          className="glass-soft flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition hover:scale-105 hover:bg-white/10 hover:text-white"
+        >
+          <Gift size={20} />
         </button>
         {start > 0 && !playing && (
           <button
