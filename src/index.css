@@ -204,6 +204,8 @@ textarea {
   }
   html[data-theme='liquid'] [data-reach]::-webkit-scrollbar-thumb,
   html[data-theme='liquid'] [data-scrolling]::-webkit-scrollbar-thumb {
+    --lx: inherit;
+    --ly: inherit;
     background-color: rgb(255 255 255 / 0.1);
     background-image:
       radial-gradient(120px circle at var(--lx) var(--ly), rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 70%),
@@ -337,9 +339,14 @@ textarea {
   gap: 2px;
   height: 14px;
 }
+/* The bars grow by scaling (done by the graphics card), not by changing their height: that would make
+   the browser lay the page out again on every frame. */
 .eq span {
   width: 3px;
+  height: 100%;
   background: var(--color-accent);
+  transform-origin: bottom;
+  will-change: transform;
   animation: eq 0.9s ease-in-out infinite;
 }
 .eq span:nth-child(2) {
@@ -351,10 +358,10 @@ textarea {
 @keyframes eq {
   0%,
   100% {
-    height: 25%;
+    transform: scaleY(0.25);
   }
   50% {
-    height: 100%;
+    transform: scaleY(1);
   }
 }
 
@@ -615,33 +622,37 @@ input::-ms-clear {
 /* Song wave (WaveProgress): positions as animatable percentages, so the played part glides. */
 @property --wave-p {
   syntax: '<percentage>';
-  inherits: true;
+  inherits: false;
   initial-value: 0%;
 }
 @property --wave-h {
   syntax: '<percentage>';
-  inherits: true;
+  inherits: false;
   initial-value: 0%;
 }
-@property --shine {
-  syntax: '<percentage>';
-  inherits: true;
-  initial-value: -20%;
+/* The sheen: one band of light sliding over the played bars (moved by the graphics card; the bars
+   themselves are never repainted for it). It is 14% of the wave wide and crosses from -20% to 120%. */
+.wave-sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 14%;
+  background: linear-gradient(100deg, transparent, rgb(255 248 235 / 0.6), transparent);
+  transform: translateX(-143%);
+  will-change: transform;
+  animation: wave-sheen 4.5s ease-in-out infinite;
 }
-/* A slow sheen across the played part while the song plays, with a pause between sweeps. */
-@keyframes wave-shine {
+@keyframes wave-sheen {
   0% {
-    --shine: -20%;
+    transform: translateX(-143%);
   }
   65%,
   100% {
-    --shine: 120%;
+    transform: translateX(857%);
   }
 }
-.wave-shine {
-  animation: wave-shine 4.5s ease-in-out infinite;
-}
-/* A new song's wave rises into place, left to right. */
+/* A new song's wave rises into place, left to right. Backwards, not both: once risen, the bars are plain
+   again (an animation kept at its end puts each bar on its own graphics layer, and the browser then sorts
+   through all of them on every frame, which made clicks slow to answer). */
 @keyframes wave-in {
   from {
     transform: scaleY(0.15);
@@ -649,7 +660,7 @@ input::-ms-clear {
   }
 }
 .wave-bar {
-  animation: wave-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: wave-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 @keyframes tooltip-in {
   from {
@@ -789,7 +800,20 @@ html[data-theme='liquid']:not([data-motion='reduce']) .aurora {
 /* ---- Lenses: round buttons, the search capsule, the player, the phone tab bar ----
    Clear glass that bends what is behind it at the rim (Chromium, see lib/liquidGlass),
    a thin rim that lights up where the pointer is, and a soft highlight inside. */
-html[data-theme='liquid'] {
+/* Where the light is (the pointer, see lib/liquidGlass). It is set on the glass itself and handed only to its
+   rim and highlight (`--lx: inherit` below), never to everything inside: moving the mouse would otherwise
+   restyle the whole page on every frame. */
+@property --lx {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ly {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+html[data-theme='liquid'] :is(.panel, .lens, .glass-btn, [data-reach], [data-scrolling]) {
   --lx: 22vw;
   --ly: -12vh;
 }
@@ -821,6 +845,8 @@ html[data-theme='liquid'] .lens:not(.glass-btn) {
 html[data-theme='liquid'] .glass-btn::before,
 html[data-theme='liquid'] .lens::before {
   content: '';
+  --lx: inherit;
+  --ly: inherit;
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -840,6 +866,8 @@ html[data-theme='liquid'] .lens::before {
 html[data-theme='liquid'] .glass-btn::after,
 html[data-theme='liquid'] .lens::after {
   content: '';
+  --lx: inherit;
+  --ly: inherit;
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -938,7 +966,7 @@ html[data-theme='liquid'] .liquid-pop {
 }
 html[data-theme='liquid']:not([data-motion='reduce']) .liquid-pop {
   transform-origin: top right;
-  animation: liquid-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: liquid-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 
 /* ---- Drops of glass that slide to the page you are on ---- */
@@ -1085,6 +1113,8 @@ html[data-theme='liquid'] .topbar {
   html[data-theme='liquid'] .panel::before,
   html[data-theme='liquid'] .panel::after {
     content: '';
+    --lx: inherit;
+    --ly: inherit;
     position: absolute;
     inset: 0;
     border-radius: var(--radius-panel);
@@ -1277,7 +1307,7 @@ html[data-theme='liquid'][data-transparency='reduce'] .mobile-dock .dock {
 }
 .fs-view[data-phase='veil'] {
   will-change: opacity;
-  animation: fs-veil 0.2s ease-out both;
+  animation: fs-veil 0.2s ease-out backwards;
 }
 .fs-view[data-phase='veil'] .fs-rise,
 .fs-view[data-phase='wait'] .fs-rise {
@@ -1295,7 +1325,7 @@ html[data-theme='liquid'][data-transparency='reduce'] .mobile-dock .dock {
   pointer-events: none;
 }
 .fs-view[data-phase='in'] .fs-rise {
-  animation: fs-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms) both;
+  animation: fs-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms) backwards;
 }
 .fs-view[data-phase='out'] {
   will-change: opacity, transform;
@@ -1477,21 +1507,64 @@ html[data-motion='reduce'] .fs-disc-spin {
     transform: translateX(-50%);
   }
 }
+/* The countdown ring round the face on stage: two half rings, each in a box showing only its side.
+   The right one turns into view in the first half of the turn, the left one in the second. Only transforms
+   move (the graphics card does it), so the page isn't redrawn on every frame. */
 .stage-ring {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: stage-ring linear forwards;
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.18);
 }
-.stage[data-still] .stage-ring {
+.stage-ring-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  overflow: hidden;
+}
+.stage-ring-r {
+  right: 0;
+}
+.stage-ring-l {
+  left: 0;
+}
+.stage-ring-arc {
+  position: absolute;
+  top: 0;
+  width: 200%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  border-top-color: var(--color-accent);
+  border-right-color: var(--color-accent);
+}
+/* Angles clockwise from the top: the coloured half (top + right borders) at -135deg is the left side. */
+.stage-ring-r .stage-ring-arc {
+  left: -100%;
+  transform: rotate(-135deg);
+  animation: stage-arc-r var(--turn) linear forwards;
+}
+.stage-ring-l .stage-ring-arc {
+  left: 0;
+  transform: rotate(45deg);
+  animation: stage-arc-l var(--turn) linear var(--turn) forwards;
+}
+.stage[data-still] .stage-ring-arc {
   animation-play-state: paused;
 }
-@keyframes stage-ring {
+@keyframes stage-arc-r {
   to {
-    stroke-dashoffset: 0;
+    transform: rotate(45deg);
+  }
+}
+@keyframes stage-arc-l {
+  to {
+    transform: rotate(225deg);
   }
 }
 .stage-in {
-  animation: stage-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: stage-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 @keyframes stage-in {
   from {
@@ -1601,12 +1674,12 @@ html[data-motion='reduce'] .fs-disc-spin {
 }
 .stage-photo {
   box-shadow: 0 30px 60px -24px rgb(0 0 0 / 0.75);
-  animation: stage-photo 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: stage-photo 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 /* A touch larger than the frame, so no sliver of the placeholder shows at the rounded edges. */
 .stage-photo img {
   transform: scale(1.02);
-  animation: stage-zoom 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: stage-zoom 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 @keyframes stage-photo {
   from {
@@ -1744,7 +1817,7 @@ html[data-motion='reduce']
 /* Words of the new line rise in one after another. */
 .lyr-in {
   display: inline-block;
-  animation: lyr-in 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: lyr-in 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 @keyframes lyr-in {
   from {
@@ -1771,6 +1844,24 @@ html[data-motion='reduce']
   transform-origin: left center;
   box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 70%, transparent);
   opacity: 0.85;
+  animation: lyr-bar linear both;
+}
+@keyframes lyr-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+/* With less motion every animation ends at once, so the time bar would just sit full: leave it out. */
+html[data-motion='reduce'] .lyr-bar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyr-bar {
+    display: none;
+  }
 }
 html[data-motion='reduce'] .lyr-line,
 html[data-motion='reduce'] .lyr-in,

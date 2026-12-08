@@ -89,23 +89,22 @@ export function ArtistStage({ artists, index, onIndex }: { artists: Artist[]; in
               >
                 <Cover spec={a.cover} round className="h-full w-full" />
                 {i === index && auto && (
-                  <svg viewBox="0 0 40 40" className="absolute -inset-[3px] h-[calc(100%+6px)] w-[calc(100%+6px)] -rotate-90" aria-hidden>
-                    <circle cx="20" cy="20" r="18.5" fill="none" stroke="rgb(255 255 255 / 0.18)" strokeWidth="2" />
-                    <circle
-                      key={artist.id}
-                      cx="20"
-                      cy="20"
-                      r="18.5"
-                      fill="none"
-                      stroke="var(--color-accent)"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      pathLength={100}
-                      className="stage-ring"
-                      style={{ animationDuration: `${TURN_MS}ms` } as CSSProperties}
-                      onAnimationEnd={() => go(index + 1)}
-                    />
-                  </svg>
+                  // Two half rings turning into view, right then left (see .stage-ring): turned by the
+                  // graphics card, so counting down costs the page nothing.
+                  <span
+                    key={artist.id}
+                    aria-hidden
+                    className="stage-ring"
+                    style={{ '--turn': `${TURN_MS / 2}ms` } as CSSProperties}
+                    onAnimationEnd={(e) => e.animationName === 'stage-arc-l' && go(index + 1)}
+                  >
+                    <span className="stage-ring-half stage-ring-r">
+                      <span className="stage-ring-arc" />
+                    </span>
+                    <span className="stage-ring-half stage-ring-l">
+                      <span className="stage-ring-arc" />
+                    </span>
+                  </span>
                 )}
                 {i === index && !auto && <span className="absolute -inset-[3px] rounded-full ring-2 ring-accent" aria-hidden />}
               </button>

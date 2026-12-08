@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { activeBlock, fetchLyrics, lyricBlocks, parseLyrics, type Lyrics } from '../lib/lyrics'
+import { activeBlock, fetchLyrics, lyricBlocks, parseLyrics, type LyricBlock, type Lyrics } from '../lib/lyrics'
 import { currentTime, usePlayer, useProgress } from '../store/player'
 import type { Track } from '../types'
 import { t } from '../lib/i18n'
@@ -39,8 +39,9 @@ export function SyncedLyrics({
   scroller?: RefObject<HTMLElement | null>
 }) {
   const duration = useProgress((s) => s.duration)
+  const playing = useProgress((s) => s.isPlaying)
   const blocks = useMemo(() => lyricBlocks(lyrics, duration || undefined), [lyrics, duration])
-  const time = useSmoothTime()
+  const time = useLyricsTime(blocks)
   const { seek } = usePlayer.getState()
   // A touch ahead, so a line lights up as it's sung rather than just after.
   const active = activeBlock(blocks, time + 0.1)
@@ -127,12 +128,15 @@ export function SyncedLyrics({
                     {k < b.words.length - 1 && ' '}
                   </span>
                 ))}
-                {/* Time left on this line: it runs out as the next one begins (both times are in the lyrics). */}
+                {/* Time left on this line: it runs out as the next one begins (both times are in the lyrics). A CSS
+                    animation set to where the song is, so the graphics card runs it and the page isn't redrawn. */}
                 <span
                   aria-hidden
                   className="lyr-bar bg-brand"
                   style={{
-                    transform: `scaleX(${Math.min(1, Math.max(0, (time - b.start) / ((blocks[i + 1]?.start ?? b.end) - b.start)))})`,
+                    animationDuration: `${Math.max(0.1, (blocks[i + 1]?.start ?? b.end) - b.start)}s`,
+                    animationDelay: `${-(time - b.start)}s`,
+                    animationPlayState: playing ? 'running' : 'paused',
                   }}
                 />
               </>
@@ -201,8 +205,13 @@ function Dots({
   )
 }
 
-/** The song's position, updated every frame while it plays (words fill smoothly). */
-function useSmoothTime() {
+/**
+ * The song's position for the lyrics. Read every frame while the song plays, but the view only redraws
+ * when something shows it: every frame while words fill or the dots of a break count down, otherwise when
+ * the line changes (and twice a second, to keep the line's time bar in step). Redrawing on every frame
+ * for nothing kept the browser busy and made the app slow to answer clicks.
+ */
+function useLyricsTime(blocks: LyricBlock[]) {
   const coarse = useProgress((s) => s.currentTime)
   const playing = useProgress((s) => s.isPlaying)
   const [tk, setT] = useState(currentTime)
@@ -210,11 +219,17 @@ function useSmoothTime() {
     if (!playing) return setT(currentTime())
     let raf = 0
     const tick = () => {
-      setT(currentTime())
+      const now = currentTime()
+      setT((prev) => {
+        const at = activeBlock(blocks, now + 0.1)
+        const b = blocks[at]
+        const fine = !!b && (b.kind === 'gap' || b.timed)
+        return fine || at !== activeBlock(blocks, prev + 0.1) || Math.abs(now - prev) > 0.5 ? now : prev
+      })
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, coarse])
+  }, [playing, coarse, blocks])
   return playing ? tk : coarse
 }

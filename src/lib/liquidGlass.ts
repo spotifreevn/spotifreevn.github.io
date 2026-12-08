@@ -15,6 +15,8 @@ const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
 export const canRefract = /Chrome\/|Edg\//.test(ua) && !/CriOS|EdgiOS|FxiOS|iPhone|iPad/.test(ua)
 
 const SELECTOR = '.lens, .glass-btn'
+/** Everything whose rim or highlight follows the pointer's light. */
+const LIT = '.panel, .lens, .glass-btn, [data-reach], [data-scrolling]'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 interface Lens {
@@ -192,8 +194,11 @@ export function startLiquidGlass() {
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      root.style.setProperty('--lx', `${x}px`)
-      root.style.setProperty('--ly', `${y}px`)
+      // On each piece of glass, not the page: see --lx in index.css.
+      for (const el of document.querySelectorAll<HTMLElement>(LIT)) {
+        el.style.setProperty('--lx', `${x}px`)
+        el.style.setProperty('--ly', `${y}px`)
+      }
     })
   }
   window.addEventListener('pointermove', onPointer, { passive: true })

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { formatTime } from '../lib/format'
 import { t } from '../lib/i18n'
 
+/** The part of the wave already played, with a soft edge at the playhead. */
+const PLAYED_MASK = 'linear-gradient(90deg, #000 calc(var(--wave-p) - 8px), transparent calc(var(--wave-p) + 1px))'
 /** About one bar per 6.5 px (2 px gaps included), between 24 and 84 bars. */
 const barsFor = (width: number) => Math.max(24, Math.min(84, Math.round(width / 6.5)))
 
@@ -114,6 +116,22 @@ export function WaveProgress({
     seekTo(keys[e.key])
   }
 
+  /**
+   * The playhead and the pointer, given to each part that uses them (not to the whole wave: the bars inside
+   * would then be restyled on every frame the playhead moves, which made the app slow to respond). No
+   * gliding between updates either: it would keep the browser redrawing all the time, for a step of about
+   * one pixel.
+   */
+  const vars = {
+    '--wave-p': `${played * 100}%`,
+    '--wave-h': `${(preview ?? 0) * 100}%`,
+  } as CSSProperties
+  // The bars' outline, for cutting the sheen to their shape (as wide as each bar plus its gap: close enough).
+  const sheenMask = `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${bars.length} 100' preserveAspectRatio='none'>${bars
+      .map((v, i) => `<rect x='${i}' y='${50 - v * 50}' width='1' height='${v * 100}'/>`)
+      .join('')}</svg>`,
+  )}")`
   // One gradient across the whole wave; each bar shows its own slice of it.
   const slice = (i: number) => `${(i / (count - 1)) * 100}% 0 / ${count * 100}% 100%`
   /** One layer of the wave; every layer has the same bars, only colour and mask differ. */
@@ -163,18 +181,7 @@ export function WaveProgress({
       onPointerCancel={() => setDrag(null)}
       className="group relative h-9 min-w-0 flex-1 cursor-pointer touch-none rounded-lg outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <div
-        ref={ref}
-        className="relative h-full"
-        style={
-          {
-            '--wave-p': `${played * 100}%`,
-            '--wave-h': `${(preview ?? 0) * 100}%`,
-            // Follows the song smoothly; follows the pointer exactly while dragging.
-            transition: drag !== null ? 'none' : '--wave-p 0.3s linear',
-          } as CSSProperties
-        }
-      >
+      <div ref={ref} className="relative h-full">
         {/* Not played yet: soft charcoal, a touch brighter under the pointer; pulses while loading. */}
         {layer(
           'rest',
@@ -186,31 +193,45 @@ export function WaveProgress({
         {preview !== null &&
           preview > played &&
           layer('preview', 'bg-[rgb(255_240_225/0.4)]', '', {
+            ...vars,
             maskImage:
               'linear-gradient(90deg, transparent var(--wave-p), #000 var(--wave-p), #000 var(--wave-h), transparent var(--wave-h))',
           })}
 
-        {/* Played: amber → sunset with a soft edge, and a slow sheen sweeping across while the song plays. */}
-        {layer(
-          'played',
-          '',
-          playing ? 'wave-shine' : '',
-          { maskImage: 'linear-gradient(90deg, #000 calc(var(--wave-p) - 8px), transparent calc(var(--wave-p) + 1px))' },
-          (i) => ({
-            background: `linear-gradient(100deg, transparent calc(var(--shine) - 7%), rgb(255 248 235 / 0.6) var(--shine), transparent calc(var(--shine) + 7%)) ${slice(i)}, linear-gradient(90deg, #ffc35a, var(--color-accent) 45%, var(--color-accent-2)) ${slice(i)}`,
-          }),
+        {/* Played: amber → sunset with a soft edge. */}
+        {layer('played', '', '', { ...vars, maskImage: PLAYED_MASK }, (i) => ({
+          background: `linear-gradient(90deg, #ffc35a, var(--color-accent) 45%, var(--color-accent-2)) ${slice(i)}`,
+        }))}
+
+        {/* …and a slow sheen sweeping across it while the song plays, cut to the bars' shape. */}
+        {playing && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+            style={{
+              ...vars,
+              maskImage: `${sheenMask}, ${PLAYED_MASK}`,
+              maskSize: '100% 100%',
+              maskRepeat: 'no-repeat',
+              maskComposite: 'intersect',
+              WebkitMaskComposite: 'source-in',
+            }}
+          >
+            <div className="wave-sheen" />
+          </div>
         )}
 
         {/* A light that follows the pointer. */}
         {hover !== null &&
-          layer('spot', 'bg-white/40', '', { maskImage: 'radial-gradient(44px 140% at var(--wave-h) 50%, #000, transparent)' })}
+          layer('spot', 'bg-white/40', '', { ...vars, maskImage: 'radial-gradient(44px 140% at var(--wave-h) 50%, #000, transparent)' })}
 
         {/* Seek handle: small and quiet at rest, larger under the pointer, brightest while dragging. */}
         {duration > 0 && (
           <span
             aria-hidden
             data-drag={drag !== null || undefined}
-            className={`wave-knob pointer-events-none absolute top-1/2 left-[var(--wave-p)] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white transition-[scale,box-shadow] duration-200 ${
+            style={{ ...vars, transition: 'scale 0.2s, box-shadow 0.2s' }}
+            className={`wave-knob pointer-events-none absolute top-1/2 left-[var(--wave-p)] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ${
               drag !== null
                 ? 'scale-125 shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-accent)_35%,transparent),0_0_16px_3px_color-mix(in_srgb,var(--color-accent)_60%,transparent)]'
                 : 'scale-75 shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_25%,transparent),0_0_10px_1px_color-mix(in_srgb,var(--color-accent)_40%,transparent)] group-hover:scale-110 group-focus-visible:scale-110'
@@ -223,6 +244,7 @@ export function WaveProgress({
         {preview !== null && duration > 0 && (
           <span
             aria-hidden
+            style={vars}
             className={`tooltip-in pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 rounded-lg bg-popover/85 px-2 py-1 text-xs font-semibold text-white tabular-nums shadow-[0_8px_24px_-8px_rgba(0,0,0,0.9)] ring-1 ring-white/15 backdrop-blur-md ${
               preview > 0.82 ? 'right-[calc(100%-var(--wave-h)+12px)]' : 'left-[calc(var(--wave-h)+12px)]'
             }`}
