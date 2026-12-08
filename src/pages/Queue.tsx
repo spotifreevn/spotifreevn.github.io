@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Cover } from '../components/Cover'
 import { Equalizer } from '../components/TrackList'
+import { JamStartButton } from '../components/Jam'
 import { formatTime } from '../lib/format'
 import { usePlayer, useProgress } from '../store/player'
 import { useDuration, useTrack } from '../store/tracks'
@@ -23,7 +24,10 @@ export default function Queue() {
 
   return (
     <div className="px-6 pt-20 pb-10">
-      <h1 className="mb-8 text-2xl font-bold">{t('Danh sách chờ')}</h1>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{t('Danh sách chờ')}</h1>
+        {currentId && <JamStartButton />}
+      </div>
 
       {!currentId ? (
         <div className="mt-20 text-center">

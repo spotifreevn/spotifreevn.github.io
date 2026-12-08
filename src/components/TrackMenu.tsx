@@ -8,6 +8,7 @@ import { playSimilar, usePlayer } from '../store/player'
 import { useIsMobile } from '../lib/platform'
 import { toast } from '../store/ui'
 import { shareLink, trackLink } from './LibraryMenu'
+import { addToJam, useJam } from '../lib/jam'
 import type { Track } from '../types'
 import { viError } from '../lib/errors'
 import { t } from '../lib/i18n'
@@ -42,6 +43,7 @@ export function TrackMenu({
   const collabs = useSocial((s) => s.collabs)
   const liked = useLibrary((s) => s.liked.some((l) => l.id === track.id))
   const lib = useLibrary.getState()
+  const jamOn = useJam((s) => !!s.id) && !track.local
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -131,11 +133,12 @@ export function TrackMenu({
             </Item>
             <Item
               onClick={act(() => {
+                if (useJam.getState().id) return addToJam(track.id)
                 usePlayer.getState().addToQueue(track.id)
                 toast(t('Đã thêm vào hàng đợi'))
               })}
             >
-              {t('Thêm vào hàng đợi')}
+              {jamOn ? t('Thêm vào Jam') : t('Thêm vào hàng đợi')}
             </Item>
             {!track.local && track.src && <Item onClick={act(() => playSimilar(track.id))}>{t('Phát nhạc tương tự')}</Item>}
             <div className="my-1 h-px bg-white/10" />

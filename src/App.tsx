@@ -32,6 +32,8 @@ import Queue from './pages/Queue'
 import LyricsPage from './pages/Lyrics'
 import TrackPage from './pages/Track'
 import QuizPage from './pages/Quiz'
+import { JamBar, JamPage } from './components/Jam'
+import { resumeJam } from './lib/jam'
 import { SharedPlaylistPage, UserPage } from './pages/Social'
 import WrappedPage from './pages/Wrapped'
 import Search from './pages/Search'
@@ -110,6 +112,11 @@ export default function App() {
 
   useKeyboardShortcuts()
 
+  // A Jam this tab was in before a reload: back into it.
+  useEffect(() => {
+    if (ready && user) resumeJam()
+  }, [ready, user])
+
   if (pathname === '/login' || pathname === '/signup' || pathname === '/reset-password') {
     return (
       <Suspense fallback={null}>
@@ -159,6 +166,7 @@ export default function App() {
                 <Route path="/album/:id" element={<AlbumPage />} />
                 <Route path="/track/:id" element={<TrackPage />} />
                 <Route path="/quiz" element={<QuizPage />} />
+                <Route path="/jam/:id" element={<JamPage />} />
                 <Route path="/artist/:id" element={<ArtistPage />} />
                 <Route path="/playlist/:id" element={<PlaylistPage />} />
                 <Route path="/folder/:id" element={<FolderPage />} />
@@ -186,6 +194,7 @@ export default function App() {
             </div>
           </main>
           <TopBar />
+          <JamBar />
         </div>
         {!mobile && !guest && showNowPlaying && hasTrack && <NowPlayingPanel />}
       </div>

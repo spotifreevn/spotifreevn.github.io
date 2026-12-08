@@ -47,6 +47,7 @@
   "dependencies": {
     "@capacitor/core": "^9.1.0",
     "@fontsource/be-vietnam-pro": "^5.3.0",
+    "@supabase/realtime-js": "2.120.0",
     "@supabase/supabase-js": "^2.120.0",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.87.0",
