@@ -443,6 +443,9 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
             <Library size={20} className={wide ? 'hidden' : ''} />
             <span className={textCls}>{t('Thư viện')}</span>
           </button>
+        ) : expanded ? (
+          // The Library page: this is the page title.
+          <h1 className="text-2xl leading-[1.25] font-bold tracking-[-0.01em]">{t('Thư viện')}</h1>
         ) : (
           <span className="flex items-center gap-2 text-[15px] font-bold text-white/90">
             <Library size={20} className={wide ? 'hidden' : ''} />
@@ -558,7 +561,8 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         </NavLink>
       </div>
 
-      {!isElectron && (
+      {/* The Library page has the same link in its footer. */}
+      {!isElectron && !expanded && (
         <a
           href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest/download/Spotifree-Setup.exe"
           download="Spotifree-Setup.exe"

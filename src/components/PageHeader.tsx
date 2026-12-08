@@ -67,7 +67,8 @@ export function PageHeader({
           aria-hidden
           className="lg-fade-b lg-fade-l backdrop-in absolute inset-0 -z-10 h-full w-full object-cover md:left-auto md:aspect-square md:w-auto md:[mask-image:linear-gradient(90deg,transparent,#000_55%)]"
         />
-        <div className="lg-fade-b absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/10 to-black/35" />
+        {/* Darker under the text, so busy artwork (lettering, faces) never fights the title and details. */}
+        <div className="lg-fade-b absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/30 via-45% to-black/35" />
         <div className="lg-fade-b absolute inset-0 -z-10 hidden bg-gradient-to-r from-black/35 via-transparent to-transparent md:block" />
         <div className="fade-up w-full px-4 pt-28 pb-7 md:max-w-[min(72%,900px)] md:px-7 md:pb-8">
           {badge}

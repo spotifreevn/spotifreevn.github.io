@@ -2,7 +2,7 @@ import { MicVocal, Minimize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, S
 import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useCoverColor } from '../lib/color'
-import { usePlayer, useProgress } from '../store/player'
+import { usePlayer, useProgress, useUpNext } from '../store/player'
 import { isElectron } from '../lib/platform'
 import { useDuration, useTrack } from '../store/tracks'
 import { toast, useUi } from '../store/ui'
@@ -286,31 +286,56 @@ export function FullscreenView() {
 
       <div {...rise(220)}>
         <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} />
-        <div className="mt-4 flex items-center justify-center gap-10">
-          <button aria-label={t('Trộn bài')} onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white/80 hover:text-white'}>
-            <Shuffle size={26} />
-          </button>
-          <button aria-label={t('Trước')} onClick={prev} className="text-white/90 hover:text-white">
-            <SkipBack size={34} fill="currentColor" />
-          </button>
-          <button
-            aria-label={isPlaying ? t('Tạm dừng') : t('Phát')}
-            onClick={toggle}
-            className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
-          >
-            {isPlaying ? <Pause size={34} fill="currentColor" /> : <Play size={34} fill="currentColor" className="ml-1" />}
-          </button>
-          <button aria-label={t('Tiếp')} onClick={() => next()} className="text-white/90 hover:text-white">
-            <SkipForward size={34} fill="currentColor" />
-          </button>
-          <button
-            aria-label={t('Lặp lại')}
-            onClick={cycleRepeat}
-            className={repeat !== 'off' ? 'text-accent' : 'text-white/80 hover:text-white'}
-          >
-            {repeat === 'one' ? <Repeat1 size={26} /> : <Repeat size={26} />}
-          </button>
+        {/* Controls in the middle; what plays next on the right, on wide screens. */}
+        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-6">
+          <div />
+          <div className="flex items-center justify-center gap-10">
+            <button
+              aria-label={t('Trộn bài')}
+              onClick={toggleShuffle}
+              className={shuffle ? 'text-accent' : 'text-white/80 hover:text-white'}
+            >
+              <Shuffle size={26} />
+            </button>
+            <button aria-label={t('Trước')} onClick={prev} className="text-white/90 hover:text-white">
+              <SkipBack size={34} fill="currentColor" />
+            </button>
+            <button
+              aria-label={isPlaying ? t('Tạm dừng') : t('Phát')}
+              onClick={toggle}
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
+            >
+              {isPlaying ? <Pause size={34} fill="currentColor" /> : <Play size={34} fill="currentColor" className="ml-1" />}
+            </button>
+            <button aria-label={t('Tiếp')} onClick={() => next()} className="text-white/90 hover:text-white">
+              <SkipForward size={34} fill="currentColor" />
+            </button>
+            <button
+              aria-label={t('Lặp lại')}
+              onClick={cycleRepeat}
+              className={repeat !== 'off' ? 'text-accent' : 'text-white/80 hover:text-white'}
+            >
+              {repeat === 'one' ? <Repeat1 size={26} /> : <Repeat size={26} />}
+            </button>
+          </div>
+          <UpNextCard />
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** "Tiếp theo" in the full-screen view: the song after this one, so the next track never comes as a surprise. */
+function UpNextCard() {
+  const next = useTrack(useUpNext())
+  if (!next) return <div />
+  return (
+    <div className="glass-soft hidden max-w-[300px] min-w-0 items-center gap-3 justify-self-end rounded-2xl bg-black/25 p-2 pr-4 lg:flex">
+      <Cover spec={next.cover} className="h-11 w-11 shrink-0 rounded-lg" />
+      <div className="min-w-0 text-left">
+        <div className="text-[11px] font-bold tracking-[0.14em] text-white/55 uppercase">{t('Tiếp theo')}</div>
+        <div className="truncate text-sm font-semibold">{next.title}</div>
+        <div className="truncate text-xs text-white/60">{artistNames(next)}</div>
       </div>
     </div>
   )

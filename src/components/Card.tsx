@@ -57,7 +57,7 @@ export function Shelf({
       <div className="mb-3 flex items-end justify-between gap-4 px-4 md:px-7">
         <div className="min-w-0">
           {subtitle && <div className="mb-1 truncate text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">{subtitle}</div>}
-          <h2 className="truncate text-[22px] font-extrabold tracking-[-0.01em] md:text-[26px]">
+          <h2 className="line-clamp-2 text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em] text-balance md:text-[26px]">
             {to ? (
               <Link to={to} className="transition hover:text-accent">
                 {title}
