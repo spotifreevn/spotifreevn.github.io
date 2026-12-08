@@ -1,5 +1,6 @@
 import { locale, t } from '../lib/i18n'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { ArtistStage } from '../components/ArtistStage'
 import { Chip, ContextCard, GenreTile, HeroBanner, QuickTile, Shelf } from '../components/Card'
 import { LIKED_CONTEXT, useResolveContext, type ResolvedContext } from '../components/contexts'
 import {
@@ -8,9 +9,7 @@ import {
   ccGenres,
   featuredAlbums,
   featuredArtists,
-  genreById,
   latestAlbums,
-  tracksByArtist,
   tracksByGenre,
   vnGenres,
   wellKnownOnly,
@@ -37,7 +36,11 @@ export default function Home() {
   // Every artist with songs, in today's order: newest releases first in line (see catalog).
   const artistsToday = featuredArtists
   // Spotlight: an uploaded artist, or a free album while nothing has been uploaded yet.
-  const hero = artistsToday[0]
+  // The stage takes turns between the first few; the page's colour follows whoever is on it.
+  const stageArtists = artistsToday.slice(0, 5)
+  const [pickedIndex, setStageIndex] = useState(0)
+  const stageIndex = Math.min(pickedIndex, Math.max(0, stageArtists.length - 1))
+  const hero = stageArtists[stageIndex]
   const heroAlbum = hero ? undefined : featuredAlbums[dayIndex % Math.max(1, featuredAlbums.length)]
   const heroColor = useCoverColor(hero?.cover ?? heroAlbum?.cover)
   useHeaderColor(heroColor)
@@ -50,7 +53,7 @@ export default function Home() {
       LIKED_CONTEXT,
       ...recent,
       ...playlists.map((p) => ({ type: 'playlist' as const, id: p.id, name: p.name })),
-      ...artistsToday.slice(1, 9).map((a) => artistCtx(a.id, a.name)),
+      ...artistsToday.slice(5, 13).map((a) => artistCtx(a.id, a.name)),
       ...featuredAlbums.slice(0, 8).map((a) => albumCtx(a.id, a.title)),
     ]
     return all
@@ -98,13 +101,7 @@ export default function Home() {
         {heroItem && (hero || heroAlbum) && (
           <div className="fade-up mb-9" style={{ animationDelay: '60ms' }}>
             {hero ? (
-              <HeroBanner
-                item={heroItem}
-                cover={hero.cover}
-                eyebrow={t('Nghệ sĩ nổi bật')}
-                description={t('{0} • {1} bài hát', genreById[hero.genre]?.name, tracksByArtist(hero.id).length)}
-                moreLabel={t('Xem nghệ sĩ')}
-              />
+              <ArtistStage artists={stageArtists} index={stageIndex} onIndex={setStageIndex} />
             ) : (
               <HeroBanner
                 item={heroItem}

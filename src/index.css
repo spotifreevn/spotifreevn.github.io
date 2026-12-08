@@ -1431,6 +1431,267 @@ html[data-motion='reduce'] .fs-disc-spin {
     transition: none !important;
   }
 }
+/* ---- Home: the artist stage ----
+   The featured artist stands in an arch with a double rim; their record waits behind it and slides
+   out and turns while they play; their name drifts, huge and hollow, behind everything; a beam of
+   light sways over them. The ring round their little face counts down to the next artist. */
+.stage-light {
+  position: absolute;
+  inset: -30% -10% auto auto;
+  width: 70%;
+  height: 160%;
+  z-index: -5;
+  pointer-events: none;
+  background: radial-gradient(38% 55% at 62% 0%, rgb(255 236 200 / 0.16), transparent 70%);
+  transform-origin: 62% 0%;
+  animation: stage-sway 11s ease-in-out infinite alternate;
+}
+@keyframes stage-sway {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+.stage-marquee {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.stage-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: stage-marquee 70s linear infinite;
+}
+.stage-marquee-text {
+  white-space: pre;
+  font-size: clamp(96px, 15vw, 230px);
+  line-height: 1.25;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.11);
+}
+@keyframes stage-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.stage-ring {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: stage-ring linear forwards;
+}
+.stage[data-still] .stage-ring {
+  animation-play-state: paused;
+}
+@keyframes stage-ring {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.stage-in {
+  animation: stage-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.stage-live {
+  animation: stage-live 1.4s ease-in-out infinite;
+}
+@keyframes stage-live {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 0%, transparent);
+    transform: scale(1.3);
+  }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 60%, transparent);
+  }
+}
+/* Layout follows the card's own width (the Now Playing panel can narrow it on a wide screen).
+   Narrow: the faces stand in a column beside the arch, the words run full width below.
+   Wide: the words on the left, the arch on the right, the faces above the name. */
+.stage-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'faces arch'
+    'top top'
+    'actions actions'
+    'songs songs';
+  gap: 18px 12px;
+  padding: 20px;
+}
+.stage-faces {
+  grid-area: faces;
+  flex-direction: column;
+  justify-content: center;
+}
+.stage-top {
+  grid-area: top;
+}
+.stage-actions {
+  grid-area: actions;
+}
+.stage-songs {
+  grid-area: songs;
+}
+.stage-arch-cell {
+  grid-area: arch;
+  justify-content: center;
+  align-items: center;
+  padding: 10px 10px 10px 0;
+}
+.stage-arch {
+  --w: clamp(120px, 40cqi, 176px);
+  width: var(--w);
+  height: calc(var(--w) * 1.32);
+  margin-left: calc(var(--w) * 0.3);
+}
+@container (min-width: 28rem) {
+  .stage-grid {
+    padding: 28px;
+  }
+}
+@container (min-width: 42rem) {
+  .stage-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'faces arch'
+      'top arch'
+      'actions arch'
+      'songs arch';
+    grid-template-rows: auto 1fr auto auto;
+    gap: 20px 32px;
+    padding: 40px;
+  }
+  .stage-faces {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+  .stage-top {
+    align-self: end;
+  }
+  .stage-arch-cell {
+    justify-content: flex-end;
+    padding: 10px;
+  }
+  .stage-arch {
+    --w: clamp(190px, 27cqi, 290px);
+    margin-left: calc(var(--w) * 0.42);
+  }
+}
+.stage-arch-rim,
+.stage-arch-rim::after {
+  position: absolute;
+  inset: -9px;
+  border-radius: 9999px 9999px 34px 34px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+  pointer-events: none;
+}
+.stage-arch-rim::after {
+  content: '';
+  inset: -9px;
+  border-radius: 9999px 9999px 42px 42px;
+  border-color: rgb(255 255 255 / 0.12);
+}
+.stage-photo {
+  box-shadow: 0 30px 60px -24px rgb(0 0 0 / 0.75);
+  animation: stage-photo 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* A touch larger than the frame, so no sliver of the placeholder shows at the rounded edges. */
+.stage-photo img {
+  transform: scale(1.02);
+  animation: stage-zoom 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes stage-photo {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes stage-zoom {
+  from {
+    transform: scale(1.1);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+.stage-disc {
+  position: absolute;
+  left: 0;
+  top: calc(var(--w) * 0.36);
+  width: calc(var(--w) * 0.86);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.55);
+  transform: translateX(-26%);
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.stage-arch[data-playing] .stage-disc {
+  transform: translateX(-46%) rotate(0deg);
+}
+.stage-disc-spin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      transparent 0 19%,
+      rgb(255 255 255 / 0.06) 19.5% 20%,
+      transparent 20.5% 47%,
+      rgb(255 255 255 / 0.05) 47.5% 48%,
+      transparent 48.5%
+    ),
+    repeating-radial-gradient(circle, #101010 0 1.5px, #1b1b1b 1.5px 3px);
+  animation: fs-spin 4.5s linear infinite paused;
+}
+.stage-arch[data-playing] .stage-disc-spin {
+  animation-play-state: running;
+}
+.stage-disc-spin::after {
+  content: '';
+  position: absolute;
+  width: 4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0a0a0a;
+}
+.stage-disc::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 14%,
+    rgb(255 255 255 / 0.1) 20%,
+    transparent 27% 62%,
+    rgb(255 255 255 / 0.07) 68%,
+    transparent 75%
+  );
+}
+html[data-motion='reduce']
+  :is(.stage-light, .stage-marquee-track, .stage-in, .stage-live, .stage-photo, .stage-photo img, .stage-disc, .stage-disc-spin) {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.stage-light, .stage-marquee-track, .stage-in, .stage-live, .stage-photo, .stage-photo img, .stage-disc, .stage-disc-spin) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* The lyrics fade out at the top and bottom of their column, without a scrollbar. */
 .fs-lyrics {
   scrollbar-width: none;
