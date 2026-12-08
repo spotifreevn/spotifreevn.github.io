@@ -88,6 +88,10 @@ Không có Mac thì có thể:
 - Cân bằng âm lượng (Cài đặt → Phát nhạc): bài thu âm to được giảm cho đều với bài khác. Cần bài đã được phân tích
   (Studio → Phân tích nhạc; bài phân tích trước đây được phân tích lại để đo độ to)
 - Phát nhạc tương tự: từ menu của bài hát, hoặc menu "…" ở trang nghệ sĩ; chỉ dùng nhạc có trên Spotifree
+- Hồ sơ công khai (Hồ sơ → Hồ sơ công khai, mặc định tắt): người khác tìm thấy (Tìm kiếm → Người nghe), theo dõi
+  được bạn; chỉ hiện tên, không bao giờ hiện email
+- Chia sẻ danh sách phát (menu "…" → Chia sẻ): đăng lên hồ sơ, sao chép liên kết (ai có liên kết cũng xem và phát
+  được), mời cộng tác (ai mở lời mời và tham gia thì cùng thêm / xóa bài), ngừng chia sẻ. Bài từ máy không được chia sẻ
 
 ### Phím tắt (máy tính)
 
@@ -103,7 +107,8 @@ Không có Mac thì có thể:
 ```
 supabase/setup.sql     Bảng dữ liệu, kho file và quyền (chạy một lần trên Supabase)
 supabase/stats.sql     Studio → Thống kê, sửa / xóa tài khoản (chạy sau setup.sql)
-supabase/features.sql  Tính năng cho người nghe: tự xóa tài khoản, quên mật khẩu, lời bài hát… (chạy sau stats.sql)
+supabase/features.sql  Tính năng cho người nghe: tự xóa tài khoản, quên mật khẩu, lời bài hát, hồ sơ công khai,
+                       chia sẻ và cộng tác danh sách phát… (chạy sau stats.sql)
 src/
   pages/Admin.tsx      Trang quản trị: đăng nhập, thêm bài hát, thêm album
   pages/Auth.tsx       Đăng nhập / đăng ký thành viên

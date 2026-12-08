@@ -31,6 +31,7 @@ import { confirmDialog } from '../components/ConfirmDialog'
 import { LIKED_CONTEXT, useResolveContext, type ResolvedContext } from '../components/contexts'
 import { DisplayControls, PlaybackControls, ShortcutList, Toggle } from '../components/DisplaySettings'
 import { LATEST_UPDATE, markUpdatesSeen, UPDATES } from '../data/updates'
+import { MySocial } from './Social'
 import { supabase } from '../lib/supabase'
 import { authMessage, deleteMyAccount, displayName, signOut, useAuth } from '../store/auth'
 import { useLibrary } from '../store/library'
@@ -170,6 +171,7 @@ export function ProfilePage() {
           <History size={16} /> Nghe gần đây
         </Link>
       </div>
+      <MySocial />
       {recentItems.length > 0 && (
         <Shelf title="Nghe gần đây" subtitle="Chỉ mình bạn thấy" to="/recent">
           {recentItems.map((i) => (

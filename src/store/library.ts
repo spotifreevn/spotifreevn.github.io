@@ -34,6 +34,12 @@ interface LibraryState {
   togglePin: (key: LibraryKey) => boolean
 }
 
+/** Told when songs are added to / removed from a playlist (shared collaborative playlists send just that change). */
+let editHook: ((playlistId: string, added: string[], removed: string[]) => void) | null = null
+export const onPlaylistEdit = (fn: typeof editHook) => {
+  editHook = fn
+}
+
 const toggleIn = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [id, ...list])
 const newId = (prefix: string) => prefix + Math.random().toString(36).slice(2, 10)
 const without = <T extends Record<string, unknown>>(o: T, key: string) => {
@@ -75,15 +81,12 @@ export const useLibrary = create<LibraryState>()(
         set((s) => ({
           playlists: [playlist, ...s.playlists],
           addedAt: { ...s.addedAt, [`playlist:${id}`]: Date.now() },
-          folders: folderId
-            ? s.folders.map((f) => (f.id === folderId ? { ...f, playlistIds: [id, ...f.playlistIds] } : f))
-            : s.folders,
+          folders: folderId ? s.folders.map((f) => (f.id === folderId ? { ...f, playlistIds: [id, ...f.playlistIds] } : f)) : s.folders,
         }))
         return id
       },
 
-      updatePlaylist: (id, patch) =>
-        set((s) => ({ playlists: s.playlists.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      updatePlaylist: (id, patch) => set((s) => ({ playlists: s.playlists.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
 
       deletePlaylist: (id) =>
         set((s) => ({
@@ -94,12 +97,14 @@ export const useLibrary = create<LibraryState>()(
           addedAt: without(s.addedAt, `playlist:${id}`),
         })),
 
-      addToPlaylist: (playlistId, trackId) =>
+      addToPlaylist: (playlistId, trackId) => {
         set((s) => ({
           playlists: s.playlists.map((p) =>
             p.id === playlistId ? { ...p, tracks: [...p.tracks, { id: trackId, addedAt: Date.now() }] } : p,
           ),
-        })),
+        }))
+        editHook?.(playlistId, [trackId], [])
+      },
 
       addManyToPlaylist: (playlistId, trackIds) => {
         const p = get().playlists.find((x) => x.id === playlistId)
@@ -112,15 +117,17 @@ export const useLibrary = create<LibraryState>()(
             x.id === playlistId ? { ...x, tracks: [...x.tracks, ...fresh.map((id) => ({ id, addedAt: now }))] } : x,
           ),
         }))
+        if (fresh.length) editHook?.(playlistId, fresh, [])
         return fresh.length
       },
 
-      removeFromPlaylist: (playlistId, index) =>
+      removeFromPlaylist: (playlistId, index) => {
+        const gone = get().playlists.find((p) => p.id === playlistId)?.tracks[index]?.id
         set((s) => ({
-          playlists: s.playlists.map((p) =>
-            p.id === playlistId ? { ...p, tracks: p.tracks.filter((_, i) => i !== index) } : p,
-          ),
-        })),
+          playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, tracks: p.tracks.filter((_, i) => i !== index) } : p)),
+        }))
+        if (gone) editHook?.(playlistId, [], [gone])
+      },
 
       toggleSaveAlbum: (albumId) => {
         const had = get().savedAlbums.includes(albumId)

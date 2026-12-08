@@ -1,4 +1,4 @@
--- Spotifree: listener features (deleting your own account, "Quên mật khẩu", lyrics).
+-- Spotifree: listener features (deleting your own account, "Quên mật khẩu", lyrics, profiles, shared playlists).
 -- Run in Supabase → SQL Editor after setup.sql and stats.sql. Safe to run again.
 --
 -- Only adds things: tables and functions. Existing data is never deleted or changed.
@@ -99,3 +99,211 @@ create policy "song_lyrics: public read" on public.song_lyrics for select using 
 drop policy if exists "song_lyrics: admin write" on public.song_lyrics;
 create policy "song_lyrics: admin write" on public.song_lyrics
   for all using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- Hồ sơ công khai, theo dõi người nghe ----------
+-- A listener's profile is private until they turn on "Hồ sơ công khai" (a row here with public = true).
+-- Only the name chosen is shown: never the email.
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users on delete cascade,
+  name text not null check (char_length(btrim(name)) between 1 and 60),
+  public boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+drop policy if exists "profiles: own row" on public.profiles;
+create policy "profiles: own row" on public.profiles for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create table if not exists public.follows (
+  follower uuid not null references auth.users on delete cascade,
+  followee uuid not null references auth.users on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower, followee),
+  check (follower <> followee)
+);
+create index if not exists follows_followee on public.follows (followee);
+alter table public.follows enable row level security;
+-- Your own follows only; counts and lists of others go through the functions below.
+drop policy if exists "follows: own rows" on public.follows;
+create policy "follows: own rows" on public.follows for select to authenticated using (follower = auth.uid());
+-- profiles' own rule hides other rows from the follower, so the check reads them as the database owner.
+create or replace function public.is_public_profile(u uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles p where p.user_id = u and p.public)
+$$;
+revoke all on function public.is_public_profile(uuid) from public;
+grant execute on function public.is_public_profile(uuid) to anon, authenticated;
+drop policy if exists "follows: follow public profiles" on public.follows;
+create policy "follows: follow public profiles" on public.follows for insert to authenticated
+  with check (follower = auth.uid() and public.is_public_profile(followee));
+drop policy if exists "follows: unfollow" on public.follows;
+create policy "follows: unfollow" on public.follows for delete to authenticated using (follower = auth.uid());
+
+-- ---------- Danh sách phát công khai và cộng tác ----------
+-- A copy of a playlist from the owner's library, readable by anyone with the link. "public" also shows it on
+-- the owner's profile. Collaborative ones are edited by everyone who joined with the invite link.
+create table if not exists public.shared_playlists (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users on delete cascade,
+  local_id text not null check (char_length(local_id) <= 40),
+  name text not null check (char_length(btrim(name)) between 1 and 100),
+  description text not null default '' check (char_length(description) <= 300),
+  tracks text[] not null default '{}' check (cardinality(tracks) <= 2000),
+  public boolean not null default true,
+  collaborative boolean not null default false,
+  invite text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner, local_id)
+);
+alter table public.shared_playlists enable row level security;
+-- The owner reads and writes their rows directly; everyone else goes through the functions below.
+drop policy if exists "shared_playlists: owner" on public.shared_playlists;
+create policy "shared_playlists: owner" on public.shared_playlists for all to authenticated
+  using (owner = auth.uid()) with check (owner = auth.uid());
+
+create table if not exists public.playlist_members (
+  playlist uuid not null references public.shared_playlists on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (playlist, user_id)
+);
+alter table public.playlist_members enable row level security; -- functions only
+
+create or replace function public.profile_name(u uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select p.name from public.profiles p where p.user_id = u and p.public), 'Người nghe')
+$$;
+revoke all on function public.profile_name(uuid) from public;
+
+-- A shared playlist by its link. The invite code only for its owner.
+create or replace function public.get_shared_playlist(pid uuid)
+returns table (id uuid, owner uuid, owner_name text, owner_public boolean, name text, description text, tracks text[],
+               public boolean, collaborative boolean, is_owner boolean, is_member boolean, members int, invite text, updated_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.owner, public.profile_name(s.owner),
+         exists (select 1 from public.profiles p where p.user_id = s.owner and p.public),
+         s.name, s.description, s.tracks, s.public, s.collaborative,
+         s.owner = auth.uid(),
+         exists (select 1 from public.playlist_members m where m.playlist = s.id and m.user_id = auth.uid()),
+         (select count(*)::int from public.playlist_members m where m.playlist = s.id),
+         case when s.owner = auth.uid() then s.invite end,
+         s.updated_at
+  from public.shared_playlists s where s.id = pid
+$$;
+revoke all on function public.get_shared_playlist(uuid) from public;
+grant execute on function public.get_shared_playlist(uuid) to anon, authenticated;
+
+-- Collaborative playlists you joined (for your library and "Thêm vào danh sách phát").
+create or replace function public.my_collab_playlists()
+returns table (id uuid, owner_name text, name text, tracks text[], joined_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select s.id, public.profile_name(s.owner), s.name, s.tracks, m.joined_at
+  from public.playlist_members m join public.shared_playlists s on s.id = m.playlist
+  where m.user_id = auth.uid() and s.collaborative
+  order by m.joined_at desc
+$$;
+revoke all on function public.my_collab_playlists() from public, anon;
+grant execute on function public.my_collab_playlists() to authenticated;
+
+create or replace function public.join_playlist(pid uuid, code text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s public.shared_playlists;
+begin
+  if auth.uid() is null then raise exception 'Bạn chưa đăng nhập'; end if;
+  select * into s from public.shared_playlists where id = pid;
+  if not found then raise exception 'Không tìm thấy danh sách phát'; end if;
+  if s.owner = auth.uid() then return; end if;
+  if not s.collaborative or s.invite is null or s.invite <> code then
+    raise exception 'Lời mời không còn hiệu lực';
+  end if;
+  if (select count(*) from public.playlist_members m where m.playlist = pid) >= 50 then
+    raise exception 'Danh sách phát đã đủ 50 người cộng tác';
+  end if;
+  insert into public.playlist_members (playlist, user_id) values (pid, auth.uid()) on conflict do nothing;
+end $$;
+revoke all on function public.join_playlist(uuid, text) from public, anon;
+grant execute on function public.join_playlist(uuid, text) to authenticated;
+
+create or replace function public.leave_playlist(pid uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from public.playlist_members where playlist = pid and user_id = auth.uid()
+$$;
+revoke all on function public.leave_playlist(uuid) from public, anon;
+grant execute on function public.leave_playlist(uuid) to authenticated;
+
+-- Add and remove songs in a collaborative playlist (its owner or a member). Changes are merged, not
+-- overwritten, so two people editing at once both keep their songs. Returns the songs after the change.
+create or replace function public.edit_collab_playlist(pid uuid, add_tracks text[] default '{}', remove_tracks text[] default '{}')
+returns text[]
+language plpgsql security definer set search_path = public as $$
+declare
+  s public.shared_playlists;
+  t text;
+  pos int;
+  result text[];
+begin
+  select * into s from public.shared_playlists where id = pid for update;
+  if not found then raise exception 'Không tìm thấy danh sách phát'; end if;
+  if not s.collaborative then raise exception 'Danh sách phát này không cho cộng tác'; end if;
+  if s.owner is distinct from auth.uid()
+     and not exists (select 1 from public.playlist_members m where m.playlist = pid and m.user_id = auth.uid()) then
+    raise exception 'Bạn không phải người cộng tác của danh sách phát này';
+  end if;
+  result := s.tracks;
+  foreach t in array coalesce(remove_tracks, '{}') loop
+    pos := array_position(result, t);
+    if pos is not null then result := result[1:pos - 1] || result[pos + 1:]; end if;
+  end loop;
+  foreach t in array coalesce(add_tracks, '{}') loop
+    if char_length(t) between 1 and 80 and not (t = any (result)) and not t like 'local-%' then result := result || t; end if;
+  end loop;
+  if cardinality(result) > 2000 then raise exception 'Danh sách phát tối đa 2000 bài'; end if;
+  update public.shared_playlists set tracks = result, updated_at = now() where id = pid;
+  return result;
+end $$;
+revoke all on function public.edit_collab_playlist(uuid, text[], text[]) from public, anon;
+grant execute on function public.edit_collab_playlist(uuid, text[], text[]) to authenticated;
+
+-- A listener's public profile: name, followers, following, their public playlists.
+create or replace function public.profile_view(u uuid)
+returns table (user_id uuid, name text, followers int, following int, i_follow boolean, playlists jsonb)
+language sql stable security definer set search_path = public as $$
+  select p.user_id, p.name,
+         (select count(*)::int from public.follows f join public.profiles q on q.user_id = f.follower and q.public where f.followee = p.user_id),
+         (select count(*)::int from public.follows f join public.profiles q on q.user_id = f.followee and q.public where f.follower = p.user_id),
+         exists (select 1 from public.follows f where f.follower = auth.uid() and f.followee = p.user_id),
+         coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'tracks', s.tracks, 'collaborative', s.collaborative)
+                                    order by s.updated_at desc)
+                   from public.shared_playlists s where s.owner = p.user_id and s.public), '[]'::jsonb)
+  from public.profiles p where p.user_id = u and (p.public or p.user_id = auth.uid())
+$$;
+revoke all on function public.profile_view(uuid) from public;
+grant execute on function public.profile_view(uuid) to anon, authenticated;
+
+-- Who follows a listener / who they follow (public profiles only).
+create or replace function public.profile_people(u uuid, which text)
+returns table (user_id uuid, name text)
+language sql stable security definer set search_path = public as $$
+  select q.user_id, q.name
+  from public.follows f
+  join public.profiles q on q.public and q.user_id = case when which = 'followers' then f.follower else f.followee end
+  where (case when which = 'followers' then f.followee else f.follower end) = u
+    and exists (select 1 from public.profiles p where p.user_id = u and (p.public or p.user_id = auth.uid()))
+  order by f.created_at desc
+  limit 200
+$$;
+revoke all on function public.profile_people(uuid, text) from public;
+grant execute on function public.profile_people(uuid, text) to anon, authenticated;
+
+-- Find listeners with a public profile by name (Tìm kiếm → Người nghe).
+create or replace function public.search_profiles(q text)
+returns table (user_id uuid, name text)
+language sql stable security definer set search_path = public as $$
+  select p.user_id, p.name from public.profiles p
+  where p.public and char_length(btrim(q)) >= 2 and p.name ilike '%' || replace(replace(btrim(q), '%', ''), '_', '') || '%'
+  order by char_length(p.name), p.name
+  limit 20
+$$;
+revoke all on function public.search_profiles(text) from public;
+grant execute on function public.search_profiles(text) to anon, authenticated;

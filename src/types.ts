@@ -100,7 +100,7 @@ export interface Folder {
 /** What a library row is: "playlist:<id>", "album:<id>", "artist:<id>", "folder:<id>" or "liked". */
 export type LibraryKey = string
 
-export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search' | 'similar'
+export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search' | 'similar' | 'shared'
 
 export interface PlayContext {
   type: ContextType

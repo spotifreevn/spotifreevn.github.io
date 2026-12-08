@@ -30,6 +30,7 @@ import NotFound from './pages/NotFound'
 import PlaylistPage from './pages/Playlist'
 import Queue from './pages/Queue'
 import LyricsPage from './pages/Lyrics'
+import { SharedPlaylistPage, UserPage } from './pages/Social'
 import Search from './pages/Search'
 import NotificationsPage from './pages/Notifications'
 import { AccountPage, CopyrightPage, HelpPage, ProfilePage, RecentPage, SettingsPage, UpdatesPage } from './pages/Me'
@@ -135,6 +136,8 @@ export default function App() {
                 <Route path="/lyrics" element={<LyricsPage />} />
                 <Route path="/library" element={<LibraryPage />} />
                 <Route path="/user/me" element={<ProfilePage />} />
+                <Route path="/user/:id" element={<UserPage />} />
+                <Route path="/shared/:id" element={<SharedPlaylistPage />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/recent" element={<RecentPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

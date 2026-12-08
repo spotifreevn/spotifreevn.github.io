@@ -32,6 +32,8 @@ interface Props {
   /** "Lượt nghe" column (uploaded songs). */
   showPlays?: boolean
   playlistId?: string
+  /** "Xóa khỏi danh sách phát này" for a list that isn't in your library (a collaborative playlist you joined). */
+  onRemove?: (row: TrackRow) => void
   /** Column headers and the "Sắp xếp" menu re-order the list (default: when the header shows). */
   sortable?: boolean
   /** The page already applied the chosen order (e.g. it sorts more songs than it shows). */
@@ -60,6 +62,7 @@ export function TrackList({
   showArtist = true,
   showPlays = false,
   playlistId,
+  onRemove,
   sortable = showHeader,
   presorted = false,
   defaultOrder = 'Mặc định',
@@ -165,7 +168,14 @@ export function TrackList({
             onMenu={() => setMenu({ x: 0, y: 0, track: row.track, playlistIndex: row.playlistIndex ?? i })}
           />
         ))}
-        {menu && <TrackMenu menu={menu} playlistId={playlistId} onClose={closeMenu} />}
+        {menu && (
+          <TrackMenu
+            menu={menu}
+            playlistId={playlistId}
+            onRemove={onRemove && (() => onRemove({ track: menu.track, playlistIndex: menu.playlistIndex }))}
+            onClose={closeMenu}
+          />
+        )}
       </div>
     )
   }
@@ -231,7 +241,14 @@ export function TrackList({
           onMenu={(x, y) => setMenu({ x, y, track: row.track, playlistIndex: row.playlistIndex ?? i })}
         />
       ))}
-      {menu && <TrackMenu menu={menu} playlistId={playlistId} onClose={closeMenu} />}
+      {menu && (
+        <TrackMenu
+          menu={menu}
+          playlistId={playlistId}
+          onRemove={onRemove && (() => onRemove({ track: menu.track, playlistIndex: menu.playlistIndex }))}
+          onClose={closeMenu}
+        />
+      )}
     </div>
   )
 }

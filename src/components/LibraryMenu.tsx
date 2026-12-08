@@ -6,6 +6,8 @@ import {
   FolderPlus,
   ListMusic,
   ListPlus,
+  Link2,
+  Link2Off,
   Pencil,
   Radio,
   Pin,
@@ -16,6 +18,7 @@ import {
   UserMinus,
   UserPlus,
   UserRound,
+  Users,
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router'
@@ -25,7 +28,9 @@ import { albumById, artistById } from '../data/catalog'
 import { blendName, leaveBlend, mixBlend, useBlends } from '../store/blends'
 import { useAuth } from '../store/auth'
 import { folderOf, useLibrary } from '../store/library'
-import { playArtistSimilar, usePlayer } from '../store/player'
+import { askToSignUp, playArtistSimilar, usePlayer } from '../store/player'
+import { invitePath, loadSocial, sharedPath, sharePlaylist, socialError, unsharePlaylist, useSocial } from '../store/social'
+import { supabase } from '../lib/supabase'
 import { getTrack } from '../store/tracks'
 import { toast, useUi } from '../store/ui'
 import type { LibraryKey } from '../types'
@@ -76,8 +81,102 @@ export function libraryTrackIds(key: LibraryKey): string[] {
                   const b = useBlends.getState().list.find((x) => x.id === id)
                   return b ? mixBlend(b).map((t) => t.id) : []
                 })()
-              : []
+              : type === 'collab'
+                ? (useSocial.getState().collabs.find((c) => c.id === id)?.tracks ?? [])
+                : []
   return ids.filter((x) => getTrack(x))
+}
+
+/** Run a sharing step: needs an account; errors become a toast. */
+const sharing = (run: () => Promise<unknown>) => async () => {
+  if (!useAuth.getState().user) return askToSignUp()
+  try {
+    await run()
+  } catch (e) {
+    toast((e as Error).message)
+  }
+}
+
+/** "Chia sẻ" for your playlist: on your profile, by link, with collaborators. */
+function shareItems(id: string, name: string): MenuItem[] {
+  const row = useSocial.getState().shared[id]
+  const link = async () => row ?? (await sharePlaylist(id))
+  return [
+    {
+      label: row?.public ? 'Gỡ khỏi hồ sơ' : 'Đăng lên hồ sơ',
+      icon: <UserRound size={18} />,
+      onSelect: sharing(async () => {
+        await sharePlaylist(id, { public: !row?.public })
+        toast(
+          row?.public
+            ? 'Đã gỡ khỏi hồ sơ của bạn'
+            : useSocial.getState().profile?.public
+              ? 'Đã đăng lên hồ sơ của bạn'
+              : 'Đã đăng lên hồ sơ. Bật "Hồ sơ công khai" ở trang Hồ sơ để người khác thấy.',
+        )
+      }),
+    },
+    {
+      label: 'Sao chép liên kết',
+      icon: <Link2 size={18} />,
+      onSelect: sharing(async () => {
+        const r = await link()
+        await shareLink(pageLink(sharedPath(r.id)), name)
+      }),
+    },
+    row?.collaborative
+      ? {
+          label: 'Sao chép lời mời cộng tác',
+          icon: <Users size={18} />,
+          onSelect: sharing(async () => {
+            await copy(pageLink(invitePath(row)), 'Đã sao chép lời mời: ai mở liên kết này có thể cùng thêm bài')
+          }),
+        }
+      : {
+          label: 'Mời cộng tác',
+          icon: <Users size={18} />,
+          onSelect: sharing(async () => {
+            const r = await sharePlaylist(id, { collaborative: true })
+            await copy(pageLink(invitePath(r)), 'Đã sao chép lời mời: ai mở liên kết này có thể cùng thêm bài')
+          }),
+        },
+    ...(row
+      ? ([
+          ...(row.collaborative
+            ? [
+                {
+                  label: 'Tắt cộng tác',
+                  icon: <UserMinus size={18} />,
+                  onSelect: sharing(async () => {
+                    await sharePlaylist(id, { collaborative: false })
+                    toast('Đã tắt cộng tác: chỉ bạn thay đổi được danh sách này')
+                  }),
+                },
+              ]
+            : []),
+          {
+            label: 'Ngừng chia sẻ',
+            icon: <Link2Off size={18} />,
+            danger: true,
+            onSelect: sharing(async () => {
+              const ok = await confirmDialog({
+                title: 'Ngừng chia sẻ?',
+                message: (
+                  <>
+                    Liên kết tới <b className="text-white">{name}</b> sẽ không mở được nữa
+                    {row.collaborative ? ' và người cộng tác không thêm bài được nữa' : ''}. Danh sách vẫn ở trong Thư viện của bạn.
+                  </>
+                ),
+                confirmLabel: 'Ngừng chia sẻ',
+              })
+              if (!ok) return
+              await unsharePlaylist(id)
+              toast('Đã ngừng chia sẻ')
+            }),
+          },
+        ] as MenuItem[])
+      : []),
+  ]
 }
 
 export const splitKey = (key: LibraryKey): [string, string] => {
@@ -243,6 +342,8 @@ export function useLibraryMenu() {
           label: 'Chia sẻ',
           icon: <Share2 size={18} />,
           submenu: [
+            ...shareItems(id, p.name),
+            'divider',
             {
               label: 'Sao chép danh sách bài hát',
               disabled: !ids.length,
@@ -255,6 +356,32 @@ export function useLibraryMenu() {
               },
             },
           ],
+        },
+      ]
+    }
+
+    if (type === 'collab') {
+      const c = useSocial.getState().collabs.find((x) => x.id === id)
+      if (!c) return []
+      return [
+        queue,
+        'divider',
+        {
+          label: 'Sao chép liên kết',
+          icon: <Link2 size={18} />,
+          onSelect: () => void shareLink(pageLink(sharedPath(id)), c.name),
+        },
+        {
+          label: 'Rời danh sách cộng tác',
+          icon: <LogOut size={18} />,
+          danger: true,
+          onSelect: sharing(async () => {
+            const { error } = await supabase!.rpc('leave_playlist', { pid: id })
+            if (error) throw new Error(socialError(error.message))
+            await loadSocial()
+            if (pathname === sharedPath(id)) navigate('/')
+            toast(`Đã rời "${c.name}"`)
+          }),
         },
       ]
     }

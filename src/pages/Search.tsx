@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PlayButton } from '../components/Buttons'
 import { ContextCard, GenreTile, Shelf } from '../components/Card'
@@ -6,6 +7,8 @@ import { TrackList } from '../components/TrackList'
 import { albums, albumsByGenre, artists, ccGenres, tracks as catalogTracks, vnGenres } from '../data/catalog'
 import type { Genre } from '../types'
 import { normalize } from '../lib/format'
+import { supabase } from '../lib/supabase'
+import { PeopleShelf, type Person } from './Social'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { useTrackStore } from '../store/tracks'
@@ -71,8 +74,9 @@ function Results({ q }: { q: string }) {
 
   const top = artistItems[0] ?? albumItems[0] ?? playlistItems[0]
   const searchContext: PlayContext = { type: 'search', id: q, name: `Tìm kiếm "${q}"` }
+  const people = useFoundPeople(q)
 
-  if (!foundTracks.length && !top) {
+  if (!foundTracks.length && !top && !people.length) {
     return (
       <div className="mt-24 text-center">
         <h2 className="text-2xl font-bold">Không tìm thấy kết quả cho "{q}"</h2>
@@ -127,6 +131,7 @@ function Results({ q }: { q: string }) {
           ))}
         </Shelf>
       )}
+      <PeopleShelf title="Người nghe" people={people} />
       {foundTracks.length > 4 && (
         <section>
           <h2 className="mb-3 px-3 text-2xl font-bold">Tất cả bài hát</h2>
@@ -135,6 +140,25 @@ function Results({ q }: { q: string }) {
       )}
     </>
   )
+}
+
+/** Listeners with a public profile whose name matches (after a short pause in typing). */
+function useFoundPeople(q: string) {
+  const [found, setFound] = useState<{ q: string; people: Person[] }>({ q: '', people: [] })
+  useEffect(() => {
+    if (!supabase || q.length < 2) return
+    let live = true
+    const t = setTimeout(() => {
+      void supabase!.rpc('search_profiles', { q }).then(({ data, error }) => {
+        if (live && !error) setFound({ q, people: data as Person[] })
+      })
+    }, 300)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [q])
+  return found.q === q ? found.people : []
 }
 
 function TopResult({ item }: { item: ResolvedContext }) {

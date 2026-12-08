@@ -25,6 +25,7 @@ import { blendName, createBlend, useBlends } from '../store/blends'
 import { resizeSidebar, SIDEBAR, toggleSidebar, useLargeScreen, useLayout, useSidebarWide } from '../store/layout'
 import { useLibrary } from '../store/library'
 import { useContextState } from '../store/player'
+import { asPlaylist, sharedPath, useSocial } from '../store/social'
 import { getTrack, useTrackStore } from '../store/tracks'
 import { toast } from '../store/ui'
 import type { ContextType, LibraryKey } from '../types'
@@ -271,6 +272,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
   const likedCount = useLibrary((s) => s.liked.length)
   const localCount = useTrackStore((s) => s.local.length)
   const blends = useBlends((s) => s.list)
+  const collabs = useSocial((s) => s.collabs)
 
   const sidebarWide = useSidebarWide()
   const large = useLargeScreen()
@@ -338,6 +340,18 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         subtitle: `Giai điệu chung • ${b.members.length} thành viên`,
         cover: <BlendCover names={b.members.map((m) => m.name)} className="h-12 w-12 rounded-lg" />,
         added: addedAt[`blend:${b.id}`] ?? b.createdAt,
+      })
+    // Collaborative playlists you joined (someone else's).
+    for (const c of collabs)
+      rows.push({
+        key: `collab:${c.id}`,
+        type: 'shared',
+        id: c.id,
+        to: sharedPath(c.id),
+        title: c.name,
+        subtitle: `Danh sách cộng tác • ${c.owner_name}`,
+        cover: <PlaylistCover playlist={asPlaylist(c.id, c.name, c.tracks)} className="h-12 w-12 rounded-lg" />,
+        added: addedAt[`collab:${c.id}`] ?? Date.parse(c.joined_at),
       })
     for (const p of playlists)
       rows.push({

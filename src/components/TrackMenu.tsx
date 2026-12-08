@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useLibrary } from '../store/library'
+import { editCollab, useSocial } from '../store/social'
 import { playSimilar, usePlayer } from '../store/player'
 import { useIsMobile } from '../lib/platform'
 import { toast } from '../store/ui'
@@ -17,7 +18,17 @@ export interface MenuState {
   playlistIndex?: number
 }
 
-export function TrackMenu({ menu, playlistId, onClose }: { menu: MenuState; playlistId?: string; onClose: () => void }) {
+export function TrackMenu({
+  menu,
+  playlistId,
+  onRemove,
+  onClose,
+}: {
+  menu: MenuState
+  playlistId?: string
+  onRemove?: () => void
+  onClose: () => void
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ left: menu.x, top: menu.y })
   const [view, setView] = useState<'main' | 'playlists'>('main')
@@ -26,6 +37,7 @@ export function TrackMenu({ menu, playlistId, onClose }: { menu: MenuState; play
   const mobile = useIsMobile()
 
   const playlists = useLibrary((s) => s.playlists)
+  const collabs = useSocial((s) => s.collabs)
   const liked = useLibrary((s) => s.liked.some((l) => l.id === track.id))
   const lib = useLibrary.getState()
 
@@ -96,6 +108,7 @@ export function TrackMenu({ menu, playlistId, onClose }: { menu: MenuState; play
             <Item onClick={() => setView('playlists')} right={<ChevronRight size={16} />}>
               Thêm vào danh sách phát
             </Item>
+            {onRemove && <Item onClick={act(onRemove)}>Xóa khỏi danh sách phát này</Item>}
             {playlistId && menu.playlistIndex != null && (
               <Item
                 onClick={act(() => {
@@ -156,12 +169,25 @@ export function TrackMenu({ menu, playlistId, onClose }: { menu: MenuState; play
               Danh sách phát mới
             </Item>
             <div className="my-1 h-px bg-white/10" />
-            {playlists.length === 0 && <div className="px-3 py-2 text-subdued">Chưa có danh sách phát nào</div>}
+            {playlists.length === 0 && !collabs.length && <div className="px-3 py-2 text-subdued">Chưa có danh sách phát nào</div>}
             {playlists.map((p) => (
               <Item key={p.id} onClick={act(() => addTo(p.id, p.name))}>
                 {p.name}
               </Item>
             ))}
+            {!track.local &&
+              collabs.map((c) => (
+                <Item
+                  key={c.id}
+                  onClick={act(() =>
+                    editCollab(c.id, [track.id], [])
+                      .then(() => toast(`Đã thêm vào ${c.name}`))
+                      .catch((e: Error) => toast(e.message)),
+                  )}
+                >
+                  {c.name} <span className="text-subdued">• cộng tác</span>
+                </Item>
+              ))}
           </>
         )}
       </div>
