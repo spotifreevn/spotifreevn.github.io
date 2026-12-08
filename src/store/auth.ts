@@ -1,5 +1,7 @@
 import type { User } from '@supabase/supabase-js'
 import { create } from 'zustand'
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
+import { isElectron, isNativeApp } from '../lib/platform'
 import { supabase } from '../lib/supabase'
 import { useLibrary } from './library'
 
@@ -22,13 +24,28 @@ interface AuthState {
   /** The signed-in account has been checked against the admins list. */
   adminChecked: boolean
   sync: SyncState
+  /** "Tiếp tục với Google" is turned on in Supabase (and can work here: a web page, not the apps). */
+  google: boolean
+  /** Why signing in with Google didn't work, coming back from Google; shown on the sign-in page. */
+  oauthError: string | null
 }
 
-export const useAuth = create<AuthState>()(() => ({ ready: !supabase, user: null, isAdmin: false, adminChecked: false, sync: 'idle' }))
+export const useAuth = create<AuthState>()(() => ({
+  ready: !supabase,
+  user: null,
+  isAdmin: false,
+  adminChecked: false,
+  sync: 'idle',
+  google: false,
+  oauthError: null,
+}))
 
-/** Name shown for a member: the name they signed up with, else the start of their email. */
-export const displayName = (u: User | null) =>
-  ((u?.user_metadata?.display_name as string | undefined)?.trim() || u?.email?.split('@')[0] || '').trim()
+/** Name shown for a member: the name they signed up with (or their Google name), else the start of their email. */
+export const displayName = (u: User | null) => {
+  const m = u?.user_metadata as Record<string, unknown> | undefined
+  const pick = (k: string) => (typeof m?.[k] === 'string' ? (m[k] as string).trim() : '')
+  return pick('display_name') || pick('full_name') || pick('name') || (u?.email?.split('@')[0] ?? '').trim()
+}
 
 // ---------- library sync ----------
 
@@ -215,7 +232,11 @@ function onUser(user: User | null) {
 export function initAuth() {
   if (!supabase) return
   const db = supabase
-  db.auth.getSession().then(({ data }) => onUser(data.session?.user ?? null))
+  db.auth.getSession().then(({ data }) => {
+    onUser(data.session?.user ?? null)
+    afterOAuthRedirect()
+  })
+  void checkProviders()
   // Supabase asks not to await its own calls inside this callback, hence the timeout.
   db.auth.onAuthStateChange((_event, session) => {
     setTimeout(() => onUser(session?.user ?? null), 0)
@@ -244,6 +265,8 @@ const MESSAGES: [RegExp, string][] = [
   [/unable to validate email|invalid.*email|email.*invalid/i, 'Email không hợp lệ.'],
   [/rate limit|too many|security purposes/i, 'Bạn thử quá nhiều lần. Đợi một lát rồi thử lại.'],
   [/failed to fetch|network/i, 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'],
+  [/provider is not enabled|unsupported provider/i, 'Spotifree chưa bật đăng nhập bằng Google.'],
+  [/flow state|code verifier|invalid.*(grant|code)/i, 'Phiên đăng nhập Google đã hết hạn. Thử lại.'],
 ]
 
 export const authMessage = (msg: string) => MESSAGES.find(([re]) => re.test(msg))?.[1] ?? msg
@@ -264,6 +287,72 @@ export async function signUp(name: string, email: string, password: string) {
   // With email confirmation on, an existing email comes back as a user with no identities.
   if (data.user && data.user.identities?.length === 0) throw new Error(authMessage('already registered'))
   return !!data.session
+}
+
+// ---------- Google ----------
+
+/** Where to go once signed in with Google (the page is left for Google's, then reloaded). */
+const AFTER_LOGIN = 'spotifree-after-login'
+
+/** Google sign-in needs a web address to come back to: not the Windows app (a file) or the iOS app. */
+const oauthPossible = !isElectron && !isNativeApp && location.protocol.startsWith('http')
+
+/** Whether Google is turned on in Supabase (Authentication → Sign In / Providers). */
+async function checkProviders() {
+  if (!oauthPossible || !SUPABASE_URL) return
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } })
+    const settings = (await res.json()) as { external?: { google?: boolean } }
+    useAuth.setState({ google: !!settings.external?.google })
+  } catch {
+    /* offline: no Google button this time */
+  }
+}
+
+/** Leave for Google's sign-in page; Supabase brings the listener back here, signed in. */
+export async function signInWithGoogle(next: string) {
+  try {
+    sessionStorage.setItem(AFTER_LOGIN, next)
+  } catch {
+    /* storage blocked: they land on the home page */
+  }
+  useAuth.setState({ oauthError: null })
+  const { error } = await supabase!.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + import.meta.env.BASE_URL, queryParams: { prompt: 'select_account' } },
+  })
+  if (error) throw new Error(authMessage(error.message))
+}
+
+/** The page to open after coming back from Google (once), or null. */
+export function takeAfterLogin() {
+  try {
+    const next = sessionStorage.getItem(AFTER_LOGIN)
+    sessionStorage.removeItem(AFTER_LOGIN)
+    return next
+  } catch {
+    return null
+  }
+}
+
+/** Back from Google: keep what went wrong for the sign-in page, and take Google's details out of the address. */
+function afterOAuthRedirect() {
+  const url = new URL(location.href)
+  const hash = new URLSearchParams(url.hash.slice(1))
+  const get = (k: string) => url.searchParams.get(k) ?? hash.get(k)
+  const description = get('error_description')
+  const code = get('error_code') ?? get('error')
+  if (description || code) {
+    useAuth.setState({
+      oauthError:
+        /access_denied/i.test(code ?? '') && !/signup/i.test(description ?? '')
+          ? 'Bạn đã hủy đăng nhập bằng Google.'
+          : authMessage(description ?? code ?? ''),
+    })
+  }
+  if (!['code', 'error', 'error_code', 'error_description', 'state'].some((k) => url.searchParams.has(k)) && !hash.has('error')) return
+  for (const k of ['code', 'error', 'error_code', 'error_description', 'state']) url.searchParams.delete(k)
+  history.replaceState(history.state, '', url.pathname + url.search + (hash.has('error') ? '' : url.hash))
 }
 
 export async function signOut() {

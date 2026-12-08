@@ -4,8 +4,9 @@ import { useTrack } from './store/tracks'
 import { Route, Routes, useLocation, useNavigate } from 'react-router'
 import { GuestBar } from './components/GuestBar'
 import { setCurrentPath, setNavigator } from './lib/nav'
+import { countView } from './lib/visits'
 import { supabase } from './lib/supabase'
-import { useAuth } from './store/auth'
+import { takeAfterLogin, useAuth } from './store/auth'
 import { FullPlayer, MiniPlayer, MobileNav } from './components/Mobile'
 import { NowPlayingPanel } from './components/NowPlayingPanel'
 import { TitleBar } from './components/TitleBar'
@@ -55,7 +56,20 @@ export default function App() {
   useEffect(() => {
     setNavigator((to, options) => void navigate(to, options))
   }, [navigate])
-  useEffect(() => setCurrentPath(pathname), [pathname])
+  useEffect(() => {
+    setCurrentPath(pathname)
+    countView(pathname)
+  }, [pathname])
+
+  // Back from Google's sign-in page: on to where the listener was, or back to the form if it failed.
+  useEffect(() => {
+    if (!ready) return
+    const next = takeAfterLogin()
+    if (useAuth.getState().oauthError) navigate('/login', { replace: true, state: { from: next ?? '/' } })
+    else if (user && next && next !== pathname) navigate(next, { replace: true })
+    // Only when the session is first known (or changes).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, user])
 
   // Scroll back to the top on navigation, like a real page change.
   useEffect(() => {

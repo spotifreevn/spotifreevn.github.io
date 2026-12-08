@@ -3,7 +3,10 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 
 /** Supabase client, or null when the project isn't configured yet. */
 export const supabase: SupabaseClient | null =
-  SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null
+  SUPABASE_URL && SUPABASE_ANON_KEY
+    ? // PKCE: Google sends the listener back with a one-time code (?code=…), not tokens in the address.
+      createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce' } })
+    : null
 
 export interface DbArtist {
   id: string

@@ -146,7 +146,37 @@ Cài đặt một lần:
 Người nghe đăng ký / đăng nhập ở nút góc trên bên phải (`/signup`, `/login`). Bài hát đã thích, danh sách phát,
 album đã lưu và nghệ sĩ đang theo dõi được lưu vào tài khoản (bảng `user_libraries`), mở trên máy nào cũng thấy.
 Khách chưa đăng nhập vẫn nghe và lưu thư viện trên máy như trước; khi đăng nhập, thư viện đó được gộp vào tài khoản.
-Thành viên không sửa được nhạc: chỉ tài khoản trong `public.admins` mới thêm / xóa bài hát và album.
+Thành viên không sửa được nhạc: chỉ tài khoản trong `public.admins` mới thêm / xóa bài hát và album. Thành viên
+mở `/admin` bị đưa về trang chủ; database cũng từ chối mọi thao tác ghi của họ (RLS).
+
+Mở đăng ký: Supabase → **Authentication → Sign In / Providers** → bật **Allow new users to sign up**, tắt
+**Confirm email** (bộ gửi mail có sẵn của Supabase chỉ gửi tới email trong nhóm của bạn).
+
+#### Đăng nhập bằng Google
+
+Nút "Đăng nhập / Đăng ký bằng Google" tự hiện trên web khi Google được bật trong Supabase (chưa có trong ứng
+dụng Windows và iOS). Cài đặt, miễn phí:
+
+1. [console.cloud.google.com](https://console.cloud.google.com/) → **APIs & Services → OAuth consent screen**
+   (Google Auth Platform → Branding): tên ứng dụng `Spotifree`, email hỗ trợ, đối tượng **External**, rồi
+   **Audience → Publish app** để ai cũng đăng nhập được.
+2. **Clients → Create client** → loại **Web application** →
+   - Authorized JavaScript origins: `https://spotifreevn.github.io`
+   - Authorized redirect URIs: `https://<mã dự án>.supabase.co/auth/v1/callback`
+   → Create, chép **Client ID** và **Client secret**.
+3. Supabase → **Authentication → Sign In / Providers → Google** → bật, dán Client ID và Client secret → Save.
+4. Supabase → **Authentication → URL Configuration**: Site URL `https://spotifreevn.github.io`; thêm
+   `https://spotifreevn.github.io/**` vào Redirect URLs.
+
+Google chỉ gửi tên, email và ảnh đại diện; Spotifree không thấy mật khẩu Google.
+
+#### Thống kê (Studio → Thống kê)
+
+Chạy `supabase/stats.sql` một lần trong SQL Editor (chỉ thêm bảng và hàm mới). Studio → **Thống kê** cho quản trị
+viên xem: tổng tài khoản (bao nhiêu qua Google), tài khoản mới, thành viên hoạt động, người vào / lượt truy cập /
+lượt xem trang / lượt nghe theo ngày, bài và nghệ sĩ được nghe nhiều nhất, danh sách tài khoản (tìm theo email
+hoặc tên). Lượt truy cập được đếm ẩn danh bằng mã ngẫu nhiên trên thiết bị (và mã tài khoản khi đã đăng nhập),
+không lưu IP hay thông tin trình duyệt; chỉ quản trị viên đọc được.
 
 Chỉ tải lên nhạc bạn có quyền phát hành (nhạc của bạn, nhạc được cấp phép, nhạc Creative Commons…): đăng nhạc
 có bản quyền của người khác lên web công khai là vi phạm bản quyền.

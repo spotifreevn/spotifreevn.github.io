@@ -108,10 +108,26 @@ grant execute on function public.is_admin() to anon, authenticated;
 
 -- Play counts ("lượt nghe"): the app adds one after 30 seconds of listening.
 -- Listeners can only add 1 to a song this way, never change anything else.
-create or replace function public.count_play(song uuid) returns void
-language sql security definer set search_path = public as $$
-  update public.songs set plays = plays + 1 where id = song
+-- Days are counted in Vietnam's time; daily_plays feeds Studio → Thống kê (stats.sql).
+create or replace function public.vn_today() returns date
+language sql stable set search_path = '' as $$
+  select (now() at time zone 'Asia/Ho_Chi_Minh')::date
 $$;
+create table if not exists public.daily_plays (
+  day date primary key,
+  plays bigint not null default 0
+);
+alter table public.daily_plays enable row level security; -- no policies: functions only
+
+create or replace function public.count_play(song uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.songs set plays = plays + 1 where id = count_play.song;
+  if found then
+    insert into public.daily_plays (day, plays) values (public.vn_today(), 1)
+      on conflict (day) do update set plays = daily_plays.plays + 1;
+  end if;
+end $$;
 revoke all on function public.count_play(uuid) from public;
 grant execute on function public.count_play(uuid) to anon, authenticated;
 
@@ -133,6 +149,10 @@ create or replace function public.count_listen(song uuid, listener uuid) returns
 language plpgsql security definer set search_path = public as $$
 begin
   update public.songs set plays = plays + 1 where id = count_listen.song;
+  if found then
+    insert into public.daily_plays (day, plays) values (public.vn_today(), 1)
+      on conflict (day) do update set plays = daily_plays.plays + 1;
+  end if;
   insert into public.listens (artist_id, listener)
     select sa.artist_id, count_listen.listener from public.song_artists sa where sa.song_id = count_listen.song
     on conflict do nothing;

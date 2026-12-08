@@ -16,6 +16,7 @@ import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
 import { initPlayCounts } from './lib/plays'
+import { initVisits } from './lib/visits'
 import { initAuth } from './store/auth'
 import { initBlends } from './store/blends'
 import { initAudio } from './store/player'
@@ -30,6 +31,7 @@ initAuth()
 catalogReady.finally(initBlends)
 // Play counts for uploaded songs.
 initPlayCounts()
+initVisits()
 // Giao diện Kính lỏng: lenses that bend what is behind them, light that follows the pointer.
 startLiquidGlass()
 // Scrollbars that light up while their panel scrolls.

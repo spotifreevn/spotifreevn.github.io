@@ -20,6 +20,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
@@ -32,6 +33,7 @@ import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } fro
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
 import { BulkImport } from './StudioBulk'
+import { StatsPanel } from './StudioStats'
 import { audioDuration, ensureArtist, ensureReleaseOwner, findArtist, uploadFile } from '../lib/studio'
 
 // ---------- helpers ----------
@@ -291,7 +293,7 @@ interface Lists {
 }
 
 function Dashboard() {
-  const [tab, setTab] = useState<'song' | 'album' | 'artist'>('song')
+  const [tab, setTab] = useState<'song' | 'album' | 'artist' | 'stats'>('song')
   const [lists, setLists] = useState<Lists>({ artists: [], albums: [], songs: [], links: [] })
   const [loaded, setLoaded] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -332,7 +334,7 @@ function Dashboard() {
     { key: 'song', label: 'Bài hát', value: lists.songs.length, icon: <Music2 size={20} />, tint: 'var(--color-accent)' },
     { key: 'album', label: 'Album', value: lists.albums.length, icon: <Disc3 size={20} />, tint: 'var(--color-accent-2)' },
     { key: 'artist', label: 'Nghệ sĩ', value: realArtists(lists).length, icon: <Mic2 size={20} />, tint: 'var(--color-violet)' },
-    { key: null, label: 'Lượt nghe', value: plays, icon: <Headphones size={20} />, tint: 'var(--color-jade)' },
+    { key: 'stats', label: 'Lượt nghe', value: plays, icon: <Headphones size={20} />, tint: 'var(--color-jade)' },
   ]
 
   return (
@@ -397,7 +399,7 @@ function Dashboard() {
 
       {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
 
-      <div role="tablist" className="mb-6 flex gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:w-fit">
+      <div role="tablist" className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:flex sm:w-fit">
         <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
           Bài hát
         </TabButton>
@@ -407,8 +409,13 @@ function Dashboard() {
         <TabButton active={tab === 'artist'} onClick={() => setTab('artist')} icon={<Mic2 size={17} />} count={realArtists(lists).length}>
           Nghệ sĩ
         </TabButton>
+        <TabButton active={tab === 'stats'} onClick={() => setTab('stats')} icon={<BarChart3 size={17} />}>
+          Thống kê
+        </TabButton>
       </div>
-      {tab === 'song' ? (
+      {tab === 'stats' ? (
+        <StatsPanel songs={lists.songs} artists={lists.artists} />
+      ) : tab === 'song' ? (
         <>
           <BulkImport artists={lists.artists} albums={lists.albums} songs={lists.songs} onSaved={refresh} />
           <SongForm lists={lists} onSaved={refresh} />
@@ -2392,7 +2399,7 @@ function TabButton({
   active: boolean
   onClick: () => void
   icon: ReactNode
-  count: number
+  count?: number
   children: ReactNode
 }) {
   return (
@@ -2406,11 +2413,13 @@ function TabButton({
     >
       {icon}
       {children}
-      <span
-        className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${active ? 'bg-black/10 text-black/70' : 'bg-white/10 text-white/60'}`}
-      >
-        {count}
-      </span>
+      {count !== undefined && (
+        <span
+          className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${active ? 'bg-black/10 text-black/70' : 'bg-white/10 text-white/60'}`}
+        >
+          {count}
+        </span>
+      )}
     </button>
   )
 }

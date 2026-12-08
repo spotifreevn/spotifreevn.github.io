@@ -27,8 +27,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * a random id kept on this device. Never a name or an email.
  */
 function listenerId() {
-  const user = useAuth.getState().user?.id
-  if (user) return user
+  return useAuth.getState().user?.id ?? deviceId()
+}
+
+/** A random id kept on this device (never a name, an email or an IP address). */
+export function deviceId() {
   const key = 'spotifree-listener'
   let id = localStorage.getItem(key)
   if (!id || !UUID.test(id)) {
