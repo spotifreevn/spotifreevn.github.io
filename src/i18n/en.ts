@@ -1033,7 +1033,8 @@ export const EN: Record<string, string> = {
     'Choose your language with the flag button in the top bar, in Quick settings or right on the welcome panel: Tiếng Việt (default), English (US) and English (UK).',
   'Đổi ngôn ngữ không làm ngắt bài đang phát; ngày tháng và con số hiện theo ngôn ngữ bạn chọn.':
     "Switching language doesn't interrupt the song that's playing; dates and numbers follow the language you choose.",
-  'App Windows sẽ có phần chọn ngôn ngữ từ bản cài tiếp theo.': 'The Windows app gets the language picker with its next installer.',
+  'App Windows 1.2.0: có phần chọn ngôn ngữ, cùng các bản sửa bảo mật và thông báo lỗi tiếng Việt gần đây.':
+    'Windows app 1.2.0: includes the language picker, plus the recent security fixes and Vietnamese error messages.',
   'Lời bài hát, tài khoản và mạng xã hội': 'Lyrics, accounts and social',
   'Lời bài hát (nút micro): lời chạy theo bài, câu đang hát sáng lên, bấm một câu để nhảy tới đó; tự nhận đoạn dạo đầu, dạo nhạc và kết bài. Bài chưa có lời thì nút micro bị khóa.':
     'Lyrics (mic button): lyrics follow the song, the line being sung lights up, and clicking a line jumps there; intros, instrumental breaks and outros are detected. The mic button is disabled for songs without lyrics.',

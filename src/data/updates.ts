@@ -16,7 +16,7 @@ const UPDATES_VI: Update[] = [
     items: [
       'Chọn ngôn ngữ bằng nút lá cờ trên thanh trên cùng, trong Cài đặt nhanh hoặc ngay ở bảng chào mừng: Tiếng Việt (mặc định), English (US) và English (UK).',
       'Đổi ngôn ngữ không làm ngắt bài đang phát; ngày tháng và con số hiện theo ngôn ngữ bạn chọn.',
-      'App Windows sẽ có phần chọn ngôn ngữ từ bản cài tiếp theo.',
+      'App Windows 1.2.0: có phần chọn ngôn ngữ, cùng các bản sửa bảo mật và thông báo lỗi tiếng Việt gần đây.',
     ],
   },
   {
