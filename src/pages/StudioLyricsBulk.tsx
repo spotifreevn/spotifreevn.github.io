@@ -58,14 +58,14 @@ const GROUPS: { id: Group; title: string; text: string }[] = [
   {
     id: 'manual',
     title: 'Không tìm được lời có giờ',
-    text: 'Mở bài ở danh sách bên dưới (Sửa) → dán lời → "Canh nhịp" để tự canh.',
+    text: 'LRCLIB đôi lúc bận và trả lời "không có" dù có lời: bấm "Tìm lại các bài này" trước. Vẫn không có thì mở bài ở danh sách bên dưới (Sửa) → dán lời → "Canh nhịp" để tự canh.',
   },
 ]
 
 /** Studio: find timed lyrics for every song at once, then save the ones chosen. */
 export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: () => Promise<void> }) {
   const [rows, setRows] = useState<Row[] | null>(null)
-  const [scan, setScan] = useState<{ i: number; n: number } | null>(null)
+  const [scan, setScan] = useState<{ i: number; n: number; again?: boolean } | null>(null)
   const [saving, setSaving] = useState<{ i: number; n: number } | null>(null)
   const [error, setError] = useState('')
   const stop = useRef(false)
@@ -98,6 +98,15 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
       }
     }
     await Promise.all([worker(), worker()])
+    // LRCLIB sometimes answers "nothing" while it is busy, for songs it does have: ask once more
+    // for those, one at a time and slowly, before calling them not found.
+    const empty = out.filter((r) => !r.found.length && !r.failed)
+    for (const [i, r] of empty.entries()) {
+      if (stop.current) break
+      setScan({ i: i + 1, n: empty.length, again: true })
+      await new Promise((res) => setTimeout(res, 800))
+      out[out.indexOf(r)] = makeRow(r.song, r.current, await lookUp(r.song))
+    }
     const order = new Map(songs.map((s, i) => [s.id, i]))
     setRows(out.sort((a, b) => order.get(a.song.id)! - order.get(b.song.id)!))
     setScan(null)
@@ -161,7 +170,7 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-sm">
                 <Loader2 size={15} className="animate-spin text-accent" />
-                Đang tìm lời {scan.i}/{scan.n}…
+                {scan.again ? 'Tìm lại bài chưa thấy lời' : 'Đang tìm lời'} {scan.i}/{scan.n}…
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
                 <div
@@ -203,7 +212,7 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
                   <h3 className="leading-[1.25] font-bold">
                     {g.title} <span className="text-subdued">({list.length})</span>
                   </h3>
-                  {g.id === 'error' && !scan && (
+                  {(g.id === 'error' || g.id === 'manual') && !scan && (
                     <button type="button" onClick={() => void retry(list)} className="text-xs font-bold text-accent hover:underline">
                       Tìm lại các bài này
                     </button>

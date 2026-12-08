@@ -66,6 +66,12 @@ export async function findLyrics(song: { title: string; artists: string[]; durat
   const artist = song.artists[0] ?? ''
   let found = artist ? await search({ track_name: title, artist_name: artist }) : []
   if (!found.length) found = await search({ q: `${title} ${artist}`.trim() })
+  // Last try: by the title alone, keeping only versions credited to one of the song's artists
+  // (LRCLIB may list them as "A, B", "B & A", "A và B"…).
+  if (!found.length && song.artists.length) {
+    const ours = song.artists.map(norm).filter(Boolean)
+    found = (await search({ track_name: title })).filter((r) => ours.some((a) => norm(r.artistName).includes(a)))
+  }
 
   const want = norm(title)
   const seen = new Set<string>()
