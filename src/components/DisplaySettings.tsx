@@ -71,7 +71,7 @@ export function DisplaySettingsButton() {
         <div
           role="dialog"
           aria-label={t('Cài đặt nhanh')}
-          className="liquid-pop fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh/var(--zoom)-10rem)] overflow-y-auto overscroll-contain rounded-3xl bg-elevated p-5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:absolute md:inset-x-auto md:top-12 md:right-0 md:max-h-[calc(100dvh/var(--zoom)-13rem)] md:w-[380px]"
+          className="liquid-pop fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh/var(--zoom)-10rem)] overflow-y-auto overscroll-contain rounded-3xl [scrollbar-gutter:stable_both-edges] bg-elevated p-5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:absolute md:inset-x-auto md:top-12 md:right-0 md:max-h-[calc(100dvh/var(--zoom)-13rem)] md:w-[380px]"
         >
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-extrabold tracking-tight">{t('Cài đặt nhanh')}</h2>
@@ -122,7 +122,7 @@ export function Toggle({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-2xl px-1 py-2.5 text-left"
+      className="flex w-full items-center justify-between gap-4 rounded-2xl py-2.5 text-left"
     >
       <span>
         <span className="block text-sm font-bold">{label}</span>
