@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase'
 import { requestPasswordReset, signIn, signInWithGoogle, signUp, useAuth } from '../store/auth'
 import { toast } from '../store/ui'
 import type { Artist } from '../types'
+import { viError } from '../lib/errors'
 
 /** /login and /signup: member accounts, so a listener's library follows them to every device. */
 export default function AuthPage() {
@@ -56,7 +57,7 @@ export default function AuthPage() {
     try {
       await signInWithGoogle(back, signup ? 'signup' : 'login')
     } catch (err) {
-      setError((err as Error).message)
+      setError(viError(err))
       setLeaving(false)
     }
   }
@@ -92,7 +93,7 @@ export default function AuthPage() {
         await signIn(email, password)
       }
     } catch (err) {
-      setError((err as Error).message)
+      setError(viError(err))
     }
     setBusy(false)
   }
@@ -326,7 +327,7 @@ function ForgotPassword({ email, onEmail, onBack }: { email: string; onEmail: (v
     try {
       setDone(await requestPasswordReset(email))
     } catch (err) {
-      setError((err as Error).message)
+      setError(viError(err))
     }
     setBusy(false)
   }
@@ -420,7 +421,8 @@ function ResetPassword() {
     setBusy(true)
     const { error } = await supabase!.auth.updateUser({ password })
     setBusy(false)
-    if (error) return setError(/different from the old/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.message)
+    if (error)
+      return setError(/different from the old/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : viError(error.message))
     toast('Đã đặt mật khẩu mới')
     navigate('/', { replace: true })
   }

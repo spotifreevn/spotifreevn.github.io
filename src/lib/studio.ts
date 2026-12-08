@@ -1,5 +1,6 @@
 import { splitNames } from './names'
 import { supabase, type DbArtist } from './supabase'
+import { viError } from './errors'
 
 /** Studio helpers shared by the forms and the bulk import. */
 
@@ -8,7 +9,7 @@ const ext = (f: File) => f.name.split('.').pop()?.toLowerCase() || 'bin'
 export async function uploadFile(bucket: 'audio' | 'images', file: File) {
   const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ext(file)}`
   const { error } = await supabase!.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false })
-  if (error) throw new Error(`Không tải được "${file.name}": ${error.message}`)
+  if (error) throw new Error(`Không tải được "${file.name}": ${viError(error.message)}`)
   return { path, url: supabase!.storage.from(bucket).getPublicUrl(path).data.publicUrl }
 }
 
@@ -28,7 +29,7 @@ export async function ensureArtist(name: string): Promise<string> {
     throw new Error(
       /column "kind"/.test(made.error.message)
         ? 'Cơ sở dữ liệu chưa cập nhật: chạy đoạn SQL bỏ cột "kind" trong Supabase (SQL Editor) rồi thử lại.'
-        : `Không tạo được nghệ sĩ "${name}": ${made.error.message}`,
+        : `Không tạo được nghệ sĩ "${name}": ${viError(made.error.message)}`,
     )
   return made.data.id
 }

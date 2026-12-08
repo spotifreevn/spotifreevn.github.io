@@ -7,6 +7,7 @@ import { audioDuration, ensureArtist, ensureReleaseOwner, uploadFile } from '../
 import { supabase, type DbAlbum, type DbArtist, type DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
 import { analyseAndStore } from './StudioAnalysis'
+import { viError } from '../lib/errors'
 
 /**
  * Studio → Nhập hàng loạt: drop many MP3s (and their pictures) at once. Each song's
@@ -297,7 +298,7 @@ export function BulkImport({
         update(r.key, { state: 'done', msg: 'Đã thêm' })
         ok++
       } catch (err) {
-        update(r.key, { state: 'error', msg: (err as Error).message })
+        update(r.key, { state: 'error', msg: viError(err) })
       }
     }
     setRunning(false)

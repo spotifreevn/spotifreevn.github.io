@@ -5,6 +5,7 @@ import { findLyrics, lyricsOffset, SAME_LENGTH, type FoundLyrics } from '../lib/
 import { splitNames } from '../lib/names'
 import { supabase, type DbSong } from '../lib/supabase'
 import { formatTime, LyricsPreview, SmallButton } from './StudioLyricsSync'
+import { viError } from '../lib/errors'
 
 type Song = DbSong & { performers: string }
 type Have = 'none' | 'plain' | 'line' | 'word'
@@ -122,7 +123,7 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
       const { error } = await db
         .from('song_lyrics')
         .upsert({ song_id: r.song.id, lyrics: r.text.trim(), updated_at: new Date().toISOString() })
-      update(r.song.id, error ? { saved: error.message } : { saved: true, checked: false })
+      update(r.song.id, error ? { saved: viError(error.message) } : { saved: true, checked: false })
     }
     setSaving(null)
     await onDone()
@@ -368,7 +369,7 @@ async function lookUp(song: Song): Promise<FoundLyrics[] | string> {
     try {
       return await findLyrics({ title: song.title, artists: splitNames(song.performers), duration: song.duration })
     } catch (e) {
-      problem = e instanceof Error ? e.message : String(e)
+      problem = viError(e)
       await new Promise((r) => setTimeout(r, 1500 * (k + 1)))
     }
   }

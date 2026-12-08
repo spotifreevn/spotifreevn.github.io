@@ -52,7 +52,7 @@ async function search(params: Record<string, string>): Promise<Entry[]> {
     await new Promise((r) => setTimeout(r, wait * 1000))
     res = await fetch(`${API}/search?${new URLSearchParams(params)}`)
   }
-  if (!res.ok) throw new Error(`LRCLIB ${res.status}`)
+  if (!res.ok) throw new Error(`LRCLIB đang lỗi (mã ${res.status}), thử lại sau`)
   const data = (await res.json()) as unknown
   return Array.isArray(data) ? (data as Entry[]) : []
 }

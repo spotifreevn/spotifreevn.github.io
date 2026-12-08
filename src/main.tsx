@@ -12,6 +12,7 @@ import './index.css'
 import './store/settings'
 import { startLiquidGlass } from './lib/liquidGlass'
 import { startScrollbars } from './lib/scrollbars'
+import { startVietnameseFormMessages } from './lib/formMessages'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
 import { loadRemoteCatalog } from './lib/remoteCatalog'
@@ -36,6 +37,8 @@ initVisits()
 startLiquidGlass()
 // Scrollbars that light up while their panel scrolls.
 startScrollbars()
+// Form warnings ("Hãy điền vào ô này.") in Vietnamese whatever language the browser is set to.
+startVietnameseFormMessages()
 
 // Pages scroll inside their own panels; the window itself never should. Focusing a
 // hidden field (file pickers…) can still push it, leaving the page shifted with a

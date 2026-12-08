@@ -34,6 +34,7 @@ import { Cover, LikedCover, LocalCover, PlaylistCover } from './Cover'
 import { useLibraryMenu } from './LibraryMenu'
 import { Logo } from './Logo'
 import { ResizeHandle } from './ResizeHandle'
+import { viError } from '../lib/errors'
 
 type Filter = 'all' | 'playlist' | 'album' | 'artist'
 type Sort = 'recent' | 'added' | 'alpha'
@@ -146,7 +147,7 @@ function CreateButton({ compact }: { compact: boolean }) {
       toast('Đang tạo Giai điệu chung…')
       navigate(`/blend/${await createBlend()}`, { state: { invite: true } })
     } catch (e) {
-      toast((e as Error).message)
+      toast(viError(e))
     }
   }
 

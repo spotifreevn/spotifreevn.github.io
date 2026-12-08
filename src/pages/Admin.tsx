@@ -41,6 +41,7 @@ import { LyricsLibraryPanel } from './StudioLyricsBulk'
 import { MfaChallenge, MfaReminder, SecurityPanel, useAssurance, type Assurance } from './StudioSecurity'
 import { StatsPanel } from './StudioStats'
 import { audioDuration, ensureArtist, ensureReleaseOwner, findArtist, uploadFile } from '../lib/studio'
+import { viError } from '../lib/errors'
 
 // ---------- helpers ----------
 
@@ -93,7 +94,7 @@ function guestsOf(main: string, guests: string) {
 function schemaError(message: string) {
   return /column|schema cache/i.test(message) && /banner|bio|verified|type/i.test(message)
     ? 'Cơ sở dữ liệu chưa cập nhật: mở Supabase → SQL Editor, dán lại toàn bộ file supabase/setup.sql rồi bấm Run, sau đó thử lại.'
-    : message
+    : viError(message)
 }
 
 const RELEASE_TYPES = ['Album', 'EP', 'Đĩa đơn'] as const
@@ -240,7 +241,7 @@ function LoginForm({ denied, onAttempt }: { denied: boolean; onAttempt: () => vo
     try {
       await signIn(email, password)
     } catch (err) {
-      setError((err as Error).message)
+      setError(viError(err))
     }
     setBusy(false)
   }
@@ -596,7 +597,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
       reset()
       await onSaved()
     } catch (err) {
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: viError(err), ok: false })
       if (!saved) {
         // Don't leave half a song behind: the new album and the uploaded files.
         if (newAlbumId) await db.from('albums').delete().eq('id', newAlbumId)
@@ -799,7 +800,7 @@ function AlbumForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<vo
       setFormKey((k) => k + 1)
       await onSaved()
     } catch (err) {
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: viError(err), ok: false })
     }
   }
 
@@ -914,7 +915,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
       await onSaved()
     } catch (err) {
       await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: viError(err), ok: false })
     }
   }
 
@@ -994,7 +995,7 @@ function ArtistList({ lists, onDeleted }: { lists: Lists; onDeleted: () => Promi
     if (!ok) return
     const db = supabase!
     const { error } = await db.from('artists').delete().eq('id', a.id)
-    if (error) return alert(error.message)
+    if (error) return alert(viError(error.message))
     await removeFiles([
       { bucket: 'images', path: a.image_path },
       { bucket: 'images', path: a.banner_path },
@@ -1286,7 +1287,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
       onClose()
     } catch (err) {
       await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: viError(err), ok: false })
     }
   }
 
@@ -1396,7 +1397,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
 const lyricsProblem = (msg: string) =>
   /song_lyrics|schema cache|does not exist/i.test(msg)
     ? 'Chưa lưu được lời bài hát: hãy chạy supabase/features.sql trong Supabase → SQL Editor.'
-    : msg
+    : viError(msg)
 
 function LyricsInput({
   value,
@@ -1616,7 +1617,7 @@ function EditAlbum({
       onClose()
     } catch (err) {
       await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: viError(err), ok: false })
     }
   }
 
@@ -1721,7 +1722,7 @@ function EditArtist({
       onClose()
     } catch (err) {
       await up.undo()
-      setStatus({ busy: false, msg: (err as Error).message, ok: false })
+      setStatus({ busy: false, msg: viError(err), ok: false })
     }
   }
 

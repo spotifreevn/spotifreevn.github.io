@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { signOut } from '../store/auth'
 import { toast } from '../store/ui'
 import { SmallButton } from './StudioLyricsSync'
+import { viError } from '../lib/errors'
 
 /**
  * Two-step sign-in (TOTP: Google Authenticator, Microsoft Authenticator, 1Password…) for the
@@ -80,7 +81,7 @@ export function MfaChallenge({ onDone }: { onDone: () => Promise<void> }) {
     const { data, error: listError } = await supabase.auth.mfa.listFactors()
     const factor = data?.totp[0]
     if (listError || !factor) {
-      setError(listError?.message ?? 'Không tìm thấy ứng dụng xác minh của tài khoản này.')
+      setError(listError ? viError(listError.message) : 'Không tìm thấy ứng dụng xác minh của tài khoản này.')
       setBusy(false)
       return
     }
@@ -185,7 +186,7 @@ export function SecurityPanel({ assurance }: { assurance: Assurance }) {
       friendlyName: 'Spotifree Studio',
       issuer: 'Spotifree',
     })
-    if (enrollError || !made) setError(enrollError?.message ?? 'Không bắt đầu được.')
+    if (enrollError || !made) setError(enrollError ? viError(enrollError.message) : 'Không bắt đầu được.')
     else setSetup({ id: made.id, qr: qrSrc(made.totp.qr_code), secret: made.totp.secret })
     setBusy(false)
   }
@@ -227,7 +228,7 @@ export function SecurityPanel({ assurance }: { assurance: Assurance }) {
     if (!ok) return
     setBusy(true)
     const { error: offError } = await supabase.auth.mfa.unenroll({ factorId })
-    if (offError) setError(offError.message)
+    if (offError) setError(viError(offError.message))
     else {
       await supabase.auth.refreshSession()
       toast('Đã tắt xác minh 2 lớp')

@@ -9,6 +9,7 @@ import { useIsMobile } from '../lib/platform'
 import { toast } from '../store/ui'
 import { pageLink, shareLink } from './LibraryMenu'
 import type { Track } from '../types'
+import { viError } from '../lib/errors'
 
 export interface MenuState {
   x: number
@@ -182,7 +183,7 @@ export function TrackMenu({
                   onClick={act(() =>
                     editCollab(c.id, [track.id], [])
                       .then(() => toast(`Đã thêm vào ${c.name}`))
-                      .catch((e: Error) => toast(e.message)),
+                      .catch((e: Error) => toast(viError(e))),
                   )}
                 >
                   {c.name} <span className="text-subdued">• cộng tác</span>

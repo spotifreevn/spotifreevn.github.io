@@ -20,6 +20,7 @@ import { Toggle } from '../components/DisplaySettings'
 import { getTrack, useTrackStore } from '../store/tracks'
 import { toast, useHeaderColor } from '../store/ui'
 import NotFound from './NotFound'
+import { viError } from '../lib/errors'
 
 /** A shared playlist as a card (profile pages). */
 export const sharedCard = (p: { id: string; name: string; tracks: string[]; collaborative?: boolean }): ResolvedContext => ({
@@ -132,7 +133,7 @@ export function SharedPlaylistPage() {
       setView({ ...v, tracks })
       toast('Đã xóa khỏi danh sách phát')
     } catch (e) {
-      toast((e as Error).message)
+      toast(viError(e))
     }
   }
   const ownerLink = v.owner_public ? (
@@ -301,7 +302,7 @@ export function UserPage() {
       toast(v.i_follow ? `Đã bỏ theo dõi ${v.name}` : `Đã theo dõi ${v.name}`)
       await reload()
     } catch (e) {
-      toast(e instanceof Error && /row-level/.test(e.message) ? 'Bật hồ sơ công khai của bạn để theo dõi người khác' : (e as Error).message)
+      toast(e instanceof Error && /row-level/.test(e.message) ? 'Bật hồ sơ công khai của bạn để theo dõi người khác' : viError(e))
     }
     setBusy(false)
   }
@@ -433,7 +434,7 @@ export function MySocial() {
       await setPublicProfile(!on)
       toast(on ? 'Hồ sơ của bạn đã chuyển sang riêng tư' : 'Hồ sơ của bạn đã công khai')
     } catch (e) {
-      toast((e as Error).message)
+      toast(viError(e))
     }
     setBusy(false)
   }

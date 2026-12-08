@@ -38,6 +38,7 @@ import { useLibrary } from '../store/library'
 import { useSettings } from '../store/settings'
 import { toast, useHeaderColor } from '../store/ui'
 import type { PlayContext } from '../types'
+import { viError } from '../lib/errors'
 
 const REPO = 'https://github.com/spotifreevn/spotifreevn.github.io'
 
@@ -262,7 +263,7 @@ export function AccountPage() {
       toast('Đã xóa tài khoản của bạn')
       navigate('/', { replace: true })
     } catch (err) {
-      toast((err as Error).message)
+      toast(viError(err))
       setDeleting(false)
     }
   }

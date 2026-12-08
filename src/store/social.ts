@@ -4,6 +4,7 @@ import { displayName, useAuth } from './auth'
 import { onPlaylistEdit, useLibrary } from './library'
 import { coverFromString } from '../lib/format'
 import type { Playlist } from '../types'
+import { viError } from '../lib/errors'
 
 /**
  * Mạng xã hội: public profiles, following listeners, playlists shared by link (and on your profile),
@@ -50,7 +51,7 @@ export const useSocial = create<SocialState>()(() => ({ loaded: false, missing: 
 export const SOCIAL_SQL_HINT = 'Cần cập nhật cơ sở dữ liệu: chạy file supabase/features.sql trong Supabase (SQL Editor).'
 const needsSql = (msg: string) => /relation|does not exist|schema cache|function/i.test(msg)
 /** A readable message for a failed request. */
-export const socialError = (msg: string) => (needsSql(msg) ? SOCIAL_SQL_HINT : msg)
+export const socialError = (msg: string) => (needsSql(msg) ? SOCIAL_SQL_HINT : viError(msg))
 
 const me = () => useAuth.getState().user?.id
 

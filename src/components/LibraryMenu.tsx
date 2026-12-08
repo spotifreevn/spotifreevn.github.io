@@ -39,6 +39,7 @@ import { BlendCover } from './BlendCover'
 import { confirmDialog } from './ConfirmDialog'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import { PlaylistCover } from './Cover'
+import { viError } from '../lib/errors'
 
 const SITE = 'https://spotifreevn.github.io'
 
@@ -93,7 +94,7 @@ const sharing = (run: () => Promise<unknown>) => async () => {
   try {
     await run()
   } catch (e) {
-    toast((e as Error).message)
+    toast(viError(e))
   }
 }
 
@@ -532,7 +533,7 @@ export function useLibraryMenu() {
                 toast(mine ? 'Đã xóa Giai điệu chung' : 'Đã rời Giai điệu chung')
                 if (pathname === `/blend/${id}`) navigate('/')
               },
-              (e: Error) => toast(e.message),
+              (e: Error) => toast(viError(e)),
             )
           },
         },

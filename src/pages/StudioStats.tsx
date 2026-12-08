@@ -22,6 +22,7 @@ import { confirmDialog } from '../components/ConfirmDialog'
 import { supabase, type DbArtist, type DbSong } from '../lib/supabase'
 import { useAuth } from '../store/auth'
 import { toast } from '../store/ui'
+import { viError } from '../lib/errors'
 
 /**
  * Studio → Thống kê: accounts, visits, page views and plays (supabase/stats.sql). Admins only: the
@@ -119,7 +120,7 @@ export function StatsPanel({ songs, artists }: { songs: (DbSong & { performers: 
     const [s, m] = await Promise.all([supabase!.rpc('admin_stats', { days }), supabase!.rpc('monthly_listeners')])
     if (s.error) {
       if (/admin_stats|schema cache|does not exist/i.test(s.error.message)) setMissing(true)
-      else setError(s.error.message)
+      else setError(viError(s.error.message))
     } else {
       setMissing(false)
       setStats(s.data as Stats)
@@ -455,7 +456,7 @@ const accountName = (a: Account) => a.name || a.email?.split('@')[0] || 'Không 
 const accountError = (msg: string) =>
   /admin_(update|delete)_account|schema cache|does not exist/i.test(msg)
     ? 'Chưa có chức năng này: chạy lại file supabase/stats.sql trong Supabase → SQL Editor.'
-    : msg
+    : viError(msg)
 
 function Accounts({ onChanged }: { onChanged: () => void }) {
   const [query, setQuery] = useState('')
@@ -476,7 +477,7 @@ function Accounts({ onChanged }: { onChanged: () => void }) {
 
   const closeRequest = async (email: string) => {
     const { error } = await supabase!.rpc('admin_close_password_request', { email })
-    if (error) toast(error.message)
+    if (error) toast(viError(error.message))
     void loadRequests()
   }
 
@@ -484,7 +485,7 @@ function Accounts({ onChanged }: { onChanged: () => void }) {
   const answerRequest = async (r: PasswordRequest) => {
     const { data, error } = await supabase!.rpc('admin_accounts', { search: r.email, lim: 5, off: 0 })
     const account = ((data ?? []) as Account[]).find((a) => a.email?.toLowerCase() === r.email.toLowerCase())
-    if (error || !account) return toast(error?.message ?? 'Không tìm thấy tài khoản này')
+    if (error || !account) return toast(error ? viError(error.message) : 'Không tìm thấy tài khoản này')
     setEditing(account)
   }
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -527,7 +528,7 @@ function Accounts({ onChanged }: { onChanged: () => void }) {
       const { data, error } = await supabase!.rpc('admin_accounts', { search: search || null, lim: PAGE, off: offset })
       setLoading(false)
       if (error) {
-        setError(/admin_accounts|schema cache|does not exist/i.test(error.message) ? '' : error.message)
+        setError(/admin_accounts|schema cache|does not exist/i.test(error.message) ? '' : viError(error.message))
         return
       }
       setError('')

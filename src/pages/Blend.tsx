@@ -13,6 +13,7 @@ import { getTrack } from '../store/tracks'
 import { toast } from '../store/ui'
 import { copyText } from '../lib/clipboard'
 import { supabase } from '../lib/supabase'
+import { viError } from '../lib/errors'
 
 const COLOR = '#7a3bd6'
 
@@ -249,7 +250,7 @@ function Invite({ id, signedIn }: { id: string; signedIn: boolean }) {
                 await joinBlend(id)
                 toast('Đã tham gia Giai điệu chung')
               } catch (e) {
-                toast((e as Error).message)
+                toast(viError(e))
               }
               setBusy(false)
             }}

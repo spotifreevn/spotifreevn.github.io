@@ -32,6 +32,7 @@ import { RangeSlider } from './RangeSlider'
 import { WaveProgress } from './WaveProgress'
 import { enterFullscreen, miniPlayerSupported, openMiniPlayer } from './PlayerViews'
 import { toast } from '../store/ui'
+import { viError } from '../lib/errors'
 
 export function PlayerBar() {
   const currentId = usePlayer((s) => s.currentId)
@@ -183,7 +184,7 @@ function RightControls() {
         <IconButton
           label="Mở Trình phát thu nhỏ"
           disabled={!hasTrack}
-          onClick={() => openMiniPlayer().catch((e: Error) => toast(`Không mở được trình phát thu nhỏ: ${e.message}`))}
+          onClick={() => openMiniPlayer().catch((e: Error) => toast(`Không mở được trình phát thu nhỏ: ${viError(e)}`))}
         >
           <PictureInPicture2 size={18} />
         </IconButton>
