@@ -130,6 +130,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       plays: s.plays ?? 0,
       analysis: isAnalysis(s.analysis) ? s.analysis : undefined,
       hasLyrics: withLyrics.has(s.id) || undefined,
+      explicit: s.explicit || undefined,
       cover: s.cover_url ? { ...coverFromString(s.id), image: s.cover_url } : album.cover,
     })
   }

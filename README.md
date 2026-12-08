@@ -92,6 +92,10 @@ Không có Mac thì có thể:
   được bạn; chỉ hiện tên, không bao giờ hiện email
 - Chia sẻ danh sách phát (menu "…" → Chia sẻ): đăng lên hồ sơ, sao chép liên kết (ai có liên kết cũng xem và phát
   được), mời cộng tác (ai mở lời mời và tham gia thì cùng thêm / xóa bài), ngừng chia sẻ. Bài từ máy không được chia sẻ
+- Tổng kết năm (menu tài khoản → Tổng kết năm): phút nghe, lượt nghe, bài hát và nghệ sĩ nghe nhiều nhất, thể loại.
+  Chỉ người nghe đó xem được; không ghi lúc Nghe riêng tư; tính từ ngày cập nhật này
+- Nội dung nhạy cảm: quản trị viên đánh dấu E trong Studio → Sửa bài hát; người nghe tắt "Cho phép nội dung nhạy cảm"
+  (Cài đặt → Phát nhạc) để bỏ qua các bài này
 
 ### Phím tắt (máy tính)
 

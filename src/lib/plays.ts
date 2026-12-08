@@ -53,8 +53,28 @@ export function initPlayCounts() {
   let listened = 0
   let counted = false
 
+  // Tổng kết năm: the member's listening time and plays per song, sent now and then (not in Nghe riêng tư).
+  let pending = { song: '', seconds: 0, plays: 0 }
+  const flush = () => {
+    const { song, seconds, plays } = pending
+    pending = { song: '', seconds: 0, plays: 0 }
+    const s = Math.round(seconds)
+    if (!song || (!s && !plays) || !useAuth.getState().user) return
+    // Missing until features.sql has been run: nothing is kept then.
+    void db.rpc('log_listening', { song, plays, seconds: s }).then(() => {})
+  }
+  const remember = (song: string, seconds: number, play = 0) => {
+    if (useSettings.getState().privateSession || !useAuth.getState().user) return
+    if (pending.song !== song) flush()
+    pending = { song, seconds: pending.seconds + seconds, plays: pending.plays + play }
+    if (pending.seconds >= 120) flush()
+  }
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush())
+  window.addEventListener('pagehide', flush)
+
   usePlayer.subscribe((s) => {
     if (s.currentId === id) return
+    flush()
     id = s.currentId
     last = 0
     listened = 0
@@ -66,15 +86,19 @@ export function initPlayCounts() {
     const step = t - last
     // Back at the start (repeat, or "previous" on the same song): a new play.
     if (t < 1 && last > 5) {
+      flush()
       listened = 0
       counted = false
     }
     last = t
     const song = songId(id)
-    if (!song || counted || !s.isPlaying || step <= 0 || step > 2) return
+    if (!song || !s.isPlaying || step <= 0 || step > 2) return
+    remember(song, step)
+    if (counted) return
     listened += step
     if (listened < Math.min(30, (s.duration || 60) / 2)) return
     counted = true
+    remember(song, 0, 1)
     const track = id!
     const added = () => usePlaysAdded.setState((p) => ({ ...p, [track]: (p[track] ?? 0) + 1 }))
     // Private listening: the play counts, but not who listened.

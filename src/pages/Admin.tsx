@@ -1169,6 +1169,9 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
   const [cover, setCover] = useState<File | null>(null)
   const [dropCover, setDropCover] = useState(false)
   const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
+  const [explicit, setExplicit] = useState(!!song.explicit)
+  /** select('*') returns the column once features.sql has added it. */
+  const hasExplicit = 'explicit' in song
   /** The lyrics as saved (null while loading, '' when none) and as being edited. */
   const [savedLyrics, setSavedLyrics] = useState<string | null>(null)
   const [lyrics, setLyrics] = useState('')
@@ -1239,6 +1242,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           track_number: Number(trackNo) || null,
           year: Number(year) || null,
           genre: genre || null,
+          ...(hasExplicit ? { explicit } : {}),
           ...audioPatch,
           ...coverPatch,
         })
@@ -1357,6 +1361,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           }
           onPick={setAudio}
         />
+        <ExplicitToggle checked={explicit} onChange={setExplicit} available={hasExplicit} />
         <LyricsInput value={lyrics} onChange={setLyrics} loading={savedLyrics === null && !lyricsError} error={lyricsError} />
         <ModalActions status={status} onClose={onClose} />
       </form>
@@ -2344,6 +2349,31 @@ function BioInput({ value, onChange }: { value: string; onChange: (v: string) =>
         placeholder="Vài dòng về nghệ sĩ: quê quán, năm ra mắt, những bài hát nổi bật…"
       />
     </Field>
+  )
+}
+
+function ExplicitToggle({ checked, onChange, available }: { checked: boolean; onChange: (v: boolean) => void; available: boolean }) {
+  return (
+    <label
+      className={`flex items-center gap-3 rounded-2xl bg-elevated p-3 ring-1 ring-white/10 transition ${available ? 'cursor-pointer hover:ring-white/20' : 'opacity-60'}`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={!available}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-5 w-5 accent-[var(--color-accent)]"
+      />
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] bg-white/70 text-xs font-bold text-black">E</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">Nội dung nhạy cảm</span>
+        <span className="block text-xs text-subdued">
+          {available
+            ? 'Lời lẽ thô tục hoặc nội dung người lớn. Hiện nhãn E; người nghe có thể tắt để bỏ qua.'
+            : 'Chưa dùng được: hãy chạy supabase/features.sql trong Supabase → SQL Editor.'}
+        </span>
+      </span>
+    </label>
   )
 }
 

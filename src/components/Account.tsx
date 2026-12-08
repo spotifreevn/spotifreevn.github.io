@@ -135,6 +135,7 @@ function AccountMenu() {
               <Row to="/account" label="Tài khoản" onClick={close} />
               <Row to="/user/me" label="Hồ sơ" onClick={close} />
               <Row to="/recent" label="Gần đây" onClick={close} />
+              <Row to="/wrapped" label="Tổng kết năm" onClick={close} />
               <Row to="/help" label="Hỗ trợ" onClick={close} />
               <button
                 role="menuitemcheckbox"

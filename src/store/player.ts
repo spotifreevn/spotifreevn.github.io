@@ -365,6 +365,13 @@ export const usePlayer = create<PlayerState>()(
       muted: false,
 
       playContext: (ids, startIndex, context) => {
+        // "Cho phép nội dung nhạy cảm" off: E songs are left out (and can't be started).
+        if (ids.some(blocked)) {
+          const first = startIndex === undefined ? undefined : ids[startIndex]
+          if (first && blocked(first)) return void toast(EXPLICIT_OFF)
+          ids = ids.filter((id) => !blocked(id))
+          startIndex = first ? ids.indexOf(first) : undefined
+        }
         if (!ids.length || !canPlay()) return
         const { shuffle } = get()
         const start = startIndex ?? (shuffle ? Math.floor(Math.random() * ids.length) : 0)
@@ -378,15 +385,18 @@ export const usePlayer = create<PlayerState>()(
 
       playContextOrToggle: (ids, context) => {
         const s = get()
-        if (s.currentId && s.context?.type === context.type && s.context.id === context.id) s.toggle()
+        // A loaded E song that can't be resumed any more: start the list again without it.
+        const stuck = !useProgress.getState().isPlaying && !!s.currentId && blocked(s.currentId)
+        if (s.currentId && !stuck && s.context?.type === context.type && s.context.id === context.id) s.toggle()
         else s.playContext(ids, undefined, context)
       },
 
       toggle: () => {
         const { currentId } = get()
         if (!currentId) return
-        // Pausing is always allowed; starting needs an account.
+        // Pausing is always allowed; starting needs an account (and, for an E song, the setting on).
         if (!useProgress.getState().isPlaying && !canPlay()) return
+        if (!useProgress.getState().isPlaying && blocked(currentId)) return void toast(EXPLICIT_OFF)
         if (!audio.src) load(currentId, true)
         else if (audio.paused) audio.play().catch(() => {})
         else audio.pause()
@@ -499,7 +509,10 @@ export const usePlayer = create<PlayerState>()(
 
       cycleRepeat: () => set((s) => ({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' })),
 
-      addToQueue: (id) => set((s) => ({ userQueue: [...s.userQueue, id] })),
+      addToQueue: (id) => {
+        if (blocked(id)) return void toast(EXPLICIT_OFF)
+        set((s) => ({ userQueue: [...s.userQueue, id] }))
+      },
       removeFromUserQueue: (i) => set((s) => ({ userQueue: s.userQueue.filter((_, j) => j !== i) })),
       clearUserQueue: () => set({ userQueue: [] }),
 
@@ -541,8 +554,12 @@ export const usePlayer = create<PlayerState>()(
 
 /** Tự động phát's next songs: the smart DJ (key, tempo, energy, taste), or the simple picks when it's off. */
 function autoPicks(played: string[]) {
-  return useSettings.getState().smartMix ? smartQueue(played) : similarTracks(played)
+  return (useSettings.getState().smartMix ? smartQueue(played) : similarTracks(played)).filter((id) => !blocked(id))
 }
+
+/** An E song while "Cho phép nội dung nhạy cảm" is off. */
+const blocked = (id: string) => !useSettings.getState().explicit && !!getTrack(id)?.explicit
+const EXPLICIT_OFF = 'Bài này có nội dung nhạy cảm (E). Bật "Cho phép nội dung nhạy cảm" trong Cài đặt để nghe.'
 
 /**
  * Songs to play after a list ends: same artists first, then the same genre, then
@@ -559,7 +576,7 @@ function similarTracks(played: string[], count = 20): string[] {
     (t.albumId && genresPlayed.has(albumById[t.albumId]?.genre) ? 2 : 0) +
     Math.random()
   const fresh = catalogTracks
-    .filter((t) => !done.has(t.id) && t.src)
+    .filter((t) => !done.has(t.id) && t.src && !blocked(t.id))
     .map((t) => ({ id: t.id, s: score(t) }))
     .sort((a, b) => b.s - a.s)
     .slice(0, count)
@@ -584,7 +601,7 @@ export function playSimilar(id: string) {
  */
 export function playArtistSimilar(artistId: string, name: string) {
   const own = catalogTracks
-    .filter((t) => t.src && (t.artistIds ?? [t.artistId]).includes(artistId))
+    .filter((t) => t.src && !blocked(t.id) && (t.artistIds ?? [t.artistId]).includes(artistId))
     .map((t) => ({ id: t.id, s: (t.plays ?? 0) * (0.7 + Math.random() * 0.6) }))
     .sort((a, b) => b.s - a.s)
     .slice(0, 15)

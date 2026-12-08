@@ -170,6 +170,9 @@ export function ProfilePage() {
         <Link to="/recent" className={ghostBtn}>
           <History size={16} /> Nghe gần đây
         </Link>
+        <Link to="/wrapped" className={ghostBtn}>
+          <Sparkles size={16} /> Tổng kết năm
+        </Link>
       </div>
       <MySocial />
       {recentItems.length > 0 && (

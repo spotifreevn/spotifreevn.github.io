@@ -48,6 +48,8 @@ export interface DbSong {
   plays?: number
   /** Music analysis (see lib/analysis); missing before the column was added. */
   analysis?: unknown
+  /** Nội dung nhạy cảm (E); missing before features.sql was run. */
+  explicit?: boolean
   created_at: string
 }
 export interface DbSongArtist {

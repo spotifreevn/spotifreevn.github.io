@@ -1,4 +1,4 @@
--- Spotifree: listener features (deleting your own account, "Quên mật khẩu", lyrics, profiles, shared playlists).
+-- Spotifree: listener features (account deletion, "Quên mật khẩu", lyrics, profiles, shared playlists, Tổng kết năm, E).
 -- Run in Supabase → SQL Editor after setup.sql and stats.sql. Safe to run again.
 --
 -- Only adds things: tables and functions. Existing data is never deleted or changed.
@@ -307,3 +307,75 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.search_profiles(text) from public;
 grant execute on function public.search_profiles(text) to anon, authenticated;
+
+-- ---------- Nội dung nhạy cảm (E) ----------
+-- Marked in Studio (Sửa bài hát). Listeners can turn "Cho phép nội dung nhạy cảm" off to skip these songs.
+alter table public.songs add column if not exists explicit boolean not null default false;
+
+-- ---------- Tổng kết năm ----------
+-- What each member listened to, per year and song: how many plays and how many seconds. Only the member
+-- can read their own rows; the app adds to them through log_listening (not in "Nghe riêng tư").
+create table if not exists public.listening_history (
+  user_id uuid not null references auth.users on delete cascade,
+  year int not null,
+  song_id uuid not null references public.songs on delete cascade,
+  plays int not null default 0,
+  seconds int not null default 0,
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  primary key (user_id, year, song_id)
+);
+alter table public.listening_history enable row level security;
+drop policy if exists "listening_history: own rows" on public.listening_history;
+create policy "listening_history: own rows" on public.listening_history for select to authenticated using (user_id = auth.uid());
+
+create or replace function public.log_listening(song uuid, plays int, seconds int) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  p int := least(greatest(coalesce(log_listening.plays, 0), 0), 1);
+  s int := least(greatest(coalesce(log_listening.seconds, 0), 0), 900);
+begin
+  if auth.uid() is null or (p = 0 and s = 0) then return; end if;
+  if not exists (select 1 from public.songs where id = song) then return; end if;
+  insert into public.listening_history as h (user_id, year, song_id, plays, seconds)
+    values (auth.uid(), extract(year from now() at time zone 'Asia/Ho_Chi_Minh')::int, song, p, s)
+    on conflict (user_id, year, song_id) do update
+      set plays = h.plays + excluded.plays, seconds = h.seconds + excluded.seconds, last_at = now();
+end $$;
+revoke all on function public.log_listening(uuid, int, int) from public, anon;
+grant execute on function public.log_listening(uuid, int, int) to authenticated;
+
+-- Your year: minutes, plays, songs, top songs and artists, and the years that have data.
+create or replace function public.my_year_in_review(y int)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  with mine as (
+    select h.* from public.listening_history h where h.user_id = auth.uid() and h.year = y
+  ), artists as (
+    select sa.artist_id, sum(m.seconds)::int seconds, sum(m.plays)::int plays, count(*)::int songs
+    from mine m join public.song_artists sa on sa.song_id = m.song_id
+    group by sa.artist_id
+  ), genres as (
+    select s.genre, sum(m.seconds)::int seconds
+    from mine m join public.songs s on s.id = m.song_id
+    where s.genre is not null
+    group by s.genre
+  )
+  select jsonb_build_object(
+    'year', y,
+    'seconds', coalesce((select sum(seconds) from mine), 0),
+    'plays', coalesce((select sum(plays) from mine), 0),
+    'songs', (select count(*) from mine),
+    'artists', (select count(*) from artists),
+    'since', (select min(first_at) from mine),
+    'top_songs', coalesce((select jsonb_agg(jsonb_build_object('song_id', song_id, 'plays', plays, 'seconds', seconds))
+                           from (select * from mine order by plays desc, seconds desc limit 10) t), '[]'::jsonb),
+    'top_artists', coalesce((select jsonb_agg(jsonb_build_object('artist_id', artist_id, 'plays', plays, 'seconds', seconds, 'songs', songs))
+                             from (select * from artists order by seconds desc, plays desc limit 5) t), '[]'::jsonb),
+    'top_genre', (select genre from genres order by seconds desc limit 1),
+    'years', coalesce((select jsonb_agg(distinct h.year) from public.listening_history h where h.user_id = auth.uid()), '[]'::jsonb)
+  )
+  where auth.uid() is not null
+$$;
+revoke all on function public.my_year_in_review(int) from public, anon;
+grant execute on function public.my_year_in_review(int) to authenticated;

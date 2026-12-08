@@ -33,6 +33,8 @@ interface Settings {
   smartMix: boolean
   /** Cân bằng âm lượng: loud songs are turned down to match the others (songs analysed for loudness). */
   normalize: boolean
+  /** "Cho phép nội dung nhạy cảm": off skips songs marked E. */
+  explicit: boolean
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -51,6 +53,7 @@ export const useSettings = create<Settings>()(
       gapless: true,
       smartMix: true,
       normalize: true,
+      explicit: true,
       set: (patch) => set(patch),
     }),
     {

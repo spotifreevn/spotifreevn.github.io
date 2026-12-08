@@ -6,6 +6,7 @@ import { formatDate, formatTime } from '../lib/format'
 import { formatPlays, usePlaysAdded } from '../lib/plays'
 import { useIsMobile } from '../lib/platform'
 import { usePlayer, useProgress } from '../store/player'
+import { useSettings } from '../store/settings'
 import { ensureDurations, useDuration, useTrackStore } from '../store/tracks'
 import { nextSort, sortId, sortOptions, sortRows, useListSort, type SortKey, type TrackSort } from '../lib/trackSort'
 import type { PlayContext, Track } from '../types'
@@ -40,6 +41,22 @@ interface Props {
   presorted?: boolean
   /** Name of the list's own order in the "Sắp xếp" menu. */
   defaultOrder?: string
+}
+
+/** An E song while "Cho phép nội dung nhạy cảm" is off: shown dimmed, skipped when playing. */
+const useHidden = (t: Track) => useSettings((s) => !s.explicit && !!t.explicit)
+
+/** The "E" label of songs with explicit content. */
+export function ExplicitBadge() {
+  return (
+    <span
+      title="Nội dung nhạy cảm"
+      aria-label="Nội dung nhạy cảm"
+      className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-[3px] bg-white/60 px-1 text-[10px] leading-none font-bold text-black"
+    >
+      E
+    </span>
+  )
 }
 
 export function Equalizer() {
@@ -336,17 +353,19 @@ function MobileRow({
   onPlay: () => void
   onMenu: () => void
 }) {
+  const hidden = useHidden(track)
   return (
     <div
       data-song={track.id}
       onClick={onPlay}
-      className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors active:bg-white/10 ${active ? 'bg-white/[0.06]' : ''}`}
+      className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors active:bg-white/10 ${active ? 'bg-white/[0.06]' : ''} ${hidden ? 'opacity-40' : ''}`}
     >
       {showCover && <Cover spec={track.cover} className="h-12 w-12 rounded-lg" />}
       <div className="min-w-0 flex-1">
         <div className={`flex items-center gap-2 truncate ${active ? 'text-accent' : 'text-white'}`}>
           {playing && <Equalizer />}
           <span className="truncate">{track.title}</span>
+          {track.explicit && <ExplicitBadge />}
         </div>
         <div className="truncate text-sm text-subdued">{artistNames(track)}</div>
       </div>
@@ -394,6 +413,7 @@ const Row = memo(function Row({
   const t = row.track
   const duration = useDuration(t.id)
   const added = usePlaysAdded((s) => s[t.id] ?? 0)
+  const hidden = useHidden(t)
 
   return (
     <div
@@ -410,7 +430,8 @@ const Row = memo(function Row({
         e.preventDefault()
         onMenu(e.clientX, e.clientY)
       }}
-      className={`group grid h-[60px] items-center gap-4 rounded-xl px-4 transition-colors ${active ? 'bg-white/[0.07]' : 'hover:bg-white/[0.05]'}`}
+      className={`group grid h-[60px] items-center gap-4 rounded-xl px-4 transition-colors ${active ? 'bg-white/[0.07]' : 'hover:bg-white/[0.05]'} ${hidden ? 'opacity-40' : ''}`}
+      title={hidden ? 'Nội dung nhạy cảm: đang tắt trong Cài đặt' : undefined}
       style={{ gridTemplateColumns: cols }}
     >
       <div className="flex justify-end text-subdued tabular-nums">
@@ -427,7 +448,10 @@ const Row = memo(function Row({
       <div className="flex min-w-0 items-center gap-3">
         {showCover && <Cover spec={t.cover} className="h-11 w-11 rounded-lg shadow-md" />}
         <div className="min-w-0">
-          <div className={`truncate ${active ? 'text-accent' : 'text-white'}`}>{t.title}</div>
+          <div className={`flex items-center gap-2 ${active ? 'text-accent' : 'text-white'}`}>
+            <span className="truncate">{t.title}</span>
+            {t.explicit && <ExplicitBadge />}
+          </div>
           {showArtist && (
             <div className="truncate text-sm text-subdued">
               <ArtistLinks track={t} />

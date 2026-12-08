@@ -34,6 +34,8 @@ export interface Track {
   analysis?: SongAnalysis
   /** Has lyrics entered in Studio (loaded when the Lời bài hát view opens). */
   hasLyrics?: boolean
+  /** Nội dung nhạy cảm (E), marked in Studio. */
+  explicit?: boolean
 }
 
 export type AlbumType = 'Album' | 'EP' | 'Đĩa đơn'
@@ -100,7 +102,7 @@ export interface Folder {
 /** What a library row is: "playlist:<id>", "album:<id>", "artist:<id>", "folder:<id>" or "liked". */
 export type LibraryKey = string
 
-export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search' | 'similar' | 'shared'
+export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search' | 'similar' | 'shared' | 'wrapped'
 
 export interface PlayContext {
   type: ContextType

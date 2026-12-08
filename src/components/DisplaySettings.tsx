@@ -220,7 +220,7 @@ export function ShortcutList() {
 
 /** Phát nhạc: Tự động phát, then Chuyển tiếp bài hát (in the quick settings and on the Cài đặt page). */
 export function PlaybackControls() {
-  const { autoplay, smartMix, normalize, set } = useSettings()
+  const { autoplay, smartMix, normalize, explicit, set } = useSettings()
   return (
     <>
       <Toggle
@@ -247,6 +247,12 @@ export function PlaybackControls() {
           onChange={(v) => set({ normalize: v })}
         />
       )}
+      <Toggle
+        label="Cho phép nội dung nhạy cảm"
+        hint="Tắt để bỏ qua các bài có nhãn E (lời lẽ thô tục, nội dung người lớn)."
+        checked={explicit}
+        onChange={(v) => set({ explicit: v })}
+      />
       <TransitionSettings />
     </>
   )
