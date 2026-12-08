@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatTime } from '../lib/format'
+import { t } from '../lib/i18n'
 
 /** About one bar per 6.5 px (2 px gaps included), between 24 and 84 bars. */
 const barsFor = (width: number) => Math.max(24, Math.min(84, Math.round(width / 6.5)))
@@ -52,7 +53,7 @@ export function WaveProgress({
   seed: string
   currentTime: number
   duration: number
-  onSeek: (t: number) => void
+  onSeek: (tk: number) => void
   playing?: boolean
   /** Elapsed time on the left, length on the right. */
   times?: boolean
@@ -77,13 +78,13 @@ export function WaveProgress({
   useEffect(() => {
     if (pending === null) return
     if (Math.abs(currentTime - pending) < 1.5) return setPending(null)
-    const t = setTimeout(() => setPending(null), 1500)
-    return () => clearTimeout(t)
+    const tk = setTimeout(() => setPending(null), 1500)
+    return () => clearTimeout(tk)
   }, [currentTime, pending])
   useEffect(() => setPending(null), [seed])
 
-  const seekTo = (t: number) => {
-    const to = Math.min(duration, Math.max(0, t))
+  const seekTo = (tk: number) => {
+    const to = Math.min(duration, Math.max(0, tk))
     setPending(to)
     onSeek(to)
   }
@@ -137,7 +138,7 @@ export function WaveProgress({
     <div
       role="slider"
       tabIndex={duration ? 0 : -1}
-      aria-label="Tiến trình"
+      aria-label={t('Tiến trình')}
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
       aria-valuenow={Math.round(time)}

@@ -27,6 +27,7 @@ import { Cover } from './Cover'
 import { sleepMenu, useSleepLabel } from './SleepTimer'
 import { MixBadge, MixCover } from './MixTransition'
 import { WaveProgress } from './WaveProgress'
+import { t } from '../lib/i18n'
 
 const TABS = ['/', '/search', '/library']
 
@@ -67,9 +68,9 @@ export function MobileNav() {
       className="mobile-nav lens relative grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl"
     >
       {index >= 0 && <span className={`tab-drop ${flip ? 'drop-a' : 'drop-b'}`} style={{ '--i': index } as CSSProperties} aria-hidden />}
-      <Tab to="/" icon={<House size={22} />} label="Trang chủ" />
-      <Tab to="/search" icon={<Compass size={22} />} label="Khám phá" />
-      <Tab to="/library" icon={<Library size={22} />} label="Thư viện" />
+      <Tab to="/" icon={<House size={22} />} label={t('Trang chủ')} />
+      <Tab to="/search" icon={<Compass size={22} />} label={t('Khám phá')} />
+      <Tab to="/library" icon={<Library size={22} />} label={t('Thư viện')} />
     </nav>
   )
 }
@@ -124,7 +125,7 @@ export function MiniPlayer() {
         <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-4 pr-1">
           <LikeButton trackId={track.id} size={22} />
           <button
-            aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+            aria-label={isPlaying ? t('Tạm dừng') : t('Phát')}
             onClick={() => usePlayer.getState().toggle()}
             className="bg-brand flex h-10 w-10 items-center justify-center rounded-[14px] text-on-accent active:scale-95"
           >
@@ -173,7 +174,7 @@ export function FullPlayer() {
       style={{ background: `linear-gradient(to bottom, ${color}, var(--color-canvas) 85%)` }}
     >
       <div className="flex items-center justify-between">
-        <button aria-label="Thu nhỏ" onClick={close} className="-ml-2 p-2">
+        <button aria-label={t('Thu nhỏ')} onClick={close} className="-ml-2 p-2">
           <ChevronDown size={28} />
         </button>
         <div className="min-w-0 text-center">
@@ -203,31 +204,31 @@ export function FullPlayer() {
       <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} className="mt-5" />
 
       <div className="mt-3 flex items-center justify-between">
-        <button aria-label="Trộn bài" onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white'}>
+        <button aria-label={t('Trộn bài')} onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white'}>
           <Shuffle size={24} />
         </button>
-        <button aria-label="Trước" onClick={prev}>
+        <button aria-label={t('Trước')} onClick={prev}>
           <SkipBack size={34} fill="currentColor" />
         </button>
         <button
-          aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+          aria-label={isPlaying ? t('Tạm dừng') : t('Phát')}
           onClick={toggle}
           className="bg-brand flex h-16 w-16 items-center justify-center rounded-full text-on-accent shadow-glow active:scale-95"
         >
           {isPlaying ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" className="ml-1" />}
         </button>
-        <button aria-label="Tiếp" onClick={() => next()}>
+        <button aria-label={t('Tiếp')} onClick={() => next()}>
           <SkipForward size={34} fill="currentColor" />
         </button>
-        <button aria-label="Lặp lại" onClick={cycleRepeat} className={repeat !== 'off' ? 'text-accent' : 'text-white'}>
+        <button aria-label={t('Lặp lại')} onClick={cycleRepeat} className={repeat !== 'off' ? 'text-accent' : 'text-white'}>
           {repeat === 'one' ? <Repeat1 size={24} /> : <Repeat size={24} />}
         </button>
       </div>
 
       <div className="mt-6 flex items-center justify-between">
         <button
-          aria-label={track?.hasLyrics ? 'Lời bài hát' : 'Bài này chưa có lời'}
-          title={track?.hasLyrics ? undefined : 'Bài này chưa có lời'}
+          aria-label={track?.hasLyrics ? t('Lời bài hát') : t('Bài này chưa có lời')}
+          title={track?.hasLyrics ? undefined : t('Bài này chưa có lời')}
           disabled={!track?.hasLyrics}
           onClick={() => navigate('/lyrics')}
           className="text-white/80 disabled:opacity-30"
@@ -244,7 +245,7 @@ export function FullPlayer() {
         >
           <Moon size={22} />
         </button>
-        <button aria-label="Danh sách chờ" onClick={() => navigate('/queue')} className="text-white/80">
+        <button aria-label={t('Danh sách chờ')} onClick={() => navigate('/queue')} className="text-white/80">
           <ListMusic size={22} />
         </button>
       </div>

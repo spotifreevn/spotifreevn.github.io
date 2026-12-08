@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { useLibrary } from './library'
 import { toast } from './ui'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 /**
  * Member accounts (Supabase Auth) and syncing each member's library
@@ -300,13 +301,13 @@ async function checkAccount() {
   pushTimer = undefined
   loaded = false
   await supabase.auth.signOut({ scope: 'local' })
-  toast('Tài khoản đã bị xóa, bạn đã được đăng xuất')
+  toast(t('Tài khoản đã bị xóa, bạn đã được đăng xuất'))
 }
 
 // ---------- account actions ----------
 
 // Sign-up says "already exists" for an email that has an account; everything else is the shared list.
-export const authMessage = (msg: string) => (/already exists/i.test(msg) ? 'Email này đã có tài khoản. Hãy đăng nhập.' : viError(msg))
+export const authMessage = (msg: string) => (/already exists/i.test(msg) ? t('Email này đã có tài khoản. Hãy đăng nhập.') : viError(msg))
 
 export async function signIn(email: string, password: string) {
   takeGoogleIntent()
@@ -425,7 +426,7 @@ function afterOAuthRedirect() {
     useAuth.setState({
       oauthError:
         /access_denied/i.test(code ?? '') && !/signup/i.test(description ?? '')
-          ? 'Bạn đã hủy đăng nhập bằng Google.'
+          ? t('Bạn đã hủy đăng nhập bằng Google.')
           : authMessage(description ?? code ?? ''),
     })
   }
@@ -454,7 +455,9 @@ export async function requestPasswordReset(email: string): Promise<'mail' | 'adm
   if (/failed to fetch|network/i.test(error.message)) throw new Error(authMessage(error.message))
   const { error: e2 } = await supabase!.rpc('request_password_help', { email: clean })
   if (e2)
-    throw new Error(/request_password_help|schema cache/i.test(e2.message) ? 'Spotifree chưa bật chức năng này.' : authMessage(e2.message))
+    throw new Error(
+      /request_password_help|schema cache/i.test(e2.message) ? t('Spotifree chưa bật chức năng này.') : authMessage(e2.message),
+    )
   return 'admin'
 }
 
@@ -463,7 +466,7 @@ export async function deleteMyAccount() {
   const { error } = await supabase!.rpc('delete_my_account')
   if (error)
     throw new Error(
-      /delete_my_account|schema cache/i.test(error.message) ? 'Spotifree chưa bật chức năng này.' : authMessage(error.message),
+      /delete_my_account|schema cache/i.test(error.message) ? t('Spotifree chưa bật chức năng này.') : authMessage(error.message),
     )
   clearTimeout(pushTimer)
   pushTimer = undefined

@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { Trash2, Upload } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { PlayButton } from '../components/Buttons'
@@ -25,9 +26,9 @@ export default function LocalFiles() {
     setBusy(true)
     try {
       const n = await addLocalFiles([...files])
-      toast(n ? `Đã thêm ${n} bài hát` : 'Không có tệp âm thanh hợp lệ')
+      toast(n ? t('Đã thêm {0} bài hát', n) : t('Không có tệp âm thanh hợp lệ'))
     } catch {
-      toast('Không lưu được tệp. Trình duyệt có thể đã hết dung lượng.')
+      toast(t('Không lưu được tệp. Trình duyệt có thể đã hết dung lượng.'))
     } finally {
       setBusy(false)
     }
@@ -51,14 +52,14 @@ export default function LocalFiles() {
     >
       <PageHeader
         color={COLOR}
-        kind="Danh sách phát"
-        title="Tệp cục bộ"
+        kind={t('Danh sách phát')}
+        title={t('Tệp cục bộ')}
         cover={<LocalCover className="h-full w-full" />}
         meta={
           <>
-            <span>Nhạc trên máy tính của bạn, lưu ngay trong trình duyệt</span>
+            <span>{t('Nhạc trên máy tính của bạn, lưu ngay trong trình duyệt')}</span>
             <Dot />
-            <span>{local.length} bài hát</span>
+            <span>{t('{0} bài hát', local.length)}</span>
           </>
         }
       />
@@ -67,7 +68,12 @@ export default function LocalFiles() {
           <PlayButton
             size="lg"
             playing={playing}
-            onClick={() => usePlayer.getState().playContextOrToggle(local.map((t) => t.id), LOCAL_CONTEXT)}
+            onClick={() =>
+              usePlayer.getState().playContextOrToggle(
+                local.map((tk) => tk.id),
+                LOCAL_CONTEXT,
+              )
+            }
           />
         )}
         <button
@@ -75,7 +81,7 @@ export default function LocalFiles() {
           disabled={busy}
           className="flex items-center gap-2 rounded-full border border-white/40 px-5 py-2 text-sm font-bold transition hover:scale-105 hover:border-white disabled:opacity-50"
         >
-          <Upload size={16} /> {busy ? 'Đang thêm…' : 'Thêm tệp nhạc'}
+          <Upload size={16} /> {busy ? t('Đang thêm…') : t('Thêm tệp nhạc')}
         </button>
         <input
           ref={inputRef}
@@ -94,16 +100,16 @@ export default function LocalFiles() {
         <>
           <TrackList rows={rows} context={LOCAL_CONTEXT} showAddedAt showAlbum={false} />
           <div className="mt-6 px-6">
-            <h3 className="mb-2 text-sm font-bold text-subdued">Quản lý tệp</h3>
+            <h3 className="mb-2 text-sm font-bold text-subdued">{t('Quản lý tệp')}</h3>
             <div className="flex flex-wrap gap-2">
-              {local.map((t) => (
+              {local.map((tk) => (
                 <button
-                  key={t.id}
-                  onClick={() => removeLocalTrack(t.id).then(() => toast(`Đã xóa ${t.title}`))}
+                  key={tk.id}
+                  onClick={() => removeLocalTrack(tk.id).then(() => toast(t('Đã xóa {0}', tk.title)))}
                   className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20"
-                  title="Xóa tệp này khỏi Spotifree"
+                  title={t('Xóa tệp này khỏi Spotifree')}
                 >
-                  <Trash2 size={12} /> {t.title}
+                  <Trash2 size={12} /> {tk.title}
                 </button>
               ))}
             </div>
@@ -112,16 +118,16 @@ export default function LocalFiles() {
       ) : (
         <div className="mx-6 mt-4 rounded-lg border-2 border-dashed border-white/20 p-12 text-center">
           <Upload size={40} className="mx-auto text-subdued" />
-          <h2 className="mt-4 text-2xl font-bold">Kéo thả tệp nhạc vào đây</h2>
+          <h2 className="mt-4 text-2xl font-bold">{t('Kéo thả tệp nhạc vào đây')}</h2>
           <p className="mt-2 text-subdued">
-            Hỗ trợ MP3, M4A, WAV, OGG, FLAC… Đặt tên tệp dạng "Nghệ sĩ - Tên bài.mp3" để hiện đúng nghệ sĩ.
+            {t('Hỗ trợ MP3, M4A, WAV, OGG, FLAC… Đặt tên tệp dạng "Nghệ sĩ - Tên bài.mp3" để hiện đúng nghệ sĩ.')}
           </p>
         </div>
       )}
 
       {dragging && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-lg border-4 border-accent bg-black/60 text-2xl font-bold">
-          Thả để thêm vào Tệp cục bộ
+          {t('Thả để thêm vào Tệp cục bộ')}
         </div>
       )}
     </div>

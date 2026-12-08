@@ -4,6 +4,7 @@ import { albumArtistIds, albums } from '../data/catalog'
 import { UPDATES } from '../data/updates'
 import { useLibrary } from '../store/library'
 import type { Album } from '../types'
+import { t } from './i18n'
 
 /**
  * "Có gì mới" (the bell in the top bar): new releases from followed artists,
@@ -39,11 +40,11 @@ function build(followed: string[]): Notification[] {
 
   const releases: Notification[] = recent
     .filter((x) => albumArtistIds(x.a).some((id) => following.has(id)))
-    .map(({ a, time }) => ({ id: `release:${a.id}`, kind: 'release', time, album: a, title: a.title, text: a.type }))
+    .map(({ a, time }) => ({ id: `release:${a.id}`, kind: 'release', time, album: a, title: a.title, text: t(a.type) }))
   const discover: Notification[] = recent
     .filter((x) => !albumArtistIds(x.a).some((id) => following.has(id)))
     .slice(0, 8)
-    .map(({ a, time }) => ({ id: `new:${a.id}`, kind: 'new', time, album: a, title: a.title, text: a.type }))
+    .map(({ a, time }) => ({ id: `new:${a.id}`, kind: 'new', time, album: a, title: a.title, text: t(a.type) }))
   const app: Notification[] = UPDATES.map((u, i) => ({
     id: `app:${u.version}`,
     kind: 'app',

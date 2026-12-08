@@ -10,6 +10,7 @@ import { albumsByGenre, artistsByGenre, ccGenres, genreById, tracksByGenre, vnGe
 import { useContextState, usePlayer } from '../store/player'
 import { useHeaderColor } from '../store/ui'
 import NotFound from './NotFound'
+import { t } from '../lib/i18n'
 
 export default function GenrePage() {
   const { id = '' } = useParams()
@@ -50,13 +51,13 @@ export default function GenrePage() {
           ))}
         </div>
         <span className="relative inline-block rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
-          Thể loại
+          {t('Thể loại')}
         </span>
         <h1 className="fade-up relative mt-3 max-w-[60%] text-5xl leading-[1.25] font-black tracking-[-0.01em] title-shadow md:text-7xl xl:text-[96px]">
           {genre.name}
         </h1>
         <div className="relative mt-3 text-sm text-white/85">
-          {genreArtists.length} nghệ sĩ • {genreAlbums.length} bản phát hành • {tracks.length} bài hát
+          {t('{0} nghệ sĩ • {1} bản phát hành • {2} bài hát', genreArtists.length, genreAlbums.length, tracks.length)}
         </div>
       </header>
       <ActionBar color={genre.color}>
@@ -65,7 +66,7 @@ export default function GenrePage() {
           playing={playing}
           onClick={() =>
             usePlayer.getState().playContextOrToggle(
-              tracks.map((t) => t.id),
+              tracks.map((tk) => tk.id),
               context,
             )
           }
@@ -81,17 +82,17 @@ export default function GenrePage() {
             ))}
         </div>
       </ActionBar>
-      <Shelf title="Nghệ sĩ">
+      <Shelf title={t('Nghệ sĩ')}>
         {artistItems.map((i) => (
           <ContextCard key={i.ctx.id} item={i} />
         ))}
       </Shelf>
-      <Shelf title="Album & đĩa đơn">
+      <Shelf title={t('Album & đĩa đơn')}>
         {albumItems.map((i) => (
           <ContextCard key={i.ctx.id} item={i} />
         ))}
       </Shelf>
-      <h2 className="mb-2 px-4 text-2xl font-bold md:px-6">Tất cả bài hát</h2>
+      <h2 className="mb-2 px-4 text-2xl font-bold md:px-6">{t('Tất cả bài hát')}</h2>
       <TrackList rows={rows} context={context} />
     </div>
   )

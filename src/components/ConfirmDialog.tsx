@@ -2,6 +2,7 @@ import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
+import { t } from '../lib/i18n'
 
 export interface ConfirmOptions {
   title: string
@@ -124,7 +125,7 @@ export function ConfirmHost() {
             onClick={() => answer(false)}
             className="h-12 rounded-2xl bg-white/[0.08] font-bold text-white ring-1 ring-white/10 transition outline-none hover:bg-white/[0.13] focus-visible:ring-2 focus-visible:ring-white/60"
           >
-            {req.cancelLabel ?? 'Giữ lại'}
+            {req.cancelLabel ?? t('Giữ lại')}
           </button>
           <button
             onClick={() => answer(true)}
@@ -134,7 +135,7 @@ export function ConfirmHost() {
                 : 'bg-brand text-on-accent'
             }`}
           >
-            {req.confirmLabel ?? 'Xóa'}
+            {req.confirmLabel ?? t('Xóa')}
           </button>
         </div>
         {req.note && (

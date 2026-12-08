@@ -1,6 +1,7 @@
 import { coverFromString } from '../lib/format'
 import type { Album, AlbumType, Artist, Genre, Track } from '../types'
 import raw from './catalog.json'
+import { t } from '../lib/i18n'
 
 /**
  * Two sources:
@@ -66,6 +67,12 @@ export const VN_GENRES: Genre[] = [
   { id: 'vn', name: 'Nhạc Việt khác', color: '#3d5a80', group: 'vn', section: 'Khác' },
 ]
 
+// Shown in the chosen language (ids stay the same, so stored songs keep their genre).
+for (const g of VN_GENRES) {
+  const vi = g.name
+  Object.defineProperty(g, 'name', { get: () => t(vi), enumerable: true })
+}
+
 const ccGenreList: Genre[] = raw.genres.map((g) => ({ ...g, group: 'cc' as const }))
 
 export const genres: Genre[] = [...VN_GENRES, ...ccGenreList]
@@ -98,22 +105,22 @@ export const albums: Album[] = raw.albums.map((a) => ({
 export const artistById: Record<string, Artist> = Object.fromEntries(artists.map((a) => [a.id, a]))
 export const albumById: Record<string, Album> = Object.fromEntries(albums.map((a) => [a.id, a]))
 
-export const tracks: Track[] = raw.tracks.map((t) => ({
-  id: t.id,
-  title: t.title,
-  artistId: t.artistId,
-  artistName: t.artistName,
-  albumId: t.albumId,
-  albumTitle: t.albumTitle,
-  src: t.src,
-  duration: t.duration,
-  license: t.license,
-  licenseUrl: t.licenseUrl,
-  sourceUrl: t.sourceUrl,
-  cover: albumById[t.albumId]?.cover ?? { ...coverFromString(t.id), image: t.image },
+export const tracks: Track[] = raw.tracks.map((tk) => ({
+  id: tk.id,
+  title: tk.title,
+  artistId: tk.artistId,
+  artistName: tk.artistName,
+  albumId: tk.albumId,
+  albumTitle: tk.albumTitle,
+  src: tk.src,
+  duration: tk.duration,
+  license: tk.license,
+  licenseUrl: tk.licenseUrl,
+  sourceUrl: tk.sourceUrl,
+  cover: albumById[tk.albumId]?.cover ?? { ...coverFromString(tk.id), image: tk.image },
 }))
 
-export const catalogTrackById: Record<string, Track> = Object.fromEntries(tracks.map((t) => [t.id, t]))
+export const catalogTrackById: Record<string, Track> = Object.fromEntries(tracks.map((tk) => [tk.id, tk]))
 
 /** The release's main artists: one, or all of them for a shared single / EP / album. */
 export const albumArtistIds = (a: Album) => a.artistIds ?? [a.artistId]
@@ -127,8 +134,8 @@ export const albumsByArtist = (artistId: string) =>
 /** An artist's tracks: their own albums in order, then songs they're featured on. */
 export const tracksByArtist = (artistId: string) => {
   const own = albumsByArtist(artistId).flatMap((a) => a.trackIds.map((id) => catalogTrackById[id]).filter(Boolean))
-  const ownIds = new Set(own.map((t) => t.id))
-  const featured = tracks.filter((t) => !ownIds.has(t.id) && t.artistIds?.includes(artistId))
+  const ownIds = new Set(own.map((tk) => tk.id))
+  const featured = tracks.filter((tk) => !ownIds.has(tk.id) && tk.artistIds?.includes(artistId))
   return [...own, ...featured]
 }
 
@@ -248,9 +255,9 @@ export function addRemoteCatalog(data: { artists: Artist[]; albums: Album[]; tra
     albums.push(a)
     albumById[a.id] = a
   }
-  for (const t of data.tracks) {
-    tracks.push(t)
-    catalogTrackById[t.id] = t
+  for (const tk of data.tracks) {
+    tracks.push(tk)
+    catalogTrackById[tk.id] = tk
   }
   latestAlbums = data.albums
   featuredArtists = homeArtists(data.artists, data.albums)

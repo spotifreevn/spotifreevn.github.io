@@ -11,6 +11,7 @@ import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { toast } from '../store/ui'
 import NotFound from './NotFound'
+import { t } from '../lib/i18n'
 
 const COLOR = '#3a4a6b'
 
@@ -66,12 +67,12 @@ export default function FolderPage() {
         if (!pid) return
         e.preventDefault()
         useLibrary.getState().moveToFolder(pid, id)
-        toast(`Đã chuyển vào ${folder.name}`)
+        toast(t('Đã chuyển vào {0}', folder.name))
       }}
     >
       <PageHeader
         color={COLOR}
-        kind="Thư mục"
+        kind={t('Thư mục')}
         title={folder.name}
         onTitleClick={() => {
           setName(folder.name)
@@ -94,7 +95,7 @@ export default function FolderPage() {
                 onBlur={finishRename}
                 onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
                 maxLength={100}
-                aria-label="Tên thư mục"
+                aria-label={t('Tên thư mục')}
                 className="w-full max-w-[640px] rounded-xl bg-black/30 px-3 py-1 text-4xl font-black tracking-[-0.01em] outline-none ring-2 ring-white/40 focus:ring-accent md:text-6xl"
               />
             </form>
@@ -107,11 +108,11 @@ export default function FolderPage() {
         }
         meta={
           <>
-            <span className="font-bold text-white">{folder.playlistIds.length} danh sách phát</span>
+            <span className="font-bold text-white">{t('{0} danh sách phát', folder.playlistIds.length)}</span>
             {ids.length > 0 && (
               <>
                 <Dot />
-                <span>{ids.length} bài hát</span>
+                <span>{t('{0} bài hát', ids.length)}</span>
               </>
             )}
           </>
@@ -125,7 +126,7 @@ export default function FolderPage() {
           onClick={() => navigate(`/playlist/${useLibrary.getState().createPlaylist(undefined, id)}`)}
           className="flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15"
         >
-          <ListMusic size={16} /> Tạo danh sách phát
+          <ListMusic size={16} /> {t('Tạo danh sách phát')}
         </button>
         <button
           onClick={() => {
@@ -134,10 +135,10 @@ export default function FolderPage() {
           }}
           className="flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15"
         >
-          <Pencil size={15} /> Đổi tên
+          <Pencil size={15} /> {t('Đổi tên')}
         </button>
         <button
-          aria-label="Tùy chọn khác"
+          aria-label={t('Tùy chọn khác')}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             openMenu(r.left, r.bottom + 6, `folder:${id}`)
@@ -157,9 +158,11 @@ export default function FolderPage() {
       ) : (
         <div className="mx-4 rounded-3xl border border-dashed border-white/15 px-6 py-12 text-center md:mx-7">
           <FolderIcon size={40} className="mx-auto mb-3 text-subdued" />
-          <div className="text-lg font-bold">Thư mục này còn trống</div>
+          <div className="text-lg font-bold">{t('Thư mục này còn trống')}</div>
           <p className="mx-auto mt-1 max-w-md text-sm text-subdued">
-            Kéo danh sách phát từ Thư viện bên trái thả vào đây, hoặc bấm chuột phải vào một danh sách phát → “Di chuyển sang thư mục”.
+            {t(
+              'Kéo danh sách phát từ Thư viện bên trái thả vào đây, hoặc bấm chuột phải vào một danh sách phát → “Di chuyển sang thư mục”.',
+            )}
           </p>
         </div>
       )}

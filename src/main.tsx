@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { Fragment, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter } from 'react-router'
 import '@fontsource/be-vietnam-pro/400.css'
@@ -12,6 +12,7 @@ import './index.css'
 import './store/settings'
 import { startLiquidGlass } from './lib/liquidGlass'
 import { startScrollbars } from './lib/scrollbars'
+import { t, useLang } from './lib/i18n'
 import { startVietnameseFormMessages } from './lib/formMessages'
 import { loadLocalTracks } from './lib/localFiles'
 import { isElectron, isNativeApp } from './lib/platform'
@@ -62,6 +63,12 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !isElectron && !isNa
   window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}))
 }
 
+/** Choosing another language redraws the app in it; the music keeps playing (the player lives outside React). */
+function InLanguage({ children }: { children: ReactNode }) {
+  const lang = useLang((s) => s.lang)
+  return <Fragment key={lang}>{children}</Fragment>
+}
+
 // Another site showing Spotifree inside a frame could lay invisible buttons over it and trick
 // someone into clicking "Xóa" or "Đổi mật khẩu" (clickjacking). Don't draw the app there.
 const framed = (() => {
@@ -79,19 +86,25 @@ if (framed) {
     '<a target="_blank" rel="noopener" style="color:#ffc35a"></a></div>'
   const link = root.querySelector('a')!
   link.href = location.href
-  link.textContent = 'Mở Spotifree trong tab mới'
+  link.textContent = t('Mở Spotifree trong tab mới')
 } else
   catalogReady.finally(() =>
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
-        <UpdateBanner />
+        <InLanguage>
+          <UpdateBanner />
+        </InLanguage>
         {isFile ? (
           <HashRouter>
-            <App />
+            <InLanguage>
+              <App />
+            </InLanguage>
           </HashRouter>
         ) : (
           <BrowserRouter basename={basename}>
-            <App />
+            <InLanguage>
+              <App />
+            </InLanguage>
           </BrowserRouter>
         )}
       </StrictMode>,

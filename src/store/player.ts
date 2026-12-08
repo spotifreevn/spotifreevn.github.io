@@ -15,6 +15,7 @@ import { albumById, tracks as catalogTracks } from '../data/catalog'
 import { analysisOf, describeMix, ensureAnalysis, mixScore, needsAnalysis, type MixInfo } from '../lib/analysis'
 import { smartQueue } from '../lib/recommend'
 import { recordListen } from '../lib/taste'
+import { t } from '../lib/i18n'
 
 /**
  * Plays uploaded songs, local files and Creative Commons tracks:
@@ -127,16 +128,16 @@ const TARGET_DB = -15
 const MIN_GAIN = 0.4
 
 /** How much to turn this song down so it sounds as loud as the others (1 = as is; never louder). */
-function gainFor(t: Track | undefined) {
-  const db = analysisOf(t)?.db
+function gainFor(tk: Track | undefined) {
+  const db = analysisOf(tk)?.db
   if (!deckMode || !useSettings.getState().normalize || db === undefined) return 1
   return Math.min(1, Math.max(MIN_GAIN, 10 ** ((TARGET_DB - db) / 20)))
 }
 
 /** Worth analysing this song now (what it's used for is turned on, and the connection allows it)? */
-const wantAnalysis = (t: Track) => {
+const wantAnalysis = (tk: Track) => {
   const s = useSettings.getState()
-  return deckMode && (s.smartMix || s.normalize) && needsAnalysis(t) && !saveData()
+  return deckMode && (s.smartMix || s.normalize) && needsAnalysis(tk) && !saveData()
 }
 
 // ---------- Hẹn giờ tắt nhạc ----------
@@ -177,7 +178,7 @@ function fallAsleep() {
     sleepLevel = 1
     decks.setVolume(volume, muted)
     useSleep.setState({ at: null, endOfSong: false })
-    toast('Hẹn giờ tắt nhạc: đã dừng phát')
+    toast(t('Hẹn giờ tắt nhạc: đã dừng phát'))
   }, 100)
 }
 
@@ -192,12 +193,12 @@ let loadedId: string | null = null
 let analyseTimer: ReturnType<typeof setTimeout> | undefined
 
 function load(id: string, autoplay: boolean) {
-  const t = getTrack(id)
-  if (!t) return
+  const tk = getTrack(id)
+  if (!tk) return
   const fade = handover
   handover = null
   clearGaplessTimer()
-  useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? t.duration ?? 0 })
+  useProgress.setState({ currentTime: 0, duration: useTrackStore.getState().durations[id] ?? tk.duration ?? 0 })
   const from = loadedId
   loadedId = id
   clearTimeout(analyseTimer)
@@ -209,7 +210,7 @@ function load(id: string, autoplay: boolean) {
     if (isFinite(audio.duration) && audio.duration > 0) useProgress.setState({ duration: audio.duration })
     if (fade) {
       // Hòa trộn thông minh: come in where the music starts, not on the silence before it.
-      const b = analysisOf(t)
+      const b = analysisOf(tk)
       if (useSettings.getState().smartMix && b && b.start > 0.3 && b.start < 12) audio.currentTime = b.start
       if (from) startMix(from, id, fade)
     }
@@ -219,12 +220,12 @@ function load(id: string, autoplay: boolean) {
     finishDecks()
     decks.clearPreload()
     if (!autoplay) audio.pause()
-    decks.setGain(audio, gainFor(t))
-    audio.src = t.src
+    decks.setGain(audio, gainFor(tk))
+    audio.src = tk.src
     if (autoplay) audio.play().catch(() => {})
   }
   // Learn how this song sounds (tempo, key, ending, loudness) for transitions and even volume, once it has settled in.
-  if (wantAnalysis(t)) analyseTimer = setTimeout(() => void ensureAnalysis(t), 6000)
+  if (wantAnalysis(tk)) analyseTimer = setTimeout(() => void ensureAnalysis(tk), 6000)
   updateMediaSession(id)
 }
 
@@ -368,7 +369,7 @@ export const usePlayer = create<PlayerState>()(
         // "Cho phép nội dung nhạy cảm" off: E songs are left out (and can't be started).
         if (ids.some(blocked)) {
           const first = startIndex === undefined ? undefined : ids[startIndex]
-          if (first && blocked(first)) return void toast(EXPLICIT_OFF)
+          if (first && blocked(first)) return void toast(explicitOff())
           ids = ids.filter((id) => !blocked(id))
           startIndex = first ? ids.indexOf(first) : undefined
         }
@@ -396,7 +397,7 @@ export const usePlayer = create<PlayerState>()(
         if (!currentId) return
         // Pausing is always allowed; starting needs an account (and, for an E song, the setting on).
         if (!useProgress.getState().isPlaying && !canPlay()) return
-        if (!useProgress.getState().isPlaying && blocked(currentId)) return void toast(EXPLICIT_OFF)
+        if (!useProgress.getState().isPlaying && blocked(currentId)) return void toast(explicitOff())
         if (!audio.src) load(currentId, true)
         else if (audio.paused) audio.play().catch(() => {})
         else audio.pause()
@@ -408,7 +409,7 @@ export const usePlayer = create<PlayerState>()(
         // Hẹn giờ tắt nhạc → "Hết bài này": the song is over, so stop here.
         if (auto && useSleep.getState().endOfSong) {
           useSleep.setState({ endOfSong: false })
-          toast('Hẹn giờ tắt nhạc: đã dừng phát')
+          toast(t('Hẹn giờ tắt nhạc: đã dừng phát'))
           return
         }
         if (auto && s.repeat === 'one') {
@@ -439,7 +440,7 @@ export const usePlayer = create<PlayerState>()(
                 autoFrom: s.autoFrom ?? index,
               })
               load(more[0], true)
-              toast('Hết danh sách: đang tự động phát các bài tương tự')
+              toast(t('Hết danh sách: đang tự động phát các bài tương tự'))
               return
             }
           }
@@ -510,7 +511,7 @@ export const usePlayer = create<PlayerState>()(
       cycleRepeat: () => set((s) => ({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' })),
 
       addToQueue: (id) => {
-        if (blocked(id)) return void toast(EXPLICIT_OFF)
+        if (blocked(id)) return void toast(explicitOff())
         set((s) => ({ userQueue: [...s.userQueue, id] }))
       },
       removeFromUserQueue: (i) => set((s) => ({ userQueue: s.userQueue.filter((_, j) => j !== i) })),
@@ -559,7 +560,7 @@ function autoPicks(played: string[]) {
 
 /** An E song while "Cho phép nội dung nhạy cảm" is off. */
 const blocked = (id: string) => !useSettings.getState().explicit && !!getTrack(id)?.explicit
-const EXPLICIT_OFF = 'Bài này có nội dung nhạy cảm (E). Bật "Cho phép nội dung nhạy cảm" trong Cài đặt để nghe.'
+const explicitOff = () => t('Bài này có nội dung nhạy cảm (E). Bật "Cho phép nội dung nhạy cảm" trong Cài đặt để nghe.')
 
 /**
  * Songs to play after a list ends: same artists first, then the same genre, then
@@ -568,16 +569,16 @@ const EXPLICIT_OFF = 'Bài này có nội dung nhạy cảm (E). Bật "Cho phé
  */
 function similarTracks(played: string[], count = 20): string[] {
   const done = new Set(played)
-  const seeds = played.map((id) => getTrack(id)).filter((t): t is Track => !!t)
-  const artistsPlayed = new Set(seeds.flatMap((t) => t.artistIds ?? [t.artistId]))
-  const genresPlayed = new Set(seeds.map((t) => t.albumId && albumById[t.albumId]?.genre).filter(Boolean))
-  const score = (t: Track) =>
-    ((t.artistIds ?? [t.artistId]).some((a) => artistsPlayed.has(a)) ? 4 : 0) +
-    (t.albumId && genresPlayed.has(albumById[t.albumId]?.genre) ? 2 : 0) +
+  const seeds = played.map((id) => getTrack(id)).filter((tk): tk is Track => !!tk)
+  const artistsPlayed = new Set(seeds.flatMap((tk) => tk.artistIds ?? [tk.artistId]))
+  const genresPlayed = new Set(seeds.map((tk) => tk.albumId && albumById[tk.albumId]?.genre).filter(Boolean))
+  const score = (tk: Track) =>
+    ((tk.artistIds ?? [tk.artistId]).some((a) => artistsPlayed.has(a)) ? 4 : 0) +
+    (tk.albumId && genresPlayed.has(albumById[tk.albumId]?.genre) ? 2 : 0) +
     Math.random()
   const fresh = catalogTracks
-    .filter((t) => !done.has(t.id) && t.src && !blocked(t.id))
-    .map((t) => ({ id: t.id, s: score(t) }))
+    .filter((tk) => !done.has(tk.id) && tk.src && !blocked(tk.id))
+    .map((tk) => ({ id: tk.id, s: score(tk) }))
     .sort((a, b) => b.s - a.s)
     .slice(0, count)
     .map((x) => x.id)
@@ -589,10 +590,10 @@ function similarTracks(played: string[], count = 20): string[] {
 
 /** "Phát nhạc tương tự": this song, then songs like it from the catalog (same artists first, then the same genre). */
 export function playSimilar(id: string) {
-  const t = getTrack(id)
-  if (!t) return
+  const tk = getTrack(id)
+  if (!tk) return
   const more = similarTracks([id], 30).filter((x) => x !== id)
-  usePlayer.getState().playContext([id, ...more], 0, { type: 'similar', id, name: `Nhạc tương tự ${t.title}` })
+  usePlayer.getState().playContext([id, ...more], 0, { type: 'similar', id, name: t('Nhạc tương tự {0}', tk.title) })
 }
 
 /**
@@ -601,12 +602,12 @@ export function playSimilar(id: string) {
  */
 export function playArtistSimilar(artistId: string, name: string) {
   const own = catalogTracks
-    .filter((t) => t.src && !blocked(t.id) && (t.artistIds ?? [t.artistId]).includes(artistId))
-    .map((t) => ({ id: t.id, s: (t.plays ?? 0) * (0.7 + Math.random() * 0.6) }))
+    .filter((tk) => tk.src && !blocked(tk.id) && (tk.artistIds ?? [tk.artistId]).includes(artistId))
+    .map((tk) => ({ id: tk.id, s: (tk.plays ?? 0) * (0.7 + Math.random() * 0.6) }))
     .sort((a, b) => b.s - a.s)
     .slice(0, 15)
     .map((x) => x.id)
-  if (!own.length) return toast(`${name} chưa có bài hát nào để phát`)
+  if (!own.length) return toast(t('{0} chưa có bài hát nào để phát', name))
   const others = similarTracks(own, 30).filter((id) => !own.includes(id))
   const mixed: string[] = []
   for (let i = 0; mixed.length < own.length + others.length; i++) {
@@ -614,14 +615,14 @@ export function playArtistSimilar(artistId: string, name: string) {
     if (others[2 * i]) mixed.push(others[2 * i])
     if (others[2 * i + 1]) mixed.push(others[2 * i + 1])
   }
-  usePlayer.getState().playContext([...new Set(mixed)], 0, { type: 'similar', id: artistId, name: `Nhạc tương tự ${name}` })
+  usePlayer.getState().playContext([...new Set(mixed)], 0, { type: 'similar', id: artistId, name: t('Nhạc tương tự {0}', name) })
 }
 
 /** "Đang phát từ …" / "Tự động phát" heading for the now-playing views. */
 export function usePlayingFrom() {
-  const name = usePlayer((s) => s.context?.name ?? 'Spotifree')
+  const name = t(usePlayer((s) => s.context?.name ?? 'Spotifree'))
   const auto = usePlayer((s) => s.autoFrom !== null && s.index >= s.autoFrom && s.currentId === s.queue[s.index])
-  return auto ? { label: 'Tự động phát', name: `Bài tương tự ${name}` } : { label: 'Đang phát từ', name }
+  return auto ? { label: t('Tự động phát'), name: t('Bài tương tự {0}', name) } : { label: t('Đang phát từ'), name }
 }
 
 /** Next track that will play, for "Tiếp theo" displays. */
@@ -638,14 +639,14 @@ export function useContextState(type: ContextType, id: string) {
 
 function updateMediaSession(id: string) {
   if (!('mediaSession' in navigator)) return
-  const t = getTrack(id)
-  if (!t) return
+  const tk = getTrack(id)
+  if (!tk) return
   // The cover on the lock screen, the Windows media panel and headphones' displays.
-  const image = t.cover.image
+  const image = tk.cover.image
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: t.title,
-    artist: t.artistName,
-    album: t.albumTitle ?? '',
+    title: tk.title,
+    artist: tk.artistName,
+    album: tk.albumTitle ?? '',
     artwork: image ? [{ src: new URL(image, location.href).href }] : [],
   })
 }
@@ -696,8 +697,8 @@ export function initAudio() {
   on('error', () => {
     if (!audio.getAttribute('src')) return
     failures++
-    if (failures > 3) return toast('Không phát được nhạc. Kiểm tra kết nối mạng.')
-    toast('Không phát được bài hát này, chuyển sang bài tiếp theo')
+    if (failures > 3) return toast(t('Không phát được nhạc. Kiểm tra kết nối mạng.'))
+    toast(t('Không phát được bài hát này, chuyển sang bài tiếp theo'))
     const failed = usePlayer.getState().currentId
     setTimeout(() => usePlayer.getState().currentId === failed && usePlayer.getState().next(true), 1200)
   })

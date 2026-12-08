@@ -3,35 +3,36 @@ import { useEffect, useRef, useState } from 'react'
 import { useLibrary } from '../store/library'
 import { useUi } from '../store/ui'
 import { PlaylistCover } from './Cover'
+import { t } from '../lib/i18n'
 
 export function Toast() {
-  const t = useUi((s) => s.toast)
-  if (!t) return null
+  const tk = useUi((s) => s.toast)
+  if (!tk) return null
   return (
     <div
-      key={t.id}
+      key={tk.id}
       role="status"
       className={`toast fixed bottom-28 left-1/2 z-[60] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center overflow-hidden rounded-full bg-white text-sm font-semibold text-black shadow-[0_12px_40px_rgba(0,0,0,0.5)] ${
-        t.action ? 'gap-3 py-1.5 pr-1.5 pl-5' : 'px-5 py-2.5'
+        tk.action ? 'gap-3 py-1.5 pr-1.5 pl-5' : 'px-5 py-2.5'
       }`}
     >
-      <span className="truncate">{t.msg}</span>
-      {t.action && (
+      <span className="truncate">{tk.msg}</span>
+      {tk.action && (
         <button
           onClick={() => {
-            t.action!.run()
+            tk.action!.run()
             useUi.setState({ toast: null })
           }}
           className="flex shrink-0 items-center gap-1.5 rounded-full bg-black px-3.5 py-1.5 text-[13px] font-bold text-white transition hover:bg-black/80"
         >
-          <RotateCcw size={14} /> {t.action.label}
+          <RotateCcw size={14} /> {tk.action.label}
         </button>
       )}
-      {t.action && (
+      {tk.action && (
         <span
           aria-hidden
           className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-accent"
-          style={{ animation: `toast-time ${t.duration}ms linear forwards` }}
+          style={{ animation: `toast-time ${tk.duration}ms linear forwards` }}
         />
       )}
     </div>
@@ -91,8 +92,8 @@ export function EditPlaylistModal() {
         className="w-[524px] max-w-[92vw] rounded-3xl bg-popover p-6 shadow-2xl ring-1 ring-white/10"
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-2xl font-bold">Sửa thông tin chi tiết</h2>
-          <button type="button" aria-label="Đóng" onClick={close} className="rounded-full p-1.5 hover:bg-white/10">
+          <h2 className="text-2xl font-bold">{t('Sửa thông tin chi tiết')}</h2>
+          <button type="button" aria-label={t('Đóng')} onClick={close} className="rounded-full p-1.5 hover:bg-white/10">
             <X size={20} />
           </button>
         </div>
@@ -107,13 +108,13 @@ export function EditPlaylistModal() {
               onClick={() => fileRef.current?.click()}
               className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded bg-black/60 text-sm font-semibold opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
             >
-              <ImagePlus size={36} /> Chọn ảnh
+              <ImagePlus size={36} /> {t('Chọn ảnh')}
             </button>
             {(image || (image === undefined && playlist.image)) && (
               <button
                 type="button"
-                aria-label="Xóa ảnh"
-                title="Xóa ảnh"
+                aria-label={t('Xóa ảnh')}
+                title={t('Xóa ảnh')}
                 onClick={() => setImage('')}
                 className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black focus-visible:opacity-100"
               >
@@ -133,7 +134,7 @@ export function EditPlaylistModal() {
                   setImage(await squareJpeg(f))
                   setImgError('')
                 } catch {
-                  setImgError('Không đọc được ảnh này. Thử ảnh JPG hoặc PNG khác.')
+                  setImgError(t('Không đọc được ảnh này. Thử ảnh JPG hoặc PNG khác.'))
                 }
               }}
             />
@@ -143,14 +144,14 @@ export function EditPlaylistModal() {
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Thêm tên"
+              placeholder={t('Thêm tên')}
               maxLength={100}
               className="rounded bg-white/10 px-3 py-2.5 text-sm outline-none focus:bg-[#333] focus:ring-1 focus:ring-white/60"
             />
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Thêm phần mô tả không bắt buộc"
+              placeholder={t('Thêm phần mô tả không bắt buộc')}
               maxLength={300}
               className="flex-1 resize-none rounded bg-white/10 px-3 py-2.5 text-sm outline-none focus:bg-[#333] focus:ring-1 focus:ring-white/60"
             />
@@ -158,11 +159,11 @@ export function EditPlaylistModal() {
         </div>
         {imgError && <p className="mt-3 text-sm text-red-300">{imgError}</p>}
         <p className="mt-4 text-[11px] leading-relaxed text-subdued">
-          Ảnh được thu nhỏ thành hình vuông và lưu cùng thư viện của bạn (cả trong tài khoản nếu đã đăng nhập).
+          {t('Ảnh được thu nhỏ thành hình vuông và lưu cùng thư viện của bạn (cả trong tài khoản nếu đã đăng nhập).')}
         </p>
         <div className="mt-5 flex justify-end">
           <button type="submit" className="rounded-full bg-white px-8 py-3 font-bold text-black transition hover:scale-105">
-            Lưu
+            {t('Lưu')}
           </button>
         </div>
       </form>

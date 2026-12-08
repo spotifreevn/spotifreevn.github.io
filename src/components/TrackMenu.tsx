@@ -10,6 +10,7 @@ import { toast } from '../store/ui'
 import { pageLink, shareLink } from './LibraryMenu'
 import type { Track } from '../types'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 export interface MenuState {
   x: number
@@ -80,7 +81,7 @@ export function TrackMenu({
 
   const addTo = (pid: string, name: string) => {
     lib.addToPlaylist(pid, track.id)
-    toast(`Đã thêm vào ${name}`)
+    toast(t('Đã thêm vào {0}', name))
   }
 
   return createPortal(
@@ -107,39 +108,39 @@ export function TrackMenu({
         {view === 'main' ? (
           <>
             <Item onClick={() => setView('playlists')} right={<ChevronRight size={16} />}>
-              Thêm vào danh sách phát
+              {t('Thêm vào danh sách phát')}
             </Item>
-            {onRemove && <Item onClick={act(onRemove)}>Xóa khỏi danh sách phát này</Item>}
+            {onRemove && <Item onClick={act(onRemove)}>{t('Xóa khỏi danh sách phát này')}</Item>}
             {playlistId && menu.playlistIndex != null && (
               <Item
                 onClick={act(() => {
                   lib.removeFromPlaylist(playlistId, menu.playlistIndex!)
-                  toast('Đã xóa khỏi danh sách phát')
+                  toast(t('Đã xóa khỏi danh sách phát'))
                 })}
               >
-                Xóa khỏi danh sách phát này
+                {t('Xóa khỏi danh sách phát này')}
               </Item>
             )}
             <Item
               onClick={act(() => {
                 const now = lib.toggleLike(track.id)
-                toast(now ? 'Đã thêm vào Bài hát đã thích' : 'Đã xóa khỏi Bài hát đã thích')
+                toast(now ? t('Đã thêm vào Bài hát đã thích') : t('Đã xóa khỏi Bài hát đã thích'))
               })}
             >
-              {liked ? 'Xóa khỏi Bài hát đã thích' : 'Lưu vào Bài hát đã thích'}
+              {liked ? t('Xóa khỏi Bài hát đã thích') : t('Lưu vào Bài hát đã thích')}
             </Item>
             <Item
               onClick={act(() => {
                 usePlayer.getState().addToQueue(track.id)
-                toast('Đã thêm vào hàng đợi')
+                toast(t('Đã thêm vào hàng đợi'))
               })}
             >
-              Thêm vào hàng đợi
+              {t('Thêm vào hàng đợi')}
             </Item>
-            {!track.local && track.src && <Item onClick={act(() => playSimilar(track.id))}>Phát nhạc tương tự</Item>}
+            {!track.local && track.src && <Item onClick={act(() => playSimilar(track.id))}>{t('Phát nhạc tương tự')}</Item>}
             <div className="my-1 h-px bg-white/10" />
-            {track.artistId && <Item onClick={act(() => navigate(`/artist/${track.artistId}`))}>Chuyển tới nghệ sĩ</Item>}
-            {track.albumId && <Item onClick={act(() => navigate(`/album/${track.albumId}`))}>Chuyển tới album</Item>}
+            {track.artistId && <Item onClick={act(() => navigate(`/artist/${track.artistId}`))}>{t('Chuyển tới nghệ sĩ')}</Item>}
+            {track.albumId && <Item onClick={act(() => navigate(`/album/${track.albumId}`))}>{t('Chuyển tới album')}</Item>}
             {track.albumId && !track.local && (
               <Item
                 onClick={act(
@@ -150,14 +151,14 @@ export function TrackMenu({
                     ),
                 )}
               >
-                Chia sẻ bài hát
+                {t('Chia sẻ bài hát')}
               </Item>
             )}
           </>
         ) : (
           <>
             <Item onClick={() => setView('main')} right={<ArrowLeft size={16} />}>
-              <span className="text-subdued">Quay lại</span>
+              <span className="text-subdued">{t('Quay lại')}</span>
             </Item>
             <Item
               onClick={act(() => {
@@ -167,10 +168,10 @@ export function TrackMenu({
               })}
               right={<Plus size={16} />}
             >
-              Danh sách phát mới
+              {t('Danh sách phát mới')}
             </Item>
             <div className="my-1 h-px bg-white/10" />
-            {playlists.length === 0 && !collabs.length && <div className="px-3 py-2 text-subdued">Chưa có danh sách phát nào</div>}
+            {playlists.length === 0 && !collabs.length && <div className="px-3 py-2 text-subdued">{t('Chưa có danh sách phát nào')}</div>}
             {playlists.map((p) => (
               <Item key={p.id} onClick={act(() => addTo(p.id, p.name))}>
                 {p.name}
@@ -182,11 +183,11 @@ export function TrackMenu({
                   key={c.id}
                   onClick={act(() =>
                     editCollab(c.id, [track.id], [])
-                      .then(() => toast(`Đã thêm vào ${c.name}`))
+                      .then(() => toast(t('Đã thêm vào {0}', c.name)))
                       .catch((e: Error) => toast(viError(e))),
                   )}
                 >
-                  {c.name} <span className="text-subdued">• cộng tác</span>
+                  {c.name} <span className="text-subdued">{t('• cộng tác')}</span>
                 </Item>
               ))}
           </>

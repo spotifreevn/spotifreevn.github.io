@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import { displayName, signOut, useAuth } from '../store/auth'
 import { useSettings } from '../store/settings'
 import { toast } from '../store/ui'
+import { t } from '../lib/i18n'
 
 /** Top bar: "Đăng ký" / "Đăng nhập" for guests, the member's avatar and menu once signed in. */
 export function AccountButton() {
@@ -24,14 +25,14 @@ export function AccountButton() {
           state={{ from: pathname }}
           className="hidden rounded-full px-3 py-2 font-bold text-subdued transition hover:scale-[1.03] hover:text-white sm:block"
         >
-          Đăng ký
+          {t('Đăng ký')}
         </Link>
         <Link
           to="/login"
           state={{ from: pathname }}
           className="flex h-10 items-center rounded-full bg-white px-5 font-bold text-black transition hover:scale-[1.03] hover:bg-white/90 md:h-11 md:px-7"
         >
-          Đăng nhập
+          {t('Đăng nhập')}
         </Link>
       </div>
     )
@@ -62,8 +63,8 @@ function AccountMenu() {
     }
     markUpdatesSeen()
     const onDown = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (!ref.current?.contains(t) && !menuRef.current?.contains(t)) setOpen(false)
+      const tk = e.target as Node
+      if (!ref.current?.contains(tk) && !menuRef.current?.contains(tk)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     window.addEventListener('pointerdown', onDown)
@@ -94,14 +95,14 @@ function AccountMenu() {
   const togglePrivate = () => {
     const on = !privateSession
     setSettings({ privateSession: on })
-    toast(on ? 'Đã bật nghe riêng tư: bài bạn nghe sẽ không lưu vào lịch sử' : 'Đã tắt chế độ nghe riêng tư')
+    toast(on ? t('Đã bật nghe riêng tư: bài bạn nghe sẽ không lưu vào lịch sử') : t('Đã tắt chế độ nghe riêng tư'))
   }
 
   return (
     <div ref={ref} className="relative shrink-0">
       <button
         ref={buttonRef}
-        aria-label={`Tài khoản: ${name}${privateSession ? ' (đang nghe riêng tư)' : ''}`}
+        aria-label={t('Tài khoản: {0}{1}', name, privateSession ? t(' (đang nghe riêng tư)') : '')}
         title={name}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -128,36 +129,36 @@ function AccountMenu() {
             ref={menuRef}
             role="menu"
             style={place}
-            aria-label="Tài khoản"
+            aria-label={t('Tài khoản')}
             className="dialog-in liquid-pop scroll-area fixed z-50 flex w-[min(300px,calc(100vw/var(--zoom)-1.5rem))] flex-col overflow-y-auto overscroll-contain rounded-2xl bg-popover p-1 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08]"
           >
             <div className="shrink-0">
-              <Row to="/account" label="Tài khoản" onClick={close} />
-              <Row to="/user/me" label="Hồ sơ" onClick={close} />
-              <Row to="/recent" label="Gần đây" onClick={close} />
-              <Row to="/wrapped" label="Tổng kết năm" onClick={close} />
-              <Row to="/help" label="Hỗ trợ" onClick={close} />
+              <Row to="/account" label={t('Tài khoản')} onClick={close} />
+              <Row to="/user/me" label={t('Hồ sơ')} onClick={close} />
+              <Row to="/recent" label={t('Gần đây')} onClick={close} />
+              <Row to="/wrapped" label={t('Tổng kết năm')} onClick={close} />
+              <Row to="/help" label={t('Hỗ trợ')} onClick={close} />
               <button
                 role="menuitemcheckbox"
                 aria-checked={privateSession}
                 onClick={togglePrivate}
                 className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[15px] font-medium text-white/90 transition hover:bg-white/[0.08] hover:text-white"
               >
-                <span className="flex-1">Chế độ nghe riêng tư</span>
+                <span className="flex-1">{t('Chế độ nghe riêng tư')}</span>
                 <Switch on={privateSession} />
               </button>
-              <Row to="/settings" label="Cài đặt" onClick={close} />
+              <Row to="/settings" label={t('Cài đặt')} onClick={close} />
               {isAdmin && <Row to="/admin" label="Spotifree Studio" accent onClick={close} />}
               <button
                 role="menuitem"
                 onClick={async () => {
                   close()
                   await signOut()
-                  toast('Đã đăng xuất')
+                  toast(t('Đã đăng xuất'))
                 }}
                 className="flex h-10 w-full items-center rounded-[10px] px-3 text-left text-[15px] font-medium text-white/90 transition hover:bg-white/[0.08] hover:text-white"
               >
-                Đăng xuất
+                {t('Đăng xuất')}
               </button>
             </div>
 
@@ -169,9 +170,9 @@ function AccountMenu() {
                 onClick={close}
                 className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-1.5 text-base font-bold hover:underline"
               >
-                Tin cập nhật
-                {fresh && <span className="h-2 w-2 rounded-full bg-accent" aria-label="Có tin mới" />}
-                <span className="ml-auto text-xs font-semibold text-subdued">Xem tất cả</span>
+                {t('Tin cập nhật')}
+                {fresh && <span className="h-2 w-2 rounded-full bg-accent" aria-label={t('Có tin mới')} />}
+                <span className="ml-auto text-xs font-semibold text-subdued">{t('Xem tất cả')}</span>
               </Link>
               <UpdateItem update={UPDATES[0]} newest onClick={close} />
               {/* The older ones show only when they fit whole: one that doesn't wraps into a hidden second

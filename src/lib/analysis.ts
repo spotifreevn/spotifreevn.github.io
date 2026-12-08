@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { Track } from '../types'
 import type { AnalysisResult } from './analysis.worker'
 import AnalysisWorker from './analysis.worker?worker&inline'
+import { t } from './i18n'
 
 /**
  * Smart transitions, part 1: what each song sounds like. Tempo, key (on the
@@ -29,7 +30,7 @@ function getWorker() {
     waiting.delete(e.data.id)
     if (!w) return
     if (e.data.result) w.ok(e.data.result)
-    else w.fail(new Error(e.data.error ?? 'Phân tích thất bại'))
+    else w.fail(new Error(e.data.error ?? t('Phân tích thất bại')))
   }
   return worker
 }
@@ -87,29 +88,29 @@ export const useAnalysisCache = create<{ byId: Record<string, SongAnalysis> }>()
 export const isAnalysis = (a: unknown): a is SongAnalysis =>
   !!a && typeof a === 'object' && (a as SongAnalysis).v === 1 && typeof (a as SongAnalysis).bpm === 'number'
 
-export function analysisOf(t: Track | undefined): SongAnalysis | undefined {
-  if (!t) return undefined
-  const stored = t.analysis
-  const here = useAnalysisCache.getState().byId[t.id]
+export function analysisOf(tk: Track | undefined): SongAnalysis | undefined {
+  if (!tk) return undefined
+  const stored = tk.analysis
+  const here = useAnalysisCache.getState().byId[tk.id]
   // An analysis made here after an older stored one (without loudness) is the more complete.
   return stored?.db !== undefined ? stored : (here ?? stored)
 }
 
 /** Nothing known about the song yet, or only an older analysis without its loudness. */
-export const needsAnalysis = (t: Track | undefined) => !!t?.src && analysisOf(t)?.db === undefined
+export const needsAnalysis = (tk: Track | undefined) => !!tk?.src && analysisOf(tk)?.db === undefined
 
 const busy = new Set<string>()
 /** Analyse a song in the background if nothing is known about it yet (one at a time, never twice). */
-export async function ensureAnalysis(t: Track | undefined) {
-  if (!t?.src || !needsAnalysis(t) || busy.has(t.id) || busy.size) return
-  busy.add(t.id)
+export async function ensureAnalysis(tk: Track | undefined) {
+  if (!tk?.src || !needsAnalysis(tk) || busy.has(tk.id) || busy.size) return
+  busy.add(tk.id)
   try {
-    const a = await analyseAudio(t.src)
-    useAnalysisCache.setState((s) => ({ byId: { ...s.byId, [t.id]: a } }))
+    const a = await analyseAudio(tk.src)
+    useAnalysisCache.setState((s) => ({ byId: { ...s.byId, [tk.id]: a } }))
   } catch {
     // Not reachable or not decodable here: transitions just work without it.
   } finally {
-    busy.delete(t.id)
+    busy.delete(tk.id)
   }
 }
 
@@ -166,9 +167,9 @@ export function mixScore(a: SongAnalysis, b: SongAnalysis) {
   // When a key was hard to tell, lean on tempo and energy instead.
   const conf = Math.min(1, 0.4 + Math.min(a.keyConf, b.keyConf) * 1.5)
   const h = conf * harmonicMatch(a.key, b.key) + (1 - conf) * 0.5
-  const t = tempoMatch(a.bpm, b.bpm)
+  const tk = tempoMatch(a.bpm, b.bpm)
   const e = 1 - Math.abs(a.energy - b.energy)
-  return 0.55 * h + 0.3 * t + 0.15 * e
+  return 0.55 * h + 0.3 * tk + 0.15 * e
 }
 
 export interface MixInfo {
@@ -182,6 +183,6 @@ export interface MixInfo {
 export function describeMix(a: SongAnalysis | undefined, b: SongAnalysis | undefined): MixInfo | undefined {
   if (!a || !b) return undefined
   const h = harmonicMatch(a.key, b.key)
-  const label = a.key === b.key ? 'Cùng tông' : h >= 0.55 ? 'Hợp tông' : 'Đổi tông'
+  const label = a.key === b.key ? t('Cùng tông') : h >= 0.55 ? t('Hợp tông') : t('Đổi tông')
   return { from: a, to: b, label, score: mixScore(a, b) }
 }

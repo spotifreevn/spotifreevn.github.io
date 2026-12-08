@@ -22,6 +22,8 @@ import { requestPasswordReset, signIn, signInWithGoogle, signUp, useAuth } from 
 import { toast } from '../store/ui'
 import type { Artist } from '../types'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
+import { LanguageButton } from '../components/LanguagePicker'
 
 /** /login and /signup: member accounts, so a listener's library follows them to every device. */
 export default function AuthPage() {
@@ -73,9 +75,9 @@ export default function AuthPage() {
   useEffect(() => {
     setError('')
     setForgot(false)
-    document.title = (reset ? 'Đặt mật khẩu mới' : signup ? 'Đăng ký' : 'Đăng nhập') + ' – Spotifree'
+    document.title = (reset ? t('Đặt mật khẩu mới') : signup ? t('Đăng ký') : t('Đăng nhập')) + ' – Spotifree'
     return () => {
-      document.title = 'Spotifree – Nghe nhạc miễn phí'
+      document.title = t('Spotifree – Nghe nhạc miễn phí')
     }
   }, [signup, reset])
 
@@ -86,7 +88,7 @@ export default function AuthPage() {
     useAuth.setState({ oauthError: null, needSignup: null })
     try {
       if (signup) {
-        if (password.length < 8) throw new Error('Mật khẩu cần ít nhất 8 ký tự.')
+        if (password.length < 8) throw new Error(t('Mật khẩu cần ít nhất 8 ký tự.'))
         const signedIn = await signUp(name, email, password)
         if (!signedIn) setCheckEmail(true)
       } else {
@@ -108,22 +110,25 @@ export default function AuthPage() {
 
         <div className="flex min-h-full min-w-0 flex-1 flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-8 sm:px-8">
           <div className="flex items-center justify-between">
-            <Link to="/" aria-label="Về trang chủ Spotifree" className="lg:invisible">
+            <Link to="/" aria-label={t('Về trang chủ Spotifree')} className="lg:invisible">
               <Logo />
             </Link>
-            <Link
-              to={back}
-              className="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
-            >
-              <ArrowLeft size={16} /> Quay lại
-            </Link>
+            <div className="flex items-center gap-2">
+              <LanguageButton />
+              <Link
+                to={back}
+                className="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
+              >
+                <ArrowLeft size={16} /> {t('Quay lại')}
+              </Link>
+            </div>
           </div>
 
           <main className="mx-auto my-auto w-full max-w-[400px] py-10">
             {!supabase ? (
               <>
-                <h1 className="text-[28px] leading-tight font-black tracking-[-0.01em]">Chưa mở tài khoản</h1>
-                <p className="mt-2 text-subdued">Spotifree chưa kết nối máy chủ tài khoản. Bạn vẫn nghe nhạc bình thường được.</p>
+                <h1 className="text-[28px] leading-tight font-black tracking-[-0.01em]">{t('Chưa mở tài khoản')}</h1>
+                <p className="mt-2 text-subdued">{t('Spotifree chưa kết nối máy chủ tài khoản. Bạn vẫn nghe nhạc bình thường được.')}</p>
               </>
             ) : reset ? (
               <ResetPassword />
@@ -134,14 +139,14 @@ export default function AuthPage() {
                 <span className="bg-brand mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] text-on-accent shadow-glow">
                   <MailCheck size={30} aria-hidden />
                 </span>
-                <h1 className="mt-6 text-[28px] leading-tight font-black tracking-[-0.01em]">Kiểm tra email của bạn</h1>
+                <h1 className="mt-6 text-[28px] leading-tight font-black tracking-[-0.01em]">{t('Kiểm tra email của bạn')}</h1>
                 <p className="mt-3 text-[15px] leading-relaxed text-subdued">
-                  Spotifree đã gửi liên kết xác nhận tới <b className="text-white">{email.trim()}</b>. Bấm vào liên kết đó rồi quay lại đăng
-                  nhập.
+                  {t('Spotifree đã gửi liên kết xác nhận tới')} <b className="text-white">{email.trim()}</b>
+                  {t('. Bấm vào liên kết đó rồi quay lại đăng nhập.')}
                 </p>
-                <p className="mt-2 text-xs text-white/45">Không thấy thư? Xem thử trong mục Thư rác (Spam).</p>
+                <p className="mt-2 text-xs text-white/45">{t('Không thấy thư? Xem thử trong mục Thư rác (Spam).')}</p>
                 <Link to="/login" state={state} className={primaryBtn + ' mt-8 w-full'}>
-                  Tới trang đăng nhập <ArrowRight size={18} />
+                  {t('Tới trang đăng nhập')} <ArrowRight size={18} />
                 </Link>
               </div>
             ) : (
@@ -153,16 +158,16 @@ export default function AuthPage() {
                   <h1 className="mt-8 text-balance text-[30px] leading-[1.3] font-black tracking-[-0.01em] md:text-[34px]">
                     {signup
                       ? toListen
-                        ? 'Đăng ký để bắt đầu nghe'
-                        : 'Tạo tài khoản miễn phí'
+                        ? t('Đăng ký để bắt đầu nghe')
+                        : t('Tạo tài khoản miễn phí')
                       : toListen
-                        ? 'Đăng nhập để nghe nhạc'
-                        : 'Chào mừng trở lại'}
+                        ? t('Đăng nhập để nghe nhạc')
+                        : t('Chào mừng trở lại')}
                   </h1>
                   <p className="mt-2 text-[15px] leading-relaxed text-subdued">
                     {signup
-                      ? 'Chỉ mất một phút. Bài hát đã thích và danh sách phát theo bạn tới mọi thiết bị.'
-                      : 'Đăng nhập để mở thư viện và nghe tiếp những bài bạn yêu thích.'}
+                      ? t('Chỉ mất một phút. Bài hát đã thích và danh sách phát theo bạn tới mọi thiết bị.')
+                      : t('Đăng nhập để mở thư viện và nghe tiếp những bài bạn yêu thích.')}
                   </p>
 
                   {signup && needSignup !== null && (
@@ -172,8 +177,11 @@ export default function AuthPage() {
                     >
                       <UserRound size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden />
                       <span>
-                        {needSignup ? <b className="text-white">{needSignup}</b> : 'Tài khoản Google này'} chưa có tài khoản Spotifree. Đăng
-                        ký trước{google ? ' bằng nút bên dưới' : ''}, những lần sau mới đăng nhập bằng Google được.
+                        {needSignup ? <b className="text-white">{needSignup}</b> : t('Tài khoản Google này')}{' '}
+                        {t(
+                          'chưa có tài khoản Spotifree. Đăng ký trước{0}, những lần sau mới đăng nhập bằng Google được.',
+                          google ? t(' bằng nút bên dưới') : '',
+                        )}
                       </span>
                     </p>
                   )}
@@ -187,11 +195,11 @@ export default function AuthPage() {
                         className={`${signup && needSignup !== null ? 'mt-4' : 'mt-7'} flex h-12 w-full items-center justify-center gap-3 rounded-full bg-white px-5 text-[15px] font-semibold text-[#1f1f1f] shadow-sm transition hover:bg-white/90 disabled:opacity-60`}
                       >
                         {leaving ? <Loader2 size={18} className="animate-spin" /> : <GoogleMark />}
-                        {signup ? 'Đăng ký bằng Google' : 'Đăng nhập bằng Google'}
+                        {signup ? t('Đăng ký bằng Google') : t('Đăng nhập bằng Google')}
                       </button>
                       <div className="mt-6 flex items-center gap-3 text-xs font-semibold text-white/45" aria-hidden>
                         <span className="h-px flex-1 bg-white/10" />
-                        hoặc dùng email
+                        {t('hoặc dùng email')}
                         <span className="h-px flex-1 bg-white/10" />
                       </div>
                     </>
@@ -199,7 +207,7 @@ export default function AuthPage() {
 
                   <form onSubmit={submit} className={google ? 'mt-5 space-y-4' : 'mt-7 space-y-4'}>
                     {signup && (
-                      <Field label="Tên hiển thị" icon={<UserRound size={18} />}>
+                      <Field label={t('Tên hiển thị')} icon={<UserRound size={18} />}>
                         <input
                           required
                           maxLength={40}
@@ -207,7 +215,7 @@ export default function AuthPage() {
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           className={inputCls}
-                          placeholder="Tên bạn muốn hiện trên Spotifree"
+                          placeholder={t('Tên bạn muốn hiện trên Spotifree')}
                         />
                       </Field>
                     )}
@@ -219,17 +227,17 @@ export default function AuthPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className={inputCls}
-                        placeholder="ten@email.com"
+                        placeholder={t('ten@email.com')}
                       />
                     </Field>
                     <Field
-                      label="Mật khẩu"
+                      label={t('Mật khẩu')}
                       icon={<Lock size={18} />}
                       after={
                         <button
                           type="button"
                           onClick={() => setShow(!show)}
-                          aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          aria-label={show ? t('Ẩn mật khẩu') : t('Hiện mật khẩu')}
                           aria-pressed={show}
                           className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-subdued transition hover:bg-white/[0.06] hover:text-white"
                         >
@@ -248,10 +256,10 @@ export default function AuthPage() {
                         onKeyDown={onPasswordKey}
                         onBlur={() => setCapsLock(false)}
                         className={inputCls + ' pr-12'}
-                        placeholder={signup ? 'Ít nhất 8 ký tự' : 'Mật khẩu của bạn'}
+                        placeholder={signup ? t('Ít nhất 8 ký tự') : t('Mật khẩu của bạn')}
                       />
                     </Field>
-                    {capsLock && <p className="-mt-2 text-xs font-semibold text-accent">Caps Lock đang bật</p>}
+                    {capsLock && <p className="-mt-2 text-xs font-semibold text-accent">{t('Caps Lock đang bật')}</p>}
                     {!signup && (
                       <div className="-mt-1.5 flex justify-end">
                         <button
@@ -263,7 +271,7 @@ export default function AuthPage() {
                           }}
                           className="rounded-full px-1 py-0.5 text-sm font-semibold text-subdued underline-offset-4 hover:text-white hover:underline"
                         >
-                          Quên mật khẩu?
+                          {t('Quên mật khẩu?')}
                         </button>
                       </div>
                     )}
@@ -281,20 +289,20 @@ export default function AuthPage() {
 
                     <button disabled={busy} className={primaryBtn + ' w-full'}>
                       {busy ? <Loader2 size={18} className="animate-spin" /> : null}
-                      {signup ? 'Tạo tài khoản' : 'Đăng nhập'}
+                      {signup ? t('Tạo tài khoản') : t('Đăng nhập')}
                       {!busy && <ArrowRight size={18} />}
                     </button>
                   </form>
 
                   <p className="mt-6 text-center text-sm text-subdued">
-                    {signup ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
+                    {signup ? t('Đã có tài khoản? ') : t('Chưa có tài khoản? ')}
                     <Link
                       to={signup ? '/login' : '/signup'}
                       state={state}
                       replace
                       className="font-bold text-white underline-offset-4 hover:text-accent hover:underline"
                     >
-                      {signup ? 'Đăng nhập' : 'Đăng ký miễn phí'}
+                      {signup ? t('Đăng nhập') : t('Đăng ký miễn phí')}
                     </Link>
                   </p>
                 </div>
@@ -303,9 +311,9 @@ export default function AuthPage() {
           </main>
 
           <p className="text-center text-xs text-white/40">
-            Miễn phí · Phi lợi nhuận · Không bán dữ liệu ·{' '}
+            {t('Miễn phí · Phi lợi nhuận · Không bán dữ liệu ·{0}', ' ')}
             <Link to="/copyright" className="underline-offset-2 hover:text-white hover:underline">
-              Bản quyền
+              {t('Bản quyền')}
             </Link>
           </p>
         </div>
@@ -339,32 +347,32 @@ function ForgotPassword({ email, onEmail, onBack }: { email: string; onEmail: (v
           {done === 'mail' ? <MailCheck size={30} aria-hidden /> : <KeyRound size={30} aria-hidden />}
         </span>
         <h1 className="mt-6 text-[28px] leading-[1.3] font-black tracking-[-0.01em]">
-          {done === 'mail' ? 'Kiểm tra email của bạn' : 'Đã gửi yêu cầu'}
+          {done === 'mail' ? t('Kiểm tra email của bạn') : t('Đã gửi yêu cầu')}
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-subdued">
           {done === 'mail' ? (
             <>
-              Nếu <b className="text-white">{email.trim()}</b> có tài khoản Spotifree, bạn sẽ nhận được thư có liên kết đặt lại mật khẩu. Mở
-              liên kết trên chính trình duyệt này.
+              {t('Nếu')} <b className="text-white">{email.trim()}</b>{' '}
+              {t('có tài khoản Spotifree, bạn sẽ nhận được thư có liên kết đặt lại mật khẩu. Mở liên kết trên chính trình duyệt này.')}
             </>
           ) : (
             <>
-              Spotifree chưa gửi được email tự động, nên yêu cầu đã chuyển tới quản trị viên. Nếu{' '}
-              <b className="text-white">{email.trim()}</b> có tài khoản, quản trị viên sẽ đặt mật khẩu mới và gửi tới email đó.
+              {t('Spotifree chưa gửi được email tự động, nên yêu cầu đã chuyển tới quản trị viên. Nếu{0}', ' ')}
+              <b className="text-white">{email.trim()}</b> {t('có tài khoản, quản trị viên sẽ đặt mật khẩu mới và gửi tới email đó.')}
             </>
           )}
         </p>
         <button type="button" onClick={onBack} className={primaryBtn + ' mt-8 w-full'}>
-          Quay lại đăng nhập <ArrowRight size={18} />
+          {t('Quay lại đăng nhập')} <ArrowRight size={18} />
         </button>
       </div>
     )
 
   return (
     <div className="fade-up">
-      <h1 className="text-[30px] leading-[1.3] font-black tracking-[-0.01em]">Quên mật khẩu</h1>
+      <h1 className="text-[30px] leading-[1.3] font-black tracking-[-0.01em]">{t('Quên mật khẩu')}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-subdued">
-        Nhập email bạn dùng để đăng nhập. Tài khoản Google thì không cần mật khẩu: dùng nút Đăng nhập bằng Google.
+        {t('Nhập email bạn dùng để đăng nhập. Tài khoản Google thì không cần mật khẩu: dùng nút Đăng nhập bằng Google.')}
       </p>
       <form onSubmit={submit} className="mt-7 space-y-4">
         <Field label="Email" icon={<Mail size={18} />}>
@@ -376,7 +384,7 @@ function ForgotPassword({ email, onEmail, onBack }: { email: string; onEmail: (v
             value={email}
             onChange={(e) => onEmail(e.target.value)}
             className={inputCls}
-            placeholder="ten@email.com"
+            placeholder={t('ten@email.com')}
           />
         </Field>
         {error && (
@@ -389,7 +397,7 @@ function ForgotPassword({ email, onEmail, onBack }: { email: string; onEmail: (v
           </p>
         )}
         <button disabled={busy} className={primaryBtn + ' w-full'}>
-          {busy && <Loader2 size={18} className="animate-spin" />} Gửi yêu cầu
+          {busy && <Loader2 size={18} className="animate-spin" />} {t('Gửi yêu cầu')}
         </button>
       </form>
       <button
@@ -397,7 +405,7 @@ function ForgotPassword({ email, onEmail, onBack }: { email: string; onEmail: (v
         onClick={onBack}
         className="mx-auto mt-6 flex items-center gap-1.5 text-sm font-bold text-subdued hover:text-white"
       >
-        <ArrowLeft size={16} /> Quay lại đăng nhập
+        <ArrowLeft size={16} /> {t('Quay lại đăng nhập')}
       </button>
     </div>
   )
@@ -416,14 +424,14 @@ function ResetPassword() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
-    if (password.length < 8) return setError('Mật khẩu cần ít nhất 8 ký tự.')
-    if (password !== again) return setError('Hai mật khẩu chưa khớp nhau.')
+    if (password.length < 8) return setError(t('Mật khẩu cần ít nhất 8 ký tự.'))
+    if (password !== again) return setError(t('Hai mật khẩu chưa khớp nhau.'))
     setBusy(true)
     const { error } = await supabase!.auth.updateUser({ password })
     setBusy(false)
     if (error)
-      return setError(/different from the old/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : viError(error.message))
-    toast('Đã đặt mật khẩu mới')
+      return setError(/different from the old/i.test(error.message) ? t('Mật khẩu mới phải khác mật khẩu cũ.') : viError(error.message))
+    toast(t('Đã đặt mật khẩu mới'))
     navigate('/', { replace: true })
   }
 
@@ -436,23 +444,24 @@ function ResetPassword() {
   if (!user)
     return (
       <div className="fade-up text-center">
-        <h1 className="text-[28px] leading-[1.3] font-black tracking-[-0.01em]">Liên kết đã hết hạn</h1>
+        <h1 className="text-[28px] leading-[1.3] font-black tracking-[-0.01em]">{t('Liên kết đã hết hạn')}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-subdued">
-          Liên kết đặt lại mật khẩu chỉ dùng được một lần, trên chính trình duyệt đã gửi yêu cầu. Gửi lại yêu cầu ở trang đăng nhập.
+          {t('Liên kết đặt lại mật khẩu chỉ dùng được một lần, trên chính trình duyệt đã gửi yêu cầu. Gửi lại yêu cầu ở trang đăng nhập.')}
         </p>
         <Link to="/login" replace className={primaryBtn + ' mt-8 w-full'}>
-          Tới trang đăng nhập <ArrowRight size={18} />
+          {t('Tới trang đăng nhập')} <ArrowRight size={18} />
         </Link>
       </div>
     )
   return (
     <div className="fade-up">
-      <h1 className="text-[30px] leading-[1.3] font-black tracking-[-0.01em]">Đặt mật khẩu mới</h1>
+      <h1 className="text-[30px] leading-[1.3] font-black tracking-[-0.01em]">{t('Đặt mật khẩu mới')}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-subdued">
-        Cho tài khoản <b className="text-white">{user.email}</b>. Ít nhất 8 ký tự.
+        {t('Cho tài khoản')} <b className="text-white">{user.email}</b>
+        {t('. Ít nhất 8 ký tự.')}
       </p>
       <form onSubmit={submit} className="mt-7 space-y-4">
-        <Field label="Mật khẩu mới" icon={<Lock size={18} />}>
+        <Field label={t('Mật khẩu mới')} icon={<Lock size={18} />}>
           <input
             type="password"
             required
@@ -463,7 +472,7 @@ function ResetPassword() {
             className={inputCls}
           />
         </Field>
-        <Field label="Nhập lại mật khẩu mới" icon={<Lock size={18} />}>
+        <Field label={t('Nhập lại mật khẩu mới')} icon={<Lock size={18} />}>
           <input
             type="password"
             required
@@ -483,7 +492,7 @@ function ResetPassword() {
           </p>
         )}
         <button disabled={busy} className={primaryBtn + ' w-full'}>
-          {busy && <Loader2 size={18} className="animate-spin" />} Lưu mật khẩu mới
+          {busy && <Loader2 size={18} className="animate-spin" />} {t('Lưu mật khẩu mới')}
         </button>
       </form>
     </div>
@@ -531,8 +540,8 @@ function Faces({ faces }: { faces: Artist[] }) {
             .slice(0, 2)
             .map((a) => a.name)
             .join(', ')}
-        </b>{' '}
-        và nhiều nghệ sĩ khác đang chờ bạn
+        </b>
+        {t('{0}và nhiều nghệ sĩ khác đang chờ bạn', ' ')}
       </p>
     </div>
   )
@@ -545,7 +554,7 @@ function ModeSwitch({ signup, state }: { signup: boolean; state: unknown }) {
       active ? 'text-on-accent' : 'text-subdued hover:text-white'
     }`
   return (
-    <nav aria-label="Đăng nhập hoặc đăng ký" className="relative flex rounded-full bg-white/[0.05] p-1 ring-1 ring-white/[0.08]">
+    <nav aria-label={t('Đăng nhập hoặc đăng ký')} className="relative flex rounded-full bg-white/[0.05] p-1 ring-1 ring-white/[0.08]">
       <span
         aria-hidden
         className={`bg-brand absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full shadow-glow transition-transform duration-300 ease-[cubic-bezier(0.2,0.9,0.25,1)] ${
@@ -553,10 +562,10 @@ function ModeSwitch({ signup, state }: { signup: boolean; state: unknown }) {
         }`}
       />
       <Link to="/login" state={state} replace aria-current={!signup ? 'page' : undefined} className={tab(!signup)}>
-        Đăng nhập
+        {t('Đăng nhập')}
       </Link>
       <Link to="/signup" state={state} replace aria-current={signup ? 'page' : undefined} className={tab(signup)}>
-        Đăng ký
+        {t('Đăng ký')}
       </Link>
     </nav>
   )
@@ -587,28 +596,28 @@ function Showcase({ faces, signup }: { faces: Artist[]; signup: boolean }) {
       <div className="absolute inset-0 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-canvas)_55%,transparent)_0%,transparent_30%,color-mix(in_srgb,var(--color-canvas)_70%,transparent)_58%,var(--color-canvas)_100%)]" />
 
       <div className="relative flex h-full flex-col justify-between p-10 xl:p-12">
-        <Link to="/" aria-label="Về trang chủ Spotifree" className="self-start">
+        <Link to="/" aria-label={t('Về trang chủ Spotifree')} className="self-start">
           <Logo />
         </Link>
         <div>
           <h2 className="text-[44px] leading-[1.3] font-black tracking-[-0.01em] xl:text-[56px]">
             {signup ? (
               <>
-                Nhạc Việt hay,
+                {t('Nhạc Việt hay,')}
                 <br />
-                <span className="text-brand">nghe miễn phí.</span>
+                <span className="text-brand">{t('nghe miễn phí.')}</span>
               </>
             ) : (
               <>
-                Giai điệu của bạn
+                {t('Giai điệu của bạn')}
                 <br />
-                <span className="text-brand">vẫn đang chờ.</span>
+                <span className="text-brand">{t('vẫn đang chờ.')}</span>
               </>
             )}
           </h2>
           <ul className="mt-7 flex flex-wrap gap-2">
-            <Perk icon={<HeartHandshake size={15} />}>Miễn phí, phi lợi nhuận</Perk>
-            <Perk icon={<MonitorSmartphone size={15} />}>Web và app Windows</Perk>
+            <Perk icon={<HeartHandshake size={15} />}>{t('Miễn phí, phi lợi nhuận')}</Perk>
+            <Perk icon={<MonitorSmartphone size={15} />}>{t('Web và app Windows')}</Perk>
           </ul>
         </div>
       </div>
@@ -646,10 +655,10 @@ function Strength({ password }: { password: string }) {
   const score = password.length < 8 ? 0 : password.length >= 10 && kinds >= 3 ? 3 : password.length >= 8 && kinds >= 2 ? 2 : 1
   const [label, color] = (
     [
-      ['Quá ngắn', 'bg-red-400'],
-      ['Tạm được', 'bg-amber-400'],
-      ['Khá mạnh', 'bg-accent'],
-      ['Rất mạnh', 'bg-jade'],
+      [t('Quá ngắn'), 'bg-red-400'],
+      [t('Tạm được'), 'bg-amber-400'],
+      [t('Khá mạnh'), 'bg-accent'],
+      [t('Rất mạnh'), 'bg-jade'],
     ] as const
   )[score]
   return (

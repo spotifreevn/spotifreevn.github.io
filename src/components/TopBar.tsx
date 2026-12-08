@@ -5,6 +5,8 @@ import { useUi } from '../store/ui'
 import { AccountButton } from './Account'
 import { DisplaySettingsButton } from './DisplaySettings'
 import { NotificationBell } from './NotificationBell'
+import { t } from '../lib/i18n'
+import { LanguageButton } from './LanguagePicker'
 
 /** Bar floating over the top of the main panel: history buttons, search, profile. */
 export function TopBar() {
@@ -27,11 +29,11 @@ export function TopBar() {
         background: scrolled ? `color-mix(in srgb, ${headerColor ?? '#14141c'} 30%, rgb(12 12 18 / 0.95))` : 'transparent',
       }}
     >
-      <NavButton label="Quay lại" onClick={() => navigate(-1)}>
+      <NavButton label={t('Quay lại')} onClick={() => navigate(-1)}>
         <ChevronLeft size={20} />
       </NavButton>
       <span className="hidden md:contents">
-        <NavButton label="Tiến tới" onClick={() => navigate(1)}>
+        <NavButton label={t('Tiến tới')} onClick={() => navigate(1)}>
           <ChevronRight size={20} />
         </NavButton>
       </span>
@@ -40,6 +42,7 @@ export function TopBar() {
       </div>
       <div className="flex-1 md:hidden" />
       <NotificationBell />
+      <LanguageButton />
       <DisplaySettingsButton />
       <AccountButton />
     </div>
@@ -91,11 +94,11 @@ function SearchInput() {
 
   useEffect(() => {
     if (!onSearch && !value.trim()) return
-    const t = setTimeout(() => {
+    const tk = setTimeout(() => {
       const q = value.trim()
       navigate(q ? `/search?q=${encodeURIComponent(value)}` : '/search', { replace: onSearch })
     }, 200)
-    return () => clearTimeout(t)
+    return () => clearTimeout(tk)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
 
@@ -109,13 +112,13 @@ function SearchInput() {
         ref={ref}
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Tìm bài hát, nghệ sĩ, album…"
-        aria-label="Tìm kiếm"
+        placeholder={t('Tìm bài hát, nghệ sĩ, album…')}
+        aria-label={t('Tìm kiếm')}
         className="glass-field h-11 w-full rounded-full bg-elevated pr-16 pl-11 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
       />
       {value ? (
         <button
-          aria-label="Xóa"
+          aria-label={t('Xóa')}
           onClick={() => setValue('')}
           className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-subdued hover:text-white"
         >

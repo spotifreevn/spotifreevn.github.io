@@ -13,6 +13,7 @@ import { LikeButton, OutlineButton } from './Buttons'
 import { Cover } from './Cover'
 import { MixBadge, MixCover } from './MixTransition'
 import { ResizeHandle } from './ResizeHandle'
+import { t } from '../lib/i18n'
 
 export function NowPlayingPanel() {
   const currentId = usePlayer((s) => s.currentId)
@@ -33,7 +34,7 @@ export function NowPlayingPanel() {
         width={width}
         min={PANEL.min}
         max={PANEL.max}
-        label="Đổi độ rộng khung Đang phát"
+        label={t('Đổi độ rộng khung Đang phát')}
         onResize={(w) => useLayout.setState({ panelWidth: clampPanel(w) })}
         onReset={() => useLayout.setState({ panelWidth: PANEL.def })}
       />
@@ -51,7 +52,7 @@ export function NowPlayingPanel() {
             <div className="truncate text-sm font-bold">{from.name}</div>
           </div>
           <button
-            aria-label="Đóng"
+            aria-label={t('Đóng')}
             onClick={() => useUi.setState({ showNowPlaying: false })}
             className="rounded-full p-1.5 text-subdued hover:bg-white/10 hover:text-white"
           >
@@ -97,23 +98,23 @@ export function NowPlayingPanel() {
                   className="h-48 w-full rounded-none"
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
-                <div className="absolute top-3 left-4 text-sm font-bold">Giới thiệu về nghệ sĩ</div>
+                <div className="absolute top-3 left-4 text-sm font-bold">{t('Giới thiệu về nghệ sĩ')}</div>
               </Link>
               <div className="p-4">
                 <Link to={`/artist/${artist.id}`} className="inline-flex items-center gap-1.5 text-lg font-bold hover:underline">
                   {artist.name}
                   {artist.verified && (
-                    <BadgeCheck size={18} className="shrink-0 text-on-accent" fill="var(--color-accent)" aria-label="Đã xác minh" />
+                    <BadgeCheck size={18} className="shrink-0 text-on-accent" fill="var(--color-accent)" aria-label={t('Đã xác minh')} />
                   )}
                 </Link>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <span className="text-sm text-subdued">
                     {artist.monthlyListeners
-                      ? `${formatPlays(artist.monthlyListeners)} người nghe hằng tháng`
-                      : `${tracksByArtist(artist.id).length} bài hát trên Spotifree`}
+                      ? t('{0} người nghe hằng tháng', formatPlays(artist.monthlyListeners))
+                      : t('{0} bài hát trên Spotifree', tracksByArtist(artist.id).length)}
                   </span>
                   <OutlineButton onClick={() => useLibrary.getState().toggleFollow(artist.id)}>
-                    {following ? 'Đang theo dõi' : 'Theo dõi'}
+                    {following ? t('Đang theo dõi') : t('Theo dõi')}
                   </OutlineButton>
                 </div>
                 {artist.bio && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-subdued">{artist.bio}</p>}
@@ -123,13 +124,12 @@ export function NowPlayingPanel() {
 
           {(track.license || track.sourceUrl) && (
             <div className="mt-4 glass-soft rounded-2xl p-4 text-sm">
-              <div className="mb-2 font-bold">Ghi công</div>
+              <div className="mb-2 font-bold">{t('Ghi công')}</div>
               <div className="text-subdued">
-                "{track.title}" của <span className="text-white">{track.artistName}</span>
+                {t('"{0}" của', track.title)} <span className="text-white">{track.artistName}</span>
                 {track.license && (
                   <>
-                    {' '}
-                    • giấy phép{' '}
+                    {t('{0}• giấy phép{1}', ' ', ' ')}
                     {track.licenseUrl ? (
                       <a href={track.licenseUrl} target="_blank" rel="noreferrer" className="text-white underline">
                         {track.license}
@@ -147,7 +147,7 @@ export function NowPlayingPanel() {
                   rel="noreferrer"
                   className="mt-3 inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
                 >
-                  <ExternalLink size={14} /> Nghe trên Jamendo
+                  <ExternalLink size={14} /> {t('Nghe trên Jamendo')}
                 </a>
               )}
             </div>
@@ -155,9 +155,9 @@ export function NowPlayingPanel() {
 
           <div className="mt-4 glass-soft rounded-2xl p-4">
             <div className="mb-3 flex items-center justify-between">
-              <span className="font-bold">Tiếp theo</span>
+              <span className="font-bold">{t('Tiếp theo')}</span>
               <Link to="/queue" className="text-sm text-subdued hover:text-white hover:underline">
-                Mở danh sách chờ
+                {t('Mở danh sách chờ')}
               </Link>
             </div>
             {upNext ? (
@@ -169,7 +169,7 @@ export function NowPlayingPanel() {
                 </div>
               </div>
             ) : (
-              <div className="text-sm text-subdued">Không còn bài nào trong danh sách chờ</div>
+              <div className="text-sm text-subdued">{t('Không còn bài nào trong danh sách chờ')}</div>
             )}
           </div>
         </div>

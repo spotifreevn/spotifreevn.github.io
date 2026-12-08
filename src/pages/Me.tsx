@@ -39,6 +39,7 @@ import { useSettings } from '../store/settings'
 import { toast, useHeaderColor } from '../store/ui'
 import type { PlayContext } from '../types'
 import { viError } from '../lib/errors'
+import { locale, t } from '../lib/i18n'
 
 const REPO = 'https://github.com/spotifreevn/spotifreevn.github.io'
 
@@ -127,7 +128,7 @@ export function ProfilePage() {
   const artistItems = items(followed.map((id) => ({ type: 'artist' as const, id, name: '' })))
   const albumItems = items(saved.map((id) => ({ type: 'album' as const, id, name: '' })))
   const recentItems = items(recent)
-  const joined = user?.created_at ? new Date(user.created_at).toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' }) : ''
+  const joined = user?.created_at ? new Date(user.created_at).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }) : ''
 
   return (
     <div>
@@ -145,15 +146,15 @@ export function ProfilePage() {
           </div>
           <div className="fade-up min-w-0 text-center md:text-left" style={{ animationDelay: '60ms' }}>
             <span className="inline-block rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
-              Hồ sơ
+              {t('Hồ sơ')}
             </span>
             <h1 className="title-shadow my-3 line-clamp-2 text-5xl leading-[1.3] font-black tracking-[-0.01em] md:text-7xl">{name}</h1>
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-white/85 md:justify-start">
-              <span>{playlists.length} danh sách phát</span>
+              <span>{t('{0} danh sách phát', playlists.length)}</span>
               <span className="text-white/40">•</span>
-              <span>{liked} bài hát đã thích</span>
+              <span>{t('{0} bài hát đã thích', liked)}</span>
               <span className="text-white/40">•</span>
-              <span>Đang theo dõi {followed.length} nghệ sĩ</span>
+              <span>{t('Đang theo dõi {0} nghệ sĩ', followed.length)}</span>
               {joined && (
                 <>
                   <span className="text-white/40">•</span>
@@ -166,41 +167,41 @@ export function ProfilePage() {
       </header>
       <div className="flex flex-wrap gap-3 px-4 py-6 md:px-7">
         <Link to="/account" className={ghostBtn}>
-          <Pencil size={16} /> Chỉnh sửa hồ sơ
+          <Pencil size={16} /> {t('Chỉnh sửa hồ sơ')}
         </Link>
         <Link to="/recent" className={ghostBtn}>
-          <History size={16} /> Nghe gần đây
+          <History size={16} /> {t('Nghe gần đây')}
         </Link>
         <Link to="/wrapped" className={ghostBtn}>
-          <Sparkles size={16} /> Tổng kết năm
+          <Sparkles size={16} /> {t('Tổng kết năm')}
         </Link>
       </div>
       <MySocial />
       {recentItems.length > 0 && (
-        <Shelf title="Nghe gần đây" subtitle="Chỉ mình bạn thấy" to="/recent">
+        <Shelf title={t('Nghe gần đây')} subtitle={t('Chỉ mình bạn thấy')} to="/recent">
           {recentItems.map((i) => (
             <ContextCard key={`${i.ctx.type}:${i.ctx.id}`} item={i} />
           ))}
         </Shelf>
       )}
-      <Shelf title="Danh sách phát" to="/library">
+      <Shelf title={t('Danh sách phát')} to="/library">
         {playlistItems.map((i) => (
           <ContextCard key={`${i.ctx.type}:${i.ctx.id}`} item={i} />
         ))}
       </Shelf>
       {artistItems.length > 0 ? (
-        <Shelf title="Nghệ sĩ đang theo dõi">
+        <Shelf title={t('Nghệ sĩ đang theo dõi')}>
           {artistItems.map((i) => (
             <ContextCard key={i.ctx.id} item={i} />
           ))}
         </Shelf>
       ) : (
-        <Empty title="Chưa theo dõi nghệ sĩ nào" to="/search" action="Khám phá nghệ sĩ">
-          Bấm "Theo dõi" trên trang nghệ sĩ để thấy họ ở đây.
+        <Empty title={t('Chưa theo dõi nghệ sĩ nào')} to="/search" action={t('Khám phá nghệ sĩ')}>
+          {t('Bấm "Theo dõi" trên trang nghệ sĩ để thấy họ ở đây.')}
         </Empty>
       )}
       {albumItems.length > 0 && (
-        <Shelf title="Album đã lưu">
+        <Shelf title={t('Album đã lưu')}>
           {albumItems.map((i) => (
             <ContextCard key={i.ctx.id} item={i} />
           ))}
@@ -245,22 +246,22 @@ export function AccountPage() {
   const removeAccount = async () => {
     const lib = useLibrary.getState()
     const ok = await confirmDialog({
-      title: 'Xóa tài khoản của bạn?',
+      title: t('Xóa tài khoản của bạn?'),
       message: (
         <>
-          Tài khoản <b className="text-white">{user?.email}</b> và thư viện của bạn sẽ bị xóa vĩnh viễn, trên mọi thiết bị. Không khôi phục
-          được.
+          {t('Tài khoản')} <b className="text-white">{user?.email}</b>{' '}
+          {t('và thư viện của bạn sẽ bị xóa vĩnh viễn, trên mọi thiết bị. Không khôi phục được.')}
         </>
       ),
-      details: [`${lib.liked.length} bài đã thích`, `${lib.playlists.length} danh sách phát`],
-      confirmLabel: 'Xóa vĩnh viễn',
-      cancelLabel: 'Giữ lại',
+      details: [t('{0} bài đã thích', lib.liked.length), t('{0} danh sách phát', lib.playlists.length)],
+      confirmLabel: t('Xóa vĩnh viễn'),
+      cancelLabel: t('Giữ lại'),
     })
     if (!ok) return
     setDeleting(true)
     try {
       await deleteMyAccount()
-      toast('Đã xóa tài khoản của bạn')
+      toast(t('Đã xóa tài khoản của bạn'))
       navigate('/', { replace: true })
     } catch (err) {
       toast(viError(err))
@@ -275,35 +276,37 @@ export function AccountPage() {
     setSavingName(true)
     const { error } = await supabase!.auth.updateUser({ data: { display_name: clean } })
     setSavingName(false)
-    toast(error ? authMessage(error.message) : 'Đã đổi tên hiển thị')
+    toast(error ? authMessage(error.message) : t('Đã đổi tên hiển thị'))
   }
 
   const savePassword = async (e: FormEvent) => {
     e.preventDefault()
     setPwError('')
-    if (password.length < 8) return setPwError('Mật khẩu cần ít nhất 8 ký tự.')
-    if (password !== again) return setPwError('Hai mật khẩu chưa khớp nhau.')
+    if (password.length < 8) return setPwError(t('Mật khẩu cần ít nhất 8 ký tự.'))
+    if (password !== again) return setPwError(t('Hai mật khẩu chưa khớp nhau.'))
     setSavingPw(true)
     const { error } = await supabase!.auth.updateUser({ password })
     setSavingPw(false)
     if (error)
-      return setPwError(/different from the old/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : authMessage(error.message))
+      return setPwError(
+        /different from the old/i.test(error.message) ? t('Mật khẩu mới phải khác mật khẩu cũ.') : authMessage(error.message),
+      )
     setPassword('')
     setAgain('')
-    toast('Đã đổi mật khẩu')
+    toast(t('Đã đổi mật khẩu'))
   }
 
   return (
     <div>
       <SimpleHeader
         icon={<UserRoundCog size={40} />}
-        kind="Cài đặt tài khoản"
-        title="Tài khoản"
-        subtitle="Tên hiển thị, đăng nhập và thư viện của bạn"
+        kind={t('Cài đặt tài khoản')}
+        title={t('Tài khoản')}
+        subtitle={t('Tên hiển thị, đăng nhập và thư viện của bạn')}
         color="#1d6f8f"
       />
       <div className="grid max-w-5xl gap-4 px-4 py-6 md:px-7 lg:grid-cols-2">
-        <Card title="Tên hiển thị" hint="Hiện trên hồ sơ và trong Giai điệu chung." icon={<Pencil size={17} />}>
+        <Card title={t('Tên hiển thị')} hint={t('Hiện trên hồ sơ và trong Giai điệu chung.')} icon={<Pencil size={17} />}>
           <form onSubmit={saveName} className="flex gap-2">
             <input
               value={name}
@@ -311,26 +314,26 @@ export function AccountPage() {
               required
               onChange={(e) => setName(e.target.value)}
               className={inputCls}
-              aria-label="Tên hiển thị"
+              aria-label={t('Tên hiển thị')}
             />
             <button disabled={savingName || !name.trim() || name.trim() === displayName(user)} className={primaryBtn}>
-              {savingName ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} Lưu
+              {savingName ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {t('Lưu')}
             </button>
           </form>
         </Card>
-        <Card title="Email đăng nhập" hint={hasPassword ? undefined : 'Bạn đăng nhập bằng Google.'} icon={<Mail size={17} />}>
+        <Card title={t('Email đăng nhập')} hint={hasPassword ? undefined : t('Bạn đăng nhập bằng Google.')} icon={<Mail size={17} />}>
           <div className="rounded-xl bg-black/30 px-4 py-3 text-[15px] break-all ring-1 ring-white/10">{user?.email}</div>
           {user?.created_at && (
-            <p className="mt-2 text-sm text-subdued">Thành viên từ {new Date(user.created_at).toLocaleDateString('vi-VN')}</p>
+            <p className="mt-2 text-sm text-subdued">{t('Thành viên từ {0}', new Date(user.created_at).toLocaleDateString(locale()))}</p>
           )}
         </Card>
         {hasPassword && (
-          <Card title="Đổi mật khẩu" hint="Ít nhất 8 ký tự." icon={<KeyRound size={17} />}>
+          <Card title={t('Đổi mật khẩu')} hint={t('Ít nhất 8 ký tự.')} icon={<KeyRound size={17} />}>
             <form onSubmit={savePassword} className="space-y-2.5">
               <input
                 type="password"
                 autoComplete="new-password"
-                placeholder="Mật khẩu mới"
+                placeholder={t('Mật khẩu mới')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={inputCls}
@@ -338,48 +341,50 @@ export function AccountPage() {
               <input
                 type="password"
                 autoComplete="new-password"
-                placeholder="Nhập lại mật khẩu mới"
+                placeholder={t('Nhập lại mật khẩu mới')}
                 value={again}
                 onChange={(e) => setAgain(e.target.value)}
                 className={inputCls}
               />
               {pwError && <p className="rounded-xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-200">{pwError}</p>}
               <button disabled={savingPw || !password} className={primaryBtn}>
-                {savingPw && <Loader2 size={17} className="animate-spin" />} Đổi mật khẩu
+                {savingPw && <Loader2 size={17} className="animate-spin" />} {t('Đổi mật khẩu')}
               </button>
             </form>
           </Card>
         )}
-        <Card title="Thư viện và đăng nhập" icon={<Heart size={17} />}>
+        <Card title={t('Thư viện và đăng nhập')} icon={<Heart size={17} />}>
           <p className="text-sm text-subdued">
             {sync === 'error'
-              ? 'Chưa đồng bộ được thư viện. Kiểm tra kết nối mạng.'
-              : 'Bài hát đã thích, danh sách phát, album và nghệ sĩ bạn theo dõi được lưu vào tài khoản, mở trên máy nào cũng thấy.'}
+              ? t('Chưa đồng bộ được thư viện. Kiểm tra kết nối mạng.')
+              : t('Bài hát đã thích, danh sách phát, album và nghệ sĩ bạn theo dõi được lưu vào tài khoản, mở trên máy nào cũng thấy.')}
           </p>
           <button
             onClick={async () => {
               await signOut()
-              toast('Đã đăng xuất')
+              toast(t('Đã đăng xuất'))
             }}
             className={`${ghostBtn} mt-4`}
           >
-            <LogOut size={16} /> Đăng xuất khỏi máy này
+            <LogOut size={16} /> {t('Đăng xuất khỏi máy này')}
           </button>
         </Card>
-        <Card title="Xóa tài khoản" hint="Xóa vĩnh viễn tài khoản và thư viện của bạn." icon={<Trash2 size={17} />}>
+        <Card title={t('Xóa tài khoản')} hint={t('Xóa vĩnh viễn tài khoản và thư viện của bạn.')} icon={<Trash2 size={17} />}>
           {isAdmin ? (
-            <p className="text-sm text-subdued">Tài khoản quản trị viên không tự xóa được. Một quản trị viên khác cần gỡ quyền trước.</p>
+            <p className="text-sm text-subdued">
+              {t('Tài khoản quản trị viên không tự xóa được. Một quản trị viên khác cần gỡ quyền trước.')}
+            </p>
           ) : (
             <>
               <p className="text-sm text-subdued">
-                Bài đã thích, danh sách phát, album và nghệ sĩ đã lưu sẽ mất. Sau này bạn vẫn đăng ký lại được bằng email này.
+                {t('Bài đã thích, danh sách phát, album và nghệ sĩ đã lưu sẽ mất. Sau này bạn vẫn đăng ký lại được bằng email này.')}
               </p>
               <button
                 onClick={() => void removeAccount()}
                 disabled={deleting}
                 className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-red-500/15 px-5 font-bold text-red-200 ring-1 ring-red-400/25 transition hover:bg-red-500/25 disabled:opacity-50"
               >
-                {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Xóa tài khoản của tôi
+                {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} {t('Xóa tài khoản của tôi')}
               </button>
             </>
           )}
@@ -401,45 +406,45 @@ export function RecentPage() {
 
   const clear = async () => {
     const ok = await confirmDialog({
-      title: 'Xóa lịch sử nghe?',
-      message: 'Danh sách "Gần đây" trên mọi thiết bị của bạn sẽ được làm trống. Bài hát và danh sách phát vẫn còn nguyên.',
-      confirmLabel: 'Xóa lịch sử',
+      title: t('Xóa lịch sử nghe?'),
+      message: t('Danh sách "Gần đây" trên mọi thiết bị của bạn sẽ được làm trống. Bài hát và danh sách phát vẫn còn nguyên.'),
+      confirmLabel: t('Xóa lịch sử'),
     })
     if (!ok) return
     useLibrary.setState({ recent: [] })
-    toast('Đã xóa lịch sử nghe')
+    toast(t('Đã xóa lịch sử nghe'))
   }
 
   return (
     <div>
       <SimpleHeader
         icon={<History size={40} />}
-        kind="Lịch sử"
-        title="Gần đây"
-        subtitle="Album, nghệ sĩ và danh sách phát bạn vừa nghe"
+        kind={t('Lịch sử')}
+        title={t('Gần đây')}
+        subtitle={t('Album, nghệ sĩ và danh sách phát bạn vừa nghe')}
         color="#6b4bd6"
       />
       <div className="flex flex-wrap items-center gap-3 px-4 py-6 md:px-7">
         {items.length > 0 && (
           <button onClick={clear} className={ghostBtn}>
-            <Eraser size={16} /> Xóa lịch sử nghe
+            <Eraser size={16} /> {t('Xóa lịch sử nghe')}
           </button>
         )}
         {privateSession && (
           <span className="inline-flex items-center gap-2 rounded-full bg-violet/20 px-4 py-2 text-sm font-semibold text-[#c9c1ff]">
-            <EyeOff size={15} /> Đang nghe riêng tư: bài mới sẽ không thêm vào đây
+            <EyeOff size={15} /> {t('Đang nghe riêng tư: bài mới sẽ không thêm vào đây')}
           </span>
         )}
       </div>
       {items.length ? (
-        <Shelf title="Đã nghe gần đây" wrap>
+        <Shelf title={t('Đã nghe gần đây')} wrap>
           {items.map((i) => (
             <ContextCard key={`${i.ctx.type}:${i.ctx.id}`} item={i} />
           ))}
         </Shelf>
       ) : (
-        <Empty title="Chưa có gì ở đây" to="/" action="Tìm nhạc để nghe">
-          Những album, nghệ sĩ và danh sách phát bạn nghe sẽ hiện ở đây.
+        <Empty title={t('Chưa có gì ở đây')} to="/" action={t('Tìm nhạc để nghe')}>
+          {t('Những album, nghệ sĩ và danh sách phát bạn nghe sẽ hiện ở đây.')}
         </Empty>
       )}
     </div>
@@ -456,53 +461,53 @@ export function SettingsPage() {
       <SimpleHeader
         icon={<Settings size={40} />}
         kind="Spotifree"
-        title="Cài đặt"
-        subtitle="Hiển thị, quyền riêng tư và phím tắt"
+        title={t('Cài đặt')}
+        subtitle={t('Hiển thị, quyền riêng tư và phím tắt')}
         color="#3b4a6b"
       />
       <div className="grid max-w-5xl gap-4 px-4 py-6 md:px-7 lg:grid-cols-2">
-        <Card title="Hiển thị" hint="Áp dụng ngay, lưu trên máy này." icon={<Sparkles size={17} />}>
+        <Card title={t('Hiển thị')} hint={t('Áp dụng ngay, lưu trên máy này.')} icon={<Sparkles size={17} />}>
           <DisplayControls />
         </Card>
         <div className="space-y-4">
-          <Card title="Phát nhạc" icon={<Radio size={17} />}>
+          <Card title={t('Phát nhạc')} icon={<Radio size={17} />}>
             <PlaybackControls />
           </Card>
-          <Card title="Quyền riêng tư" icon={<EyeOff size={17} />}>
+          <Card title={t('Quyền riêng tư')} icon={<EyeOff size={17} />}>
             <Toggle
-              label="Chế độ nghe riêng tư"
-              hint="Không lưu vào Gần đây và không tính bạn vào người nghe hằng tháng"
+              label={t('Chế độ nghe riêng tư')}
+              hint={t('Không lưu vào Gần đây và không tính bạn vào người nghe hằng tháng')}
               checked={privateSession}
               onChange={(v) => set({ privateSession: v })}
             />
             {user && (
               <Link to="/recent" className={`${ghostBtn} mt-3 h-10 text-sm`}>
-                <History size={15} /> Xem và xóa lịch sử nghe
+                <History size={15} /> {t('Xem và xóa lịch sử nghe')}
               </Link>
             )}
           </Card>
           {user && (
-            <Card title="Tài khoản" icon={<UserRoundCog size={17} />}>
+            <Card title={t('Tài khoản')} icon={<UserRoundCog size={17} />}>
               <Link to="/account" className={`${ghostBtn} h-10 text-sm`}>
-                Đổi tên hiển thị, mật khẩu
+                {t('Đổi tên hiển thị, mật khẩu')}
               </Link>
             </Card>
           )}
         </div>
-        <Card title="Phím tắt" hint="Dùng trên máy tính." icon={<KeyRound size={17} />}>
+        <Card title={t('Phím tắt')} hint={t('Dùng trên máy tính.')} icon={<KeyRound size={17} />}>
           <ShortcutList />
         </Card>
-        <Card title="Về Spotifree" icon={<Heart size={17} />}>
+        <Card title={t('Về Spotifree')} icon={<Heart size={17} />}>
           <p className="text-sm leading-relaxed text-subdued">
-            Spotifree là ứng dụng nghe nhạc <b className="text-white">miễn phí, phi lợi nhuận</b>: không quảng cáo bán hàng, không gói trả
-            phí. Phiên bản {LATEST_UPDATE.version}.
+            {t('Spotifree là ứng dụng nghe nhạc')} <b className="text-white">{t('miễn phí, phi lợi nhuận')}</b>
+            {t(': không quảng cáo bán hàng, không gói trả phí. Phiên bản {0}.', LATEST_UPDATE.version)}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link to="/updates" className={`${ghostBtn} h-10 text-sm`}>
-              <Megaphone size={15} /> Tin cập nhật
+              <Megaphone size={15} /> {t('Tin cập nhật')}
             </Link>
             <Link to="/help" className={`${ghostBtn} h-10 text-sm`}>
-              <LifeBuoy size={15} /> Hỗ trợ
+              <LifeBuoy size={15} /> {t('Hỗ trợ')}
             </Link>
           </div>
         </Card>
@@ -513,44 +518,54 @@ export function SettingsPage() {
 
 // ---------- Hỗ trợ ----------
 
-const FAQ: [string, ReactNode][] = [
+const faq = (): [string, ReactNode][] => [
   [
-    'Spotifree có mất phí không?',
-    'Không. Spotifree miễn phí hoàn toàn và là dự án phi lợi nhuận: không có gói trả phí, không bán dữ liệu của bạn.',
+    t('Spotifree có mất phí không?'),
+    t('Không. Spotifree miễn phí hoàn toàn và là dự án phi lợi nhuận: không có gói trả phí, không bán dữ liệu của bạn.'),
   ],
   [
-    'Vì sao phải đăng nhập mới nghe được?',
-    'Tài khoản giúp lưu bài hát đã thích, danh sách phát và lịch sử nghe của bạn, mở trên máy nào cũng thấy. Đăng ký miễn phí, chỉ cần email.',
+    t('Vì sao phải đăng nhập mới nghe được?'),
+    t(
+      'Tài khoản giúp lưu bài hát đã thích, danh sách phát và lịch sử nghe của bạn, mở trên máy nào cũng thấy. Đăng ký miễn phí, chỉ cần email.',
+    ),
   ],
   [
-    'Chế độ nghe riêng tư là gì?',
-    'Khi bật, những gì bạn nghe không được thêm vào mục Gần đây và không tính bạn vào số người nghe hằng tháng của nghệ sĩ. Bật/tắt trong menu tài khoản.',
+    t('Chế độ nghe riêng tư là gì?'),
+    t(
+      'Khi bật, những gì bạn nghe không được thêm vào mục Gần đây và không tính bạn vào số người nghe hằng tháng của nghệ sĩ. Bật/tắt trong menu tài khoản.',
+    ),
   ],
   [
-    'Nghe nhạc có sẵn trong máy được không?',
-    'Được. Vào "Nhạc trong máy" (hoặc "Thêm nhạc từ máy của bạn" ở thư viện) rồi chọn file nhạc. File chỉ phát trên máy bạn, không tải lên mạng.',
+    t('Nghe nhạc có sẵn trong máy được không?'),
+    t(
+      'Được. Vào "Nhạc trong máy" (hoặc "Thêm nhạc từ máy của bạn" ở thư viện) rồi chọn file nhạc. File chỉ phát trên máy bạn, không tải lên mạng.',
+    ),
   ],
   [
-    'Giai điệu chung là gì?',
-    'Một danh sách phát trộn gu nghe nhạc của bạn và bạn bè. Bấm "Tạo" → "Giai điệu chung" rồi gửi lời mời cho bạn bè.',
+    t('Giai điệu chung là gì?'),
+    t('Một danh sách phát trộn gu nghe nhạc của bạn và bạn bè. Bấm "Tạo" → "Giai điệu chung" rồi gửi lời mời cho bạn bè.'),
   ],
   [
-    'Cài app Windows thì Windows báo "Windows protected your PC"?',
-    'App chưa được ký số nên Windows cảnh báo. Bấm "More info" rồi "Run anyway" để cài tiếp. Bộ cài tải từ trang chính thức của Spotifree trên GitHub.',
+    t('Cài app Windows thì Windows báo "Windows protected your PC"?'),
+    t(
+      'App chưa được ký số nên Windows cảnh báo. Bấm "More info" rồi "Run anyway" để cài tiếp. Bộ cài tải từ trang chính thức của Spotifree trên GitHub.',
+    ),
   ],
   [
-    'Quên mật khẩu thì sao?',
-    'Bấm "Quên mật khẩu?" ở trang Đăng nhập và nhập email tài khoản. Nếu còn đăng nhập, bạn đổi mật khẩu ở trang Tài khoản. Tài khoản Google thì không có mật khẩu: dùng nút Đăng nhập bằng Google.',
+    t('Quên mật khẩu thì sao?'),
+    t(
+      'Bấm "Quên mật khẩu?" ở trang Đăng nhập và nhập email tài khoản. Nếu còn đăng nhập, bạn đổi mật khẩu ở trang Tài khoản. Tài khoản Google thì không có mật khẩu: dùng nút Đăng nhập bằng Google.',
+    ),
   ],
-  ['Làm sao xóa tài khoản?', 'Vào Tài khoản → Xóa tài khoản. Tài khoản và thư viện của bạn bị xóa vĩnh viễn trên mọi thiết bị.'],
+  [t('Làm sao xóa tài khoản?'), t('Vào Tài khoản → Xóa tài khoản. Tài khoản và thư viện của bạn bị xóa vĩnh viễn trên mọi thiết bị.')],
   [
-    'Bài hát vi phạm bản quyền?',
+    t('Bài hát vi phạm bản quyền?'),
     <>
-      Bản quyền thuộc về tác giả và đơn vị phát hành. Nếu bạn là chủ sở hữu và muốn gỡ một bài, xem cách gửi yêu cầu ở trang{' '}
+      {t('Bản quyền thuộc về tác giả và đơn vị phát hành. Nếu bạn là chủ sở hữu và muốn gỡ một bài, xem cách gửi yêu cầu ở trang{0}', ' ')}
       <Link to="/copyright" className="font-semibold text-white underline">
-        Bản quyền & gỡ bỏ
+        {t('Bản quyền & gỡ bỏ')}
       </Link>
-      , bài sẽ được gỡ sớm nhất có thể.
+      {t(', bài sẽ được gỡ sớm nhất có thể.')}
     </>,
   ],
 ]
@@ -562,36 +577,37 @@ export function CopyrightPage() {
     <div>
       <SimpleHeader
         icon={<Copyright size={40} />}
-        kind="Bản quyền"
-        title="Bản quyền & gỡ bỏ"
-        subtitle="Spotifree tôn trọng quyền của tác giả và nghệ sĩ"
+        kind={t('Bản quyền')}
+        title={t('Bản quyền & gỡ bỏ')}
+        subtitle={t('Spotifree tôn trọng quyền của tác giả và nghệ sĩ')}
         color="#b5562b"
       />
       <div className="grid max-w-5xl gap-4 px-4 py-6 md:px-7 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-4">
-          <Card title="Dự án phi lợi nhuận" icon={<HeartHandshake size={17} />}>
+          <Card title={t('Dự án phi lợi nhuận')} icon={<HeartHandshake size={17} />}>
             <p className="text-sm leading-relaxed text-subdued">
-              Spotifree là dự án nghe nhạc miễn phí, làm vì yêu âm nhạc Việt. Spotifree không thu phí người nghe, không có gói trả phí,
-              không bán dữ liệu và không kiếm tiền từ bất kỳ bài hát nào.
+              {t(
+                'Spotifree là dự án nghe nhạc miễn phí, làm vì yêu âm nhạc Việt. Spotifree không thu phí người nghe, không có gói trả phí, không bán dữ liệu và không kiếm tiền từ bất kỳ bài hát nào.',
+              )}
             </p>
           </Card>
-          <Card title="Quyền sở hữu nội dung" icon={<Copyright size={17} />}>
+          <Card title={t('Quyền sở hữu nội dung')} icon={<Copyright size={17} />}>
             <p className="text-sm leading-relaxed text-subdued">
-              Mọi bài hát, bản thu, lời bài hát, ảnh bìa và tên nghệ sĩ trên Spotifree thuộc quyền sở hữu của tác giả, nghệ sĩ và đơn vị
-              phát hành tương ứng. Spotifree không nhận quyền sở hữu với bất kỳ nội dung nào. Nhạc miễn phí từ Jamendo được phát theo giấy
-              phép Creative Commons của từng bài.
+              {t(
+                'Mọi bài hát, bản thu, lời bài hát, ảnh bìa và tên nghệ sĩ trên Spotifree thuộc quyền sở hữu của tác giả, nghệ sĩ và đơn vị phát hành tương ứng. Spotifree không nhận quyền sở hữu với bất kỳ nội dung nào. Nhạc miễn phí từ Jamendo được phát theo giấy phép Creative Commons của từng bài.',
+              )}
             </p>
           </Card>
           <Card
-            title="Yêu cầu gỡ bỏ"
-            hint="Dành cho tác giả, nghệ sĩ, đơn vị phát hành hoặc người được ủy quyền."
+            title={t('Yêu cầu gỡ bỏ')}
+            hint={t('Dành cho tác giả, nghệ sĩ, đơn vị phát hành hoặc người được ủy quyền.')}
             icon={<Flag size={17} />}
           >
             <ol className="space-y-3 text-sm leading-relaxed text-subdued">
               {[
-                'Gửi yêu cầu qua nút bên dưới (mở trang góp ý của Spotifree trên GitHub).',
-                'Ghi tên bài hát, tên nghệ sĩ, hoặc dán đường dẫn của bài trên Spotifree.',
-                'Cho biết bạn là chủ sở hữu hoặc người được ủy quyền, kèm thông tin giúp xác minh (ví dụ kênh phát hành chính thức).',
+                t('Gửi yêu cầu qua nút bên dưới (mở trang góp ý của Spotifree trên GitHub).'),
+                t('Ghi tên bài hát, tên nghệ sĩ, hoặc dán đường dẫn của bài trên Spotifree.'),
+                t('Cho biết bạn là chủ sở hữu hoặc người được ủy quyền, kèm thông tin giúp xác minh (ví dụ kênh phát hành chính thức).'),
               ].map((step, i) => (
                 <li key={step} className="flex gap-3">
                   <span className="bg-brand flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black text-on-accent">
@@ -602,26 +618,28 @@ export function CopyrightPage() {
               ))}
             </ol>
             <p className="mt-4 text-sm leading-relaxed text-subdued">
-              Bài hát sẽ được gỡ khỏi Spotifree <b className="text-white">sớm nhất có thể</b>, không cần thủ tục phức tạp.
+              {t('Bài hát sẽ được gỡ khỏi Spotifree')} <b className="text-white">{t('sớm nhất có thể')}</b>
+              {t(', không cần thủ tục phức tạp.')}
             </p>
             <a
-              href={`${REPO}/issues/new?title=${encodeURIComponent('Yêu cầu gỡ bỏ: ')}`}
+              href={`${REPO}/issues/new?title=${encodeURIComponent(t('Yêu cầu gỡ bỏ: '))}`}
               target="_blank"
               rel="noreferrer"
               className={`${primaryBtn} mt-5`}
             >
-              Gửi yêu cầu gỡ bỏ <ExternalLink size={16} />
+              {t('Gửi yêu cầu gỡ bỏ')} <ExternalLink size={16} />
             </a>
             <p className="mt-3 text-xs text-white/45">
-              Trang góp ý trên GitHub là công khai: đừng ghi số điện thoại, mật khẩu hay giấy tờ cá nhân.
+              {t('Trang góp ý trên GitHub là công khai: đừng ghi số điện thoại, mật khẩu hay giấy tờ cá nhân.')}
             </p>
           </Card>
         </div>
         <div className="space-y-4">
-          <Card title="Không liên kết" icon={<Heart size={17} />}>
+          <Card title={t('Không liên kết')} icon={<Heart size={17} />}>
             <p className="text-sm leading-relaxed text-subdued">
-              Spotifree là dự án độc lập, không liên kết, không được tài trợ hay xác nhận bởi Spotify hoặc bất kỳ nền tảng âm nhạc nào. Hãy
-              ủng hộ nghệ sĩ bằng cách nghe và mua nhạc trên các kênh chính thức của họ.
+              {t(
+                'Spotifree là dự án độc lập, không liên kết, không được tài trợ hay xác nhận bởi Spotify hoặc bất kỳ nền tảng âm nhạc nào. Hãy ủng hộ nghệ sĩ bằng cách nghe và mua nhạc trên các kênh chính thức của họ.',
+              )}
             </p>
           </Card>
         </div>
@@ -635,15 +653,15 @@ export function HelpPage() {
     <div>
       <SimpleHeader
         icon={<LifeBuoy size={40} />}
-        kind="Hỗ trợ"
-        title="Chúng tôi giúp gì được?"
-        subtitle="Câu hỏi thường gặp và cách liên hệ"
+        kind={t('Hỗ trợ')}
+        title={t('Chúng tôi giúp gì được?')}
+        subtitle={t('Câu hỏi thường gặp và cách liên hệ')}
         color="#0f7a6a"
       />
       <div className="grid max-w-5xl gap-4 px-4 py-6 md:px-7 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card title="Câu hỏi thường gặp" icon={<MessageCircleQuestion size={17} />}>
+        <Card title={t('Câu hỏi thường gặp')} icon={<MessageCircleQuestion size={17} />}>
           <div className="divide-y divide-white/[0.07]">
-            {FAQ.map(([q, a]) => (
+            {faq().map(([q, a]) => (
               <details key={q} className="group py-1">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-2 py-3 font-semibold hover:bg-white/[0.04] [&::-webkit-details-marker]:hidden">
                   {q}
@@ -655,15 +673,19 @@ export function HelpPage() {
           </div>
         </Card>
         <div className="space-y-4">
-          <Card title="Góp ý & báo lỗi" hint="Gặp lỗi, muốn có tính năng mới hay cần hỗ trợ tài khoản?" icon={<Megaphone size={17} />}>
+          <Card
+            title={t('Góp ý & báo lỗi')}
+            hint={t('Gặp lỗi, muốn có tính năng mới hay cần hỗ trợ tài khoản?')}
+            icon={<Megaphone size={17} />}
+          >
             <a href={`${REPO}/issues/new`} target="_blank" rel="noreferrer" className={primaryBtn}>
-              Gửi góp ý <ExternalLink size={16} />
+              {t('Gửi góp ý')} <ExternalLink size={16} />
             </a>
-            <p className="mt-3 text-xs text-white/45">Mở trang GitHub của Spotifree. Đừng ghi mật khẩu vào góp ý.</p>
+            <p className="mt-3 text-xs text-white/45">{t('Mở trang GitHub của Spotifree. Đừng ghi mật khẩu vào góp ý.')}</p>
           </Card>
-          <Card title="Spotifree miễn phí mãi mãi" icon={<Heart size={17} />}>
+          <Card title={t('Spotifree miễn phí mãi mãi')} icon={<Heart size={17} />}>
             <p className="text-sm leading-relaxed text-subdued">
-              Dự án phi lợi nhuận, làm vì yêu âm nhạc Việt. Không quảng cáo bán hàng, không gói trả phí.
+              {t('Dự án phi lợi nhuận, làm vì yêu âm nhạc Việt. Không quảng cáo bán hàng, không gói trả phí.')}
             </p>
           </Card>
         </div>
@@ -681,8 +703,8 @@ export function UpdatesPage() {
       <SimpleHeader
         icon={<Megaphone size={40} />}
         kind="Spotifree"
-        title="Tin cập nhật"
-        subtitle="Những điều mới trên Spotifree"
+        title={t('Tin cập nhật')}
+        subtitle={t('Những điều mới trên Spotifree')}
         color="#a0521d"
       />
       <ol className="relative mx-4 max-w-3xl py-6 md:mx-7">
@@ -694,17 +716,19 @@ export function UpdatesPage() {
             />
             <article className="rounded-3xl bg-white/[0.035] p-5 ring-1 ring-white/[0.07]">
               <div className="flex flex-wrap items-center gap-2 text-xs text-subdued">
-                <span className="rounded-full bg-white/10 px-2 py-0.5 font-bold text-white/85">Phiên bản {u.version}</span>
-                {new Date(u.date).toLocaleDateString('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' })}
+                <span className="rounded-full bg-white/10 px-2 py-0.5 font-bold text-white/85">{t('Phiên bản {0}', u.version)}</span>
+                {new Date(u.date).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })}
                 {i === 0 && (
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Mới nhất</span>
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">
+                    {t('Mới nhất')}
+                  </span>
                 )}
               </div>
               <h2 className="mt-2 text-xl font-extrabold tracking-tight">{u.title}</h2>
               <ul className="mt-2 space-y-1.5">
-                {u.items.map((t) => (
-                  <li key={t} className="flex gap-2 text-sm leading-relaxed text-white/80">
-                    <Check size={16} className="mt-0.5 shrink-0 text-accent" /> {t}
+                {u.items.map((tk) => (
+                  <li key={tk} className="flex gap-2 text-sm leading-relaxed text-white/80">
+                    <Check size={16} className="mt-0.5 shrink-0 text-accent" /> {tk}
                   </li>
                 ))}
               </ul>

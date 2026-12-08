@@ -7,6 +7,7 @@ import { useSettings } from '../store/settings'
 import { useTrack } from '../store/tracks'
 import type { Track } from '../types'
 import { Cover } from './Cover'
+import { t } from '../lib/i18n'
 
 const reducedMotion = () => useSettings.getState().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -55,8 +56,8 @@ function MixScene({ mix, track, className }: { mix: Mix; track: Track; className
       if (c.height !== Math.round(h * dpr)) c.height = Math.round(h * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
-      const t = (Date.now() - mix.startedAt) / 1000
-      const p = Math.min(1, t / mix.seconds)
+      const tk = (Date.now() - mix.startedAt) / 1000
+      const p = Math.min(1, tk / mix.seconds)
       // Fade the stream in and out with the crossfade.
       const env = Math.min(1, p / 0.12, (1 - p) / 0.18)
       if (env <= 0) return
@@ -69,7 +70,7 @@ function MixScene({ mix, track, className }: { mix: Mix; track: Track; className
         const x = x0 + (x1 - x0) * u
         const y = y0 + (y1 - y0) * u
         const amp = Math.sin(u * Math.PI) * h * 0.07
-        return [x, y + Math.sin(u * Math.PI * 3 - t * 2.4 + wobble) * amp] as const
+        return [x, y + Math.sin(u * Math.PI * 3 - tk * 2.4 + wobble) * amp] as const
       }
       // The wave itself: a faint ribbon.
       const grad = ctx.createLinearGradient(x0, y0, x1, y1)
@@ -89,8 +90,8 @@ function MixScene({ mix, track, className }: { mix: Mix; track: Track; className
       // Light flowing along it, from the old song to the new.
       ctx.shadowBlur = 10
       for (const d of dots) {
-        const u = (d.off + t * 0.16) % 1
-        const [x, y] = at(u, Math.sin(d.jitter + t) * 0.6)
+        const u = (d.off + tk * 0.16) % 1
+        const [x, y] = at(u, Math.sin(d.jitter + tk) * 0.6)
         ctx.globalAlpha = env * Math.sin(u * Math.PI) * 0.95
         ctx.fillStyle = u < 0.5 ? '#ffd59a' : '#ffb547'
         ctx.shadowColor = '#ff8a3d'
@@ -111,7 +112,7 @@ function MixScene({ mix, track, className }: { mix: Mix; track: Track; className
     <div
       className={`relative isolate ${className}`}
       style={{ background: 'transparent', boxShadow: 'none' }}
-      aria-label="Đang hòa trộn hai bài"
+      aria-label={t('Đang hòa trộn hai bài')}
     >
       {from && (
         <div className={`absolute inset-0 overflow-hidden rounded-[inherit] ${reduce ? 'mix-out-simple' : 'mix-out'}`} style={timing}>
@@ -144,7 +145,7 @@ export function MixBadge({ trackId, className = '' }: { trackId: string; classNa
       <span className="bg-brand flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-on-accent">
         <AudioWaveform size={14} />
       </span>
-      <span className="shrink-0 font-bold text-accent">Đang hòa trộn</span>
+      <span className="shrink-0 font-bold text-accent">{t('Đang hòa trộn')}</span>
       {i && (
         <span className="truncate text-white/75">
           {i.label} ·{' '}

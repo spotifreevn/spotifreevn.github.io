@@ -33,6 +33,7 @@ import { WaveProgress } from './WaveProgress'
 import { enterFullscreen, miniPlayerSupported, openMiniPlayer } from './PlayerViews'
 import { toast } from '../store/ui'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 export function PlayerBar() {
   const currentId = usePlayer((s) => s.currentId)
@@ -42,7 +43,7 @@ export function PlayerBar() {
   return (
     // The "dock": a floating, rounded player.
     <footer
-      aria-label="Trình phát nhạc"
+      aria-label={t('Trình phát nhạc')}
       data-bezel="22"
       className="dock lens relative mx-auto grid h-[92px] w-full max-w-[1240px] shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center gap-6 rounded-[30px] pr-3 pl-2.5 transition-colors duration-700"
       style={{
@@ -50,7 +51,7 @@ export function PlayerBar() {
       }}
     >
       <div className="flex min-w-0 items-center gap-3">
-        {!track && <span className="pl-3 text-sm text-subdued">Chọn một bài hát để bắt đầu nghe</span>}
+        {!track && <span className="pl-3 text-sm text-subdued">{t('Chọn một bài hát để bắt đầu nghe')}</span>}
         {track && (
           <>
             <Cover spec={track.cover} eager className="h-[56px] w-[56px] rounded-[22px] shadow-[0_6px_20px_rgba(0,0,0,0.5)]" />
@@ -95,24 +96,24 @@ function Controls({ disabled, trackId }: { disabled: boolean; trackId: string | 
   return (
     <div className={`flex w-[min(600px,40vw)] flex-col items-center gap-1 ${disabled ? 'pointer-events-none opacity-40' : ''}`}>
       <div className="flex items-center gap-2">
-        <IconButton label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'} active={shuffle} onClick={toggleShuffle}>
+        <IconButton label={shuffle ? t('Tắt trộn bài') : t('Bật trộn bài')} active={shuffle} onClick={toggleShuffle}>
           <Shuffle size={18} />
         </IconButton>
-        <IconButton label="Trước" onClick={prev}>
+        <IconButton label={t('Trước')} onClick={prev}>
           <SkipBack size={20} fill="currentColor" />
         </IconButton>
         <button
-          aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+          aria-label={isPlaying ? t('Tạm dừng') : t('Phát')}
           onClick={toggle}
           className="bg-brand mx-1 flex h-11 w-11 items-center justify-center rounded-2xl text-on-accent shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95"
         >
           {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
         </button>
-        <IconButton label="Tiếp" onClick={() => next()}>
+        <IconButton label={t('Tiếp')} onClick={() => next()}>
           <SkipForward size={20} fill="currentColor" />
         </IconButton>
         <IconButton
-          label={repeat === 'off' ? 'Bật lặp lại' : repeat === 'all' ? 'Lặp lại một bài' : 'Tắt lặp lại'}
+          label={repeat === 'off' ? t('Bật lặp lại') : repeat === 'all' ? t('Lặp lại một bài') : t('Tắt lặp lại')}
           active={repeat !== 'off'}
           onClick={cycleRepeat}
         >
@@ -148,7 +149,7 @@ function RightControls() {
   return (
     <div className="flex items-center justify-end gap-1 pr-1">
       <IconButton
-        label="Chế độ xem Đang phát"
+        label={t('Chế độ xem Đang phát')}
         active={showNowPlaying}
         onClick={() => useUi.setState({ showNowPlaying: !showNowPlaying })}
         className="hidden xl:block"
@@ -157,7 +158,7 @@ function RightControls() {
       </IconButton>
       {/* No lyrics for the song playing: nothing to open (still closable when open). */}
       <IconButton
-        label={hasLyrics || onLyrics ? 'Lời bài hát' : currentId ? 'Bài này chưa có lời' : 'Lời bài hát'}
+        label={hasLyrics || onLyrics ? t('Lời bài hát') : currentId ? t('Bài này chưa có lời') : t('Lời bài hát')}
         active={onLyrics}
         disabled={!hasLyrics && !onLyrics}
         onClick={() => (onLyrics ? navigate(-1) : navigate('/lyrics'))}
@@ -165,7 +166,7 @@ function RightControls() {
         <MicVocal size={18} />
       </IconButton>
       <IconButton
-        label="Danh sách chờ"
+        label={t('Danh sách chờ')}
         active={pathname === '/queue'}
         onClick={() => (pathname === '/queue' ? navigate(-1) : navigate('/queue'))}
       >
@@ -173,23 +174,23 @@ function RightControls() {
       </IconButton>
       {canSetVolume && (
         <>
-          <IconButton label={muted ? 'Bật tiếng' : 'Tắt tiếng'} onClick={toggleMute}>
+          <IconButton label={muted ? t('Bật tiếng') : t('Tắt tiếng')} onClick={toggleMute}>
             <VolumeIcon size={18} />
           </IconButton>
-          <RangeSlider label="Âm lượng" value={v} max={1} step={0.01} onInput={setVolume} className="mr-1 w-24" />
+          <RangeSlider label={t('Âm lượng')} value={v} max={1} step={0.01} onInput={setVolume} className="mr-1 w-24" />
         </>
       )}
       <SleepButton />
       {miniPlayerSupported && (
         <IconButton
-          label="Mở Trình phát thu nhỏ"
+          label={t('Mở Trình phát thu nhỏ')}
           disabled={!hasTrack}
-          onClick={() => openMiniPlayer().catch((e: Error) => toast(`Không mở được trình phát thu nhỏ: ${viError(e)}`))}
+          onClick={() => openMiniPlayer().catch((e: Error) => toast(t('Không mở được trình phát thu nhỏ: {0}', viError(e))))}
         >
           <PictureInPicture2 size={18} />
         </IconButton>
       )}
-      <IconButton label="Mở chế độ Toàn màn hình" disabled={!hasTrack} onClick={enterFullscreen}>
+      <IconButton label={t('Mở chế độ Toàn màn hình')} disabled={!hasTrack} onClick={enterFullscreen}>
         <Maximize2 size={18} />
       </IconButton>
     </div>
@@ -213,7 +214,7 @@ function SleepButton() {
       >
         <Moon size={17} />
       </IconButton>
-      {menu && <ContextMenu x={menu.x} y={menu.y} title="Hẹn giờ tắt nhạc" items={sleepMenu()} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu x={menu.x} y={menu.y} title={t('Hẹn giờ tắt nhạc')} items={sleepMenu()} onClose={() => setMenu(null)} />}
     </>
   )
 }

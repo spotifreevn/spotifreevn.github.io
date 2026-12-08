@@ -21,13 +21,14 @@ import { getTrack, useTrackStore } from '../store/tracks'
 import { toast, useHeaderColor } from '../store/ui'
 import NotFound from './NotFound'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 /** A shared playlist as a card (profile pages). */
 export const sharedCard = (p: { id: string; name: string; tracks: string[]; collaborative?: boolean }): ResolvedContext => ({
   ctx: { type: 'shared', id: p.id, name: p.name },
   to: sharedPath(p.id),
   title: p.name,
-  subtitle: `${p.collaborative ? 'Danh sách cộng tác' : 'Danh sách phát'} • ${p.tracks.length} bài hát`,
+  subtitle: t('{0} • {1} bài hát', p.collaborative ? t('Danh sách cộng tác') : t('Danh sách phát'), p.tracks.length),
   cover: (c) => <PlaylistCover playlist={asPlaylist(p.id, p.name, p.tracks)} className={c} />,
   ids: p.tracks,
 })
@@ -79,8 +80,8 @@ export function SharedPlaylistPage() {
   const loaded = typeof view === 'object' && view ? view : null
   const rows = useMemo(
     () =>
-      (loaded?.tracks ?? []).flatMap((t, playlistIndex) => {
-        const track = getTrack(t)
+      (loaded?.tracks ?? []).flatMap((tk, playlistIndex) => {
+        const track = getTrack(tk)
         return track ? [{ track, playlistIndex }] : []
       }),
     // `local` so rows refresh when the catalog grows.
@@ -91,8 +92,8 @@ export function SharedPlaylistPage() {
   useHeaderColor(color)
 
   if (view === 'missing') return <NotFound />
-  if (view === 'error') return <Message title="Không mở được danh sách phát" text="Kiểm tra kết nối mạng rồi thử lại." />
-  if (!loaded) return <div className="px-7 pt-24 text-subdued">Đang tải…</div>
+  if (view === 'error') return <Message title={t('Không mở được danh sách phát')} text={t('Kiểm tra kết nối mạng rồi thử lại.')} />
+  if (!loaded) return <div className="px-7 pt-24 text-subdued">{t('Đang tải…')}</div>
   const v = loaded
   const canEdit = v.collaborative && (v.is_owner || v.is_member)
   const total = rows.reduce((s, r) => s + (durations[r.track.id] ?? r.track.duration ?? 0), 0)
@@ -105,14 +106,14 @@ export function SharedPlaylistPage() {
     const { error } = await supabase!.rpc('join_playlist', { pid: id, code: invite })
     setBusy(false)
     if (error) return toast(socialError(error.message))
-    toast(`Bạn đã tham gia "${v.name}"`)
+    toast(t('Bạn đã tham gia "{0}"', v.name))
     setParams({}, { replace: true })
     await Promise.all([reload(), loadSocial()])
   }
   const leave = async () => {
     const { error } = await supabase!.rpc('leave_playlist', { pid: id })
     if (error) return toast(socialError(error.message))
-    toast(`Đã rời "${v.name}"`)
+    toast(t('Đã rời "{0}"', v.name))
     await Promise.all([reload(), loadSocial()])
   }
   const copyToLibrary = () => {
@@ -123,15 +124,15 @@ export function SharedPlaylistPage() {
       pid,
       rows.map((r) => r.track.id),
     )
-    toast(`Đã lưu bản sao "${v.name}" vào Thư viện`)
+    toast(t('Đã lưu bản sao "{0}" vào Thư viện', v.name))
   }
   const remove = async (index: number | undefined) => {
-    const t = index === undefined ? undefined : v.tracks[index]
-    if (!t) return
+    const tk = index === undefined ? undefined : v.tracks[index]
+    if (!tk) return
     try {
-      const tracks = await editCollab(id, [], [t])
+      const tracks = await editCollab(id, [], [tk])
       setView({ ...v, tracks })
-      toast('Đã xóa khỏi danh sách phát')
+      toast(t('Đã xóa khỏi danh sách phát'))
     } catch (e) {
       toast(viError(e))
     }
@@ -148,7 +149,7 @@ export function SharedPlaylistPage() {
     <div className="pb-10">
       <PageHeader
         color={color}
-        kind={v.collaborative ? 'Danh sách cộng tác' : 'Danh sách phát'}
+        kind={v.collaborative ? t('Danh sách cộng tác') : t('Danh sách phát')}
         title={v.name}
         cover={<PlaylistCover playlist={asPlaylist(id, v.name, v.tracks)} className="h-full w-full" />}
         meta={
@@ -158,15 +159,13 @@ export function SharedPlaylistPage() {
             {v.collaborative && v.members > 0 && (
               <>
                 <Dot />
-                <span>{v.members + 1} người cùng thêm bài</span>
+                <span>{t('{0} người cùng thêm bài', v.members + 1)}</span>
               </>
             )}
             {rows.length > 0 && (
               <>
                 <Dot />
-                <span>
-                  {rows.length} bài hát{total > 0 && `, ${formatTotal(total)}`}
-                </span>
+                <span>{t('{0} bài hát{1}', rows.length, total > 0 ? `, ${formatTotal(total)}` : '')}</span>
               </>
             )}
           </>
@@ -191,19 +190,19 @@ export function SharedPlaylistPage() {
             disabled={busy}
             className="bg-brand flex h-11 items-center gap-2 rounded-full px-5 font-bold text-on-accent disabled:opacity-60"
           >
-            <Users size={18} /> Tham gia cộng tác
+            <Users size={18} /> {t('Tham gia cộng tác')}
           </button>
         )}
         {v.is_owner
           ? ownLocalId && (
               <Link to={`/playlist/${ownLocalId}`} className="text-sm font-bold text-subdued hover:text-white">
-                Mở trong Thư viện của bạn
+                {t('Mở trong Thư viện của bạn')}
               </Link>
             )
-          : rows.length > 0 && <OutlineButton onClick={copyToLibrary}>Lưu bản sao vào Thư viện</OutlineButton>}
+          : rows.length > 0 && <OutlineButton onClick={copyToLibrary}>{t('Lưu bản sao vào Thư viện')}</OutlineButton>}
         <button
-          aria-label="Chia sẻ liên kết"
-          title="Chia sẻ liên kết"
+          aria-label={t('Chia sẻ liên kết')}
+          title={t('Chia sẻ liên kết')}
           onClick={() => void shareLink(pageLink(sharedPath(id)), v.name)}
           className="rounded-full p-2 text-subdued transition hover:text-white"
         >
@@ -211,8 +210,8 @@ export function SharedPlaylistPage() {
         </button>
         {v.is_member && (
           <button
-            aria-label="Rời danh sách cộng tác"
-            title="Rời danh sách cộng tác"
+            aria-label={t('Rời danh sách cộng tác')}
+            title={t('Rời danh sách cộng tác')}
             onClick={() => void leave()}
             className="rounded-full p-2 text-subdued transition hover:text-white"
           >
@@ -222,8 +221,10 @@ export function SharedPlaylistPage() {
       </ActionBar>
       {invited && (
         <p className="mx-4 mb-4 rounded-2xl bg-white/[0.06] p-4 text-sm text-white/85 ring-1 ring-white/10 md:mx-7">
-          <b>{v.owner_name}</b> mời bạn cùng thêm bài vào danh sách phát này. Sau khi tham gia, bạn thêm bài bằng menu của bài hát → Thêm
-          vào danh sách phát.
+          <b>{v.owner_name}</b>{' '}
+          {t(
+            'mời bạn cùng thêm bài vào danh sách phát này. Sau khi tham gia, bạn thêm bài bằng menu của bài hát → Thêm vào danh sách phát.',
+          )}
         </p>
       )}
       {rows.length > 0 ? (
@@ -231,10 +232,10 @@ export function SharedPlaylistPage() {
           rows={rows}
           context={context}
           onRemove={canEdit ? (row) => void remove(row.playlistIndex) : undefined}
-          defaultOrder="Thứ tự tùy chỉnh"
+          defaultOrder={t('Thứ tự tùy chỉnh')}
         />
       ) : (
-        <p className="px-4 text-subdued md:px-7">Danh sách phát này chưa có bài hát nào.</p>
+        <p className="px-4 text-subdued md:px-7">{t('Danh sách phát này chưa có bài hát nào.')}</p>
       )}
     </div>
   )
@@ -287,9 +288,9 @@ export function UserPage() {
   }, [reload, ready, user?.id])
 
   if (view === 'missing')
-    return <Message title="Không tìm thấy hồ sơ" text="Hồ sơ này không tồn tại hoặc người nghe đã để ở chế độ riêng tư." />
-  if (view === 'error') return <Message title="Không mở được hồ sơ" text="Kiểm tra kết nối mạng rồi thử lại." />
-  if (!view) return <div className="px-7 pt-24 text-subdued">Đang tải…</div>
+    return <Message title={t('Không tìm thấy hồ sơ')} text={t('Hồ sơ này không tồn tại hoặc người nghe đã để ở chế độ riêng tư.')} />
+  if (view === 'error') return <Message title={t('Không mở được hồ sơ')} text={t('Kiểm tra kết nối mạng rồi thử lại.')} />
+  if (!view) return <div className="px-7 pt-24 text-subdued">{t('Đang tải…')}</div>
   const v = view
   const self = user?.id === v.user_id
 
@@ -299,10 +300,10 @@ export function UserPage() {
     try {
       if (v.i_follow) await unfollow(v.user_id)
       else await follow(v.user_id)
-      toast(v.i_follow ? `Đã bỏ theo dõi ${v.name}` : `Đã theo dõi ${v.name}`)
+      toast(v.i_follow ? t('Đã bỏ theo dõi {0}', v.name) : t('Đã theo dõi {0}', v.name))
       await reload()
     } catch (e) {
-      toast(e instanceof Error && /row-level/.test(e.message) ? 'Bật hồ sơ công khai của bạn để theo dõi người khác' : viError(e))
+      toast(e instanceof Error && /row-level/.test(e.message) ? t('Bật hồ sơ công khai của bạn để theo dõi người khác') : viError(e))
     }
     setBusy(false)
   }
@@ -318,14 +319,14 @@ export function UserPage() {
             <Avatar name={v.name} large />
           </div>
           <div className="min-w-0 text-center md:text-left">
-            <span className="text-[13px] font-bold">Hồ sơ</span>
+            <span className="text-[13px] font-bold">{t('Hồ sơ')}</span>
             <h1 className="my-3 line-clamp-2 text-5xl leading-[1.25] font-black tracking-[-0.01em] md:text-7xl">{v.name}</h1>
             <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-white/85 md:justify-start">
-              <span>{v.playlists.length} danh sách phát công khai</span>
+              <span>{t('{0} danh sách phát công khai', v.playlists.length)}</span>
               <Dot />
-              <span>{v.followers} người theo dõi</span>
+              <span>{t('{0} người theo dõi', v.followers)}</span>
               <Dot />
-              <span>Đang theo dõi {v.following}</span>
+              <span>{t('Đang theo dõi {0}', v.following)}</span>
             </div>
           </div>
         </div>
@@ -333,7 +334,7 @@ export function UserPage() {
       <div className="flex flex-wrap items-center gap-3 px-4 py-6 md:px-7">
         {self ? (
           <Link to="/user/me" className="text-sm font-bold text-subdued hover:text-white">
-            Đây là hồ sơ công khai của bạn
+            {t('Đây là hồ sơ công khai của bạn')}
           </Link>
         ) : (
           <button
@@ -343,12 +344,12 @@ export function UserPage() {
               v.i_follow ? 'bg-white/[0.08] ring-1 ring-white/25 hover:bg-white/[0.14]' : 'bg-white text-black hover:scale-[1.03]'
             }`}
           >
-            {v.i_follow ? <UserCheck size={17} /> : <UserPlus size={17} />} {v.i_follow ? 'Đang theo dõi' : 'Theo dõi'}
+            {v.i_follow ? <UserCheck size={17} /> : <UserPlus size={17} />} {v.i_follow ? t('Đang theo dõi') : t('Theo dõi')}
           </button>
         )}
         <button
-          aria-label="Chia sẻ hồ sơ"
-          title="Chia sẻ hồ sơ"
+          aria-label={t('Chia sẻ hồ sơ')}
+          title={t('Chia sẻ hồ sơ')}
           onClick={() => void shareLink(pageLink(`/user/${v.user_id}`), v.name)}
           className="rounded-full p-2 text-subdued transition hover:text-white"
         >
@@ -356,16 +357,16 @@ export function UserPage() {
         </button>
       </div>
       {v.playlists.length > 0 ? (
-        <Shelf title="Danh sách phát công khai">
+        <Shelf title={t('Danh sách phát công khai')}>
           {v.playlists.map((p) => (
             <ContextCard key={p.id} item={sharedCard(p)} />
           ))}
         </Shelf>
       ) : (
-        <p className="px-4 pb-6 text-subdued md:px-7">{v.name} chưa đăng danh sách phát nào lên hồ sơ.</p>
+        <p className="px-4 pb-6 text-subdued md:px-7">{t('{0} chưa đăng danh sách phát nào lên hồ sơ.', v.name)}</p>
       )}
-      <PeopleShelf title="Người theo dõi" people={people.followers} />
-      <PeopleShelf title="Đang theo dõi" people={people.following} />
+      <PeopleShelf title={t('Người theo dõi')} people={people.followers} />
+      <PeopleShelf title={t('Đang theo dõi')} people={people.following} />
     </div>
   )
 }
@@ -390,7 +391,7 @@ export function PeopleShelf({ title, people }: { title: string; people: Person[]
             <Avatar name={p.name} large />
           </div>
           <div className="truncate font-bold">{p.name}</div>
-          <div className="text-sm text-subdued">Hồ sơ</div>
+          <div className="text-sm text-subdued">{t('Hồ sơ')}</div>
         </Link>
       ))}
     </Shelf>
@@ -423,7 +424,7 @@ export function MySocial() {
   if (missing)
     return (
       <p className="mx-4 mb-6 rounded-2xl bg-white/[0.06] p-4 text-sm text-subdued ring-1 ring-white/10 md:mx-7">
-        Hồ sơ công khai và theo dõi người nghe chưa dùng được: quản trị viên cần chạy supabase/features.sql.
+        {t('Hồ sơ công khai và theo dõi người nghe chưa dùng được: quản trị viên cần chạy supabase/features.sql.')}
       </p>
     )
   const on = !!profile?.public
@@ -432,7 +433,7 @@ export function MySocial() {
     setBusy(true)
     try {
       await setPublicProfile(!on)
-      toast(on ? 'Hồ sơ của bạn đã chuyển sang riêng tư' : 'Hồ sơ của bạn đã công khai')
+      toast(on ? t('Hồ sơ của bạn đã chuyển sang riêng tư') : t('Hồ sơ của bạn đã công khai'))
     } catch (e) {
       toast(viError(e))
     }
@@ -443,34 +444,36 @@ export function MySocial() {
     <>
       <section className="mx-4 mb-6 rounded-2xl bg-white/[0.05] p-4 ring-1 ring-white/10 md:mx-7">
         <Toggle
-          label="Hồ sơ công khai"
-          hint="Người khác tìm thấy và theo dõi được bạn, thấy tên bạn, danh sách phát bạn đăng lên hồ sơ và người bạn theo dõi. Email không bao giờ hiện."
+          label={t('Hồ sơ công khai')}
+          hint={t(
+            'Người khác tìm thấy và theo dõi được bạn, thấy tên bạn, danh sách phát bạn đăng lên hồ sơ và người bạn theo dõi. Email không bao giờ hiện.',
+          )}
           checked={on}
           onChange={() => void (busy ? undefined : toggle())}
         />
         {on && (
           <div className="mt-2 flex flex-wrap items-center gap-3 px-1 text-sm">
             <Link to={`/user/${user.id}`} className="font-bold text-white hover:underline">
-              Xem hồ sơ công khai
+              {t('Xem hồ sơ công khai')}
             </Link>
             <button
               onClick={() => void shareLink(pageLink(`/user/${user.id}`), profile?.name ?? '')}
               className="font-bold text-subdued hover:text-white"
             >
-              Sao chép liên kết hồ sơ
+              {t('Sao chép liên kết hồ sơ')}
             </button>
           </div>
         )}
       </section>
       {mine.length > 0 && (
-        <Shelf title="Danh sách phát công khai" subtitle={on ? undefined : 'Hiện khi hồ sơ của bạn công khai'}>
+        <Shelf title={t('Danh sách phát công khai')} subtitle={on ? undefined : t('Hiện khi hồ sơ của bạn công khai')}>
           {mine.map((r) => (
             <ContextCard key={r.id} item={sharedCard(r)} />
           ))}
         </Shelf>
       )}
-      <PeopleShelf title="Người nghe bạn theo dõi" people={people.following} />
-      <PeopleShelf title="Người theo dõi bạn" people={people.followers} />
+      <PeopleShelf title={t('Người nghe bạn theo dõi')} people={people.following} />
+      <PeopleShelf title={t('Người theo dõi bạn')} people={people.followers} />
     </>
   )
 }

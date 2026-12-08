@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { coverFromString } from '../lib/format'
 import type { Folder, LibraryKey, PlayContext, Playlist, PlaylistEntry } from '../types'
+import { t } from '../lib/i18n'
 
 interface LibraryState {
   liked: PlaylistEntry[]
@@ -72,7 +73,7 @@ export const useLibrary = create<LibraryState>()(
         const id = newId('pl-')
         const playlist: Playlist = {
           id,
-          name: name ?? `Danh sách phát của tôi #${get().playlists.length + 1}`,
+          name: name ?? t('Danh sách phát của tôi #{0}', get().playlists.length + 1),
           description: '',
           tracks: [],
           createdAt: Date.now(),
@@ -109,7 +110,7 @@ export const useLibrary = create<LibraryState>()(
       addManyToPlaylist: (playlistId, trackIds) => {
         const p = get().playlists.find((x) => x.id === playlistId)
         if (!p) return 0
-        const have = new Set(p.tracks.map((t) => t.id))
+        const have = new Set(p.tracks.map((tk) => tk.id))
         const fresh = [...new Set(trackIds)].filter((id) => !have.has(id))
         const now = Date.now()
         set((s) => ({
@@ -158,7 +159,7 @@ export const useLibrary = create<LibraryState>()(
 
       createFolder: (name) => {
         const id = newId('fd-')
-        const folder: Folder = { id, name: name ?? `Thư mục mới #${get().folders.length + 1}`, playlistIds: [], createdAt: Date.now() }
+        const folder: Folder = { id, name: name ?? t('Thư mục mới #{0}', get().folders.length + 1), playlistIds: [], createdAt: Date.now() }
         set((s) => ({ folders: [folder, ...s.folders], addedAt: { ...s.addedAt, [`folder:${id}`]: Date.now() } }))
         return id
       },

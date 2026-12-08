@@ -40,6 +40,7 @@ import { confirmDialog } from './ConfirmDialog'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import { PlaylistCover } from './Cover'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 const SITE = 'https://spotifreevn.github.io'
 
@@ -57,10 +58,10 @@ export async function shareLink(url: string, title: string) {
       if ((e as Error).name === 'AbortError') return
     }
   }
-  await copy(url, 'Đã sao chép liên kết')
+  await copy(url, t('Đã sao chép liên kết'))
 }
 
-const copy = async (text: string, done: string) => toast((await copyText(text)) ? done : 'Không sao chép được')
+const copy = async (text: string, done: string) => toast((await copyText(text)) ? done : t('Không sao chép được'))
 
 /** The tracks a library row plays, in order (missing ones skipped). */
 export function libraryTrackIds(key: LibraryKey): string[] {
@@ -70,17 +71,17 @@ export function libraryTrackIds(key: LibraryKey): string[] {
     type === 'liked'
       ? lib.liked.map((l) => l.id)
       : type === 'playlist'
-        ? (lib.playlists.find((p) => p.id === id)?.tracks.map((t) => t.id) ?? [])
+        ? (lib.playlists.find((p) => p.id === id)?.tracks.map((tk) => tk.id) ?? [])
         : type === 'album'
           ? (albumById[id]?.trackIds ?? [])
           : type === 'folder'
             ? (lib.folders.find((f) => f.id === id)?.playlistIds ?? []).flatMap(
-                (pid) => lib.playlists.find((p) => p.id === pid)?.tracks.map((t) => t.id) ?? [],
+                (pid) => lib.playlists.find((p) => p.id === pid)?.tracks.map((tk) => tk.id) ?? [],
               )
             : type === 'blend'
               ? (() => {
                   const b = useBlends.getState().list.find((x) => x.id === id)
-                  return b ? mixBlend(b).map((t) => t.id) : []
+                  return b ? mixBlend(b).map((tk) => tk.id) : []
                 })()
               : type === 'collab'
                 ? (useSocial.getState().collabs.find((c) => c.id === id)?.tracks ?? [])
@@ -104,21 +105,21 @@ function shareItems(id: string, name: string): MenuItem[] {
   const link = async () => row ?? (await sharePlaylist(id))
   return [
     {
-      label: row?.public ? 'Gỡ khỏi hồ sơ' : 'Đăng lên hồ sơ',
+      label: row?.public ? t('Gỡ khỏi hồ sơ') : t('Đăng lên hồ sơ'),
       icon: <UserRound size={18} />,
       onSelect: sharing(async () => {
         await sharePlaylist(id, { public: !row?.public })
         toast(
           row?.public
-            ? 'Đã gỡ khỏi hồ sơ của bạn'
+            ? t('Đã gỡ khỏi hồ sơ của bạn')
             : useSocial.getState().profile?.public
-              ? 'Đã đăng lên hồ sơ của bạn'
-              : 'Đã đăng lên hồ sơ. Bật "Hồ sơ công khai" ở trang Hồ sơ để người khác thấy.',
+              ? t('Đã đăng lên hồ sơ của bạn')
+              : t('Đã đăng lên hồ sơ. Bật "Hồ sơ công khai" ở trang Hồ sơ để người khác thấy.'),
         )
       }),
     },
     {
-      label: 'Sao chép liên kết',
+      label: t('Sao chép liên kết'),
       icon: <Link2 size={18} />,
       onSelect: sharing(async () => {
         const r = await link()
@@ -127,18 +128,18 @@ function shareItems(id: string, name: string): MenuItem[] {
     },
     row?.collaborative
       ? {
-          label: 'Sao chép lời mời cộng tác',
+          label: t('Sao chép lời mời cộng tác'),
           icon: <Users size={18} />,
           onSelect: sharing(async () => {
-            await copy(pageLink(invitePath(row)), 'Đã sao chép lời mời: ai mở liên kết này có thể cùng thêm bài')
+            await copy(pageLink(invitePath(row)), t('Đã sao chép lời mời: ai mở liên kết này có thể cùng thêm bài'))
           }),
         }
       : {
-          label: 'Mời cộng tác',
+          label: t('Mời cộng tác'),
           icon: <Users size={18} />,
           onSelect: sharing(async () => {
             const r = await sharePlaylist(id, { collaborative: true })
-            await copy(pageLink(invitePath(r)), 'Đã sao chép lời mời: ai mở liên kết này có thể cùng thêm bài')
+            await copy(pageLink(invitePath(r)), t('Đã sao chép lời mời: ai mở liên kết này có thể cùng thêm bài'))
           }),
         },
     ...(row
@@ -146,33 +147,36 @@ function shareItems(id: string, name: string): MenuItem[] {
           ...(row.collaborative
             ? [
                 {
-                  label: 'Tắt cộng tác',
+                  label: t('Tắt cộng tác'),
                   icon: <UserMinus size={18} />,
                   onSelect: sharing(async () => {
                     await sharePlaylist(id, { collaborative: false })
-                    toast('Đã tắt cộng tác: chỉ bạn thay đổi được danh sách này')
+                    toast(t('Đã tắt cộng tác: chỉ bạn thay đổi được danh sách này'))
                   }),
                 },
               ]
             : []),
           {
-            label: 'Ngừng chia sẻ',
+            label: t('Ngừng chia sẻ'),
             icon: <Link2Off size={18} />,
             danger: true,
             onSelect: sharing(async () => {
               const ok = await confirmDialog({
-                title: 'Ngừng chia sẻ?',
+                title: t('Ngừng chia sẻ?'),
                 message: (
                   <>
-                    Liên kết tới <b className="text-white">{name}</b> sẽ không mở được nữa
-                    {row.collaborative ? ' và người cộng tác không thêm bài được nữa' : ''}. Danh sách vẫn ở trong Thư viện của bạn.
+                    {t('Liên kết tới')} <b className="text-white">{name}</b>{' '}
+                    {t(
+                      'sẽ không mở được nữa{0}. Danh sách vẫn ở trong Thư viện của bạn.',
+                      row.collaborative ? t(' và người cộng tác không thêm bài được nữa') : '',
+                    )}
                   </>
                 ),
-                confirmLabel: 'Ngừng chia sẻ',
+                confirmLabel: t('Ngừng chia sẻ'),
               })
               if (!ok) return
               await unsharePlaylist(id)
-              toast('Đã ngừng chia sẻ')
+              toast(t('Đã ngừng chia sẻ'))
             }),
           },
         ] as MenuItem[])
@@ -205,19 +209,19 @@ export function useLibraryMenu() {
     const ids = libraryTrackIds(key)
 
     const queue: MenuItem = {
-      label: 'Thêm vào danh sách chờ',
+      label: t('Thêm vào danh sách chờ'),
       icon: <ListPlus size={18} />,
       disabled: !ids.length,
       onSelect: () => {
         const p = usePlayer.getState()
-        ids.forEach((t) => p.addToQueue(t))
-        toast(`Đã thêm ${ids.length} bài vào danh sách chờ`)
+        ids.forEach((tk) => p.addToQueue(tk))
+        toast(t('Đã thêm {0} bài vào danh sách chờ', ids.length))
       },
     }
     const pin = (what: string): MenuItem => ({
-      label: `${pinned ? 'Bỏ ghim' : 'Ghim'} ${what}`,
+      label: t('{0} {1}', pinned ? t('Bỏ ghim') : 'Ghim', what),
       icon: pinned ? <PinOff size={18} /> : <Pin size={18} />,
-      onSelect: () => toast(lib.togglePin(key) ? `Đã ghim ${what}` : `Đã bỏ ghim ${what}`),
+      onSelect: () => toast(lib.togglePin(key) ? t('Đã ghim {0}', what) : t('Đã bỏ ghim {0}', what)),
     })
     const newFolder = (playlistId?: string) => {
       const f = useLibrary.getState().createFolder()
@@ -229,7 +233,7 @@ export function useLibraryMenu() {
       icon: <Plus size={18} />,
       submenu: [
         {
-          label: 'Danh sách phát mới',
+          label: t('Danh sách phát mới'),
           icon: <Plus size={18} />,
           onSelect: () => {
             const pid = useLibrary.getState().createPlaylist()
@@ -245,17 +249,17 @@ export function useLibraryMenu() {
             icon: <ListMusic size={18} />,
             onSelect: () => {
               const n = useLibrary.getState().addManyToPlaylist(p.id, ids)
-              toast(n ? `Đã thêm ${n} bài vào ${p.name}` : `Các bài này đã có trong ${p.name}`)
+              toast(n ? t('Đã thêm {0} bài vào {1}', n, p.name) : t('Các bài này đã có trong {0}', p.name))
             },
           })),
       ],
     })
 
     if (type === 'liked') {
-      return [queue, 'divider', addToOther('Thêm vào danh sách phát'), 'divider', pin('Bài hát đã thích')]
+      return [queue, 'divider', addToOther(t('Thêm vào danh sách phát')), 'divider', pin(t('Bài hát đã thích'))]
     }
 
-    if (type === 'local') return [pin('Tệp cục bộ')]
+    if (type === 'local') return [pin(t('Tệp cục bộ'))]
 
     if (type === 'playlist') {
       const p = lib.playlists.find((x) => x.id === id)
@@ -265,34 +269,38 @@ export function useLibraryMenu() {
         queue,
         'divider',
         {
-          label: 'Sửa thông tin chi tiết',
+          label: t('Sửa thông tin chi tiết'),
           icon: <Pencil size={18} />,
           onSelect: () => useUi.setState({ editingPlaylistId: id }),
         },
         {
-          label: 'Xóa',
+          label: t('Xóa'),
           icon: <Trash2 size={18} />,
           danger: true,
           onSelect: async () => {
             const n = p.tracks.length
             const ok = await confirmDialog({
-              title: 'Xóa danh sách phát?',
+              title: t('Xóa danh sách phát?'),
               message: (
                 <>
-                  <b className="text-white">{p.name}</b> sẽ bị xóa khỏi Thư viện của bạn.
+                  <b className="text-white">{p.name}</b> {t('sẽ bị xóa khỏi Thư viện của bạn.')}
                 </>
               ),
               cover: <PlaylistCover playlist={p} className="h-full w-full" />,
-              details: [`${n} bài hát`, ...(inFolder ? [`Trong thư mục ${inFolder.name}`] : []), ...(pinned ? ['Đang ghim'] : [])],
-              confirmLabel: 'Xóa',
-              note: 'Bạn có thể hoàn tác ngay sau khi xóa',
+              details: [
+                t('{0} bài hát', n),
+                ...(inFolder ? [t('Trong thư mục {0}', inFolder.name)] : []),
+                ...(pinned ? [t('Đang ghim')] : []),
+              ],
+              confirmLabel: t('Xóa'),
+              note: t('Bạn có thể hoàn tác ngay sau khi xóa'),
             })
             if (!ok) return
             const wasOpen = pathname === `/playlist/${id}`
             const undo = deletePlaylistUndoable(id)
             if (wasOpen) navigate('/')
-            toast(`Đã xóa "${p.name}"`, {
-              label: 'Hoàn tác',
+            toast(t('Đã xóa "{0}"', p.name), {
+              label: t('Hoàn tác'),
               run: () => {
                 undo()
                 if (wasOpen) navigate(`/playlist/${id}`)
@@ -302,58 +310,58 @@ export function useLibraryMenu() {
         },
         'divider',
         {
-          label: 'Tạo danh sách phát',
+          label: t('Tạo danh sách phát'),
           icon: <ListMusic size={18} />,
           onSelect: () => navigate(`/playlist/${useLibrary.getState().createPlaylist(undefined, inFolder?.id)}`),
         },
-        { label: 'Tạo thư mục', icon: <FolderPlus size={18} />, onSelect: () => newFolder() },
+        { label: t('Tạo thư mục'), icon: <FolderPlus size={18} />, onSelect: () => newFolder() },
         'divider',
-        pin('danh sách phát'),
+        pin(t('danh sách phát')),
         {
-          label: 'Di chuyển sang thư mục',
+          label: t('Di chuyển sang thư mục'),
           icon: <FolderInput size={18} />,
           submenu: [
-            { label: 'Thư mục mới', icon: <FolderPlus size={18} />, onSelect: () => newFolder(id) },
+            { label: t('Thư mục mới'), icon: <FolderPlus size={18} />, onSelect: () => newFolder(id) },
             ...(lib.folders.length ? (['divider'] as MenuItem[]) : []),
             ...lib.folders.map((f): MenuItem => ({
               label: f.name,
               checked: inFolder?.id === f.id,
               onSelect: () => {
                 useLibrary.getState().moveToFolder(id, f.id)
-                toast(`Đã chuyển vào ${f.name}`)
+                toast(t('Đã chuyển vào {0}', f.name))
               },
             })),
             ...(inFolder
               ? ([
                   'divider',
                   {
-                    label: 'Xóa khỏi thư mục',
+                    label: t('Xóa khỏi thư mục'),
                     onSelect: () => {
                       useLibrary.getState().moveToFolder(id, null)
-                      toast(`Đã đưa ra khỏi ${inFolder.name}`)
+                      toast(t('Đã đưa ra khỏi {0}', inFolder.name))
                     },
                   },
                 ] as MenuItem[])
               : []),
           ],
         },
-        addToOther('Thêm vào danh sách phát khác'),
+        addToOther(t('Thêm vào danh sách phát khác')),
         'divider',
         {
-          label: 'Chia sẻ',
+          label: t('Chia sẻ'),
           icon: <Share2 size={18} />,
           submenu: [
             ...shareItems(id, p.name),
             'divider',
             {
-              label: 'Sao chép danh sách bài hát',
+              label: t('Sao chép danh sách bài hát'),
               disabled: !ids.length,
               onSelect: () => {
-                const lines = ids.map((t, i) => {
-                  const tr = getTrack(t)!
+                const lines = ids.map((tk, i) => {
+                  const tr = getTrack(tk)!
                   return `${i + 1}. ${tr.title} – ${artistNames(tr)}`
                 })
-                void copy(`${p.name}\n${lines.join('\n')}`, 'Đã sao chép danh sách bài hát')
+                void copy(`${p.name}\n${lines.join('\n')}`, t('Đã sao chép danh sách bài hát'))
               },
             },
           ],
@@ -368,12 +376,12 @@ export function useLibraryMenu() {
         queue,
         'divider',
         {
-          label: 'Sao chép liên kết',
+          label: t('Sao chép liên kết'),
           icon: <Link2 size={18} />,
           onSelect: () => void shareLink(pageLink(sharedPath(id)), c.name),
         },
         {
-          label: 'Rời danh sách cộng tác',
+          label: t('Rời danh sách cộng tác'),
           icon: <LogOut size={18} />,
           danger: true,
           onSelect: sharing(async () => {
@@ -381,7 +389,7 @@ export function useLibraryMenu() {
             if (error) throw new Error(socialError(error.message))
             await loadSocial()
             if (pathname === sharedPath(id)) navigate('/')
-            toast(`Đã rời "${c.name}"`)
+            toast(t('Đã rời "{0}"', c.name))
           }),
         },
       ]
@@ -394,20 +402,20 @@ export function useLibraryMenu() {
         queue,
         'divider',
         {
-          label: 'Đổi tên',
+          label: t('Đổi tên'),
           icon: <Pencil size={18} />,
           onSelect: () => navigate(`/folder/${id}`, { state: { rename: true } }),
         },
         {
-          label: 'Xóa thư mục',
+          label: t('Xóa thư mục'),
           icon: <Trash2 size={18} />,
           danger: true,
           onSelect: async () => {
             const ok = await confirmDialog({
-              title: 'Xóa thư mục?',
+              title: t('Xóa thư mục?'),
               message: (
                 <>
-                  Thư mục <b className="text-white">{f.name}</b> sẽ bị xóa. Các danh sách phát bên trong vẫn ở lại Thư viện.
+                  {t('Thư mục')} <b className="text-white">{f.name}</b> {t('sẽ bị xóa. Các danh sách phát bên trong vẫn ở lại Thư viện.')}
                 </>
               ),
               cover: (
@@ -415,16 +423,16 @@ export function useLibraryMenu() {
                   <FolderClosed size={40} />
                 </span>
               ),
-              details: [`${f.playlistIds.length} danh sách phát`],
-              confirmLabel: 'Xóa thư mục',
-              note: 'Bạn có thể hoàn tác ngay sau khi xóa',
+              details: [t('{0} danh sách phát', f.playlistIds.length)],
+              confirmLabel: t('Xóa thư mục'),
+              note: t('Bạn có thể hoàn tác ngay sau khi xóa'),
             })
             if (!ok) return
             const wasOpen = pathname === `/folder/${id}`
             const undo = deleteFolderUndoable(id)
             if (wasOpen) navigate('/')
-            toast(`Đã xóa thư mục "${f.name}"`, {
-              label: 'Hoàn tác',
+            toast(t('Đã xóa thư mục "{0}"', f.name), {
+              label: t('Hoàn tác'),
               run: () => {
                 undo()
                 if (wasOpen) navigate(`/folder/${id}`)
@@ -434,11 +442,11 @@ export function useLibraryMenu() {
         },
         'divider',
         {
-          label: 'Tạo danh sách phát trong thư mục',
+          label: t('Tạo danh sách phát trong thư mục'),
           icon: <ListMusic size={18} />,
           onSelect: () => navigate(`/playlist/${useLibrary.getState().createPlaylist(undefined, id)}`),
         },
-        pin('thư mục'),
+        pin(t('thư mục')),
       ]
     }
 
@@ -449,23 +457,25 @@ export function useLibraryMenu() {
         queue,
         'divider',
         {
-          label: 'Xóa khỏi Thư viện',
+          label: t('Xóa khỏi Thư viện'),
           icon: <Trash2 size={18} />,
           onSelect: () => {
             useLibrary.getState().toggleSaveAlbum(id)
-            toast('Đã xóa khỏi Thư viện')
+            toast(t('Đã xóa khỏi Thư viện'))
           },
         },
         pin('album'),
-        addToOther('Thêm vào danh sách phát'),
+        addToOther(t('Thêm vào danh sách phát')),
         'divider',
-        { label: 'Chuyển tới nghệ sĩ', icon: <UserRound size={18} />, onSelect: () => navigate(`/artist/${a.artistId}`) },
-        { label: 'Mở album', icon: <Disc3 size={18} />, onSelect: () => navigate(`/album/${id}`) },
+        { label: t('Chuyển tới nghệ sĩ'), icon: <UserRound size={18} />, onSelect: () => navigate(`/artist/${a.artistId}`) },
+        { label: t('Mở album'), icon: <Disc3 size={18} />, onSelect: () => navigate(`/album/${id}`) },
         'divider',
         {
-          label: 'Chia sẻ',
+          label: t('Chia sẻ'),
           icon: <Share2 size={18} />,
-          submenu: [{ label: 'Sao chép liên kết album', onSelect: () => void copy(pageLink(`/album/${id}`), 'Đã sao chép liên kết') }],
+          submenu: [
+            { label: t('Sao chép liên kết album'), onSelect: () => void copy(pageLink(`/album/${id}`), t('Đã sao chép liên kết')) },
+          ],
         },
       ]
     }
@@ -476,20 +486,22 @@ export function useLibraryMenu() {
       const following = useLibrary.getState().followedArtists.includes(id)
       return [
         {
-          label: following ? 'Bỏ theo dõi' : 'Theo dõi',
+          label: following ? t('Bỏ theo dõi') : t('Theo dõi'),
           icon: following ? <UserMinus size={18} /> : <UserPlus size={18} />,
           onSelect: () => {
             useLibrary.getState().toggleFollow(id)
-            toast(following ? `Đã bỏ theo dõi ${a.name}` : `Đã theo dõi ${a.name}`)
+            toast(following ? t('Đã bỏ theo dõi {0}', a.name) : t('Đã theo dõi {0}', a.name))
           },
         },
-        ...(following ? [pin('nghệ sĩ')] : []),
-        { label: 'Phát nhạc tương tự', icon: <Radio size={18} />, onSelect: () => playArtistSimilar(id, a.name) },
+        ...(following ? [pin(t('nghệ sĩ'))] : []),
+        { label: t('Phát nhạc tương tự'), icon: <Radio size={18} />, onSelect: () => playArtistSimilar(id, a.name) },
         'divider',
         {
-          label: 'Chia sẻ',
+          label: t('Chia sẻ'),
           icon: <Share2 size={18} />,
-          submenu: [{ label: 'Sao chép liên kết nghệ sĩ', onSelect: () => void copy(pageLink(`/artist/${id}`), 'Đã sao chép liên kết') }],
+          submenu: [
+            { label: t('Sao chép liên kết nghệ sĩ'), onSelect: () => void copy(pageLink(`/artist/${id}`), t('Đã sao chép liên kết')) },
+          ],
         },
       ]
     }
@@ -500,37 +512,39 @@ export function useLibraryMenu() {
       return [
         queue,
         {
-          label: 'Mời bạn bè',
+          label: t('Mời bạn bè'),
           icon: <UserPlus size={18} />,
-          onSelect: () => void copy(pageLink(`/blend/${id}`), 'Đã sao chép link mời. Gửi cho bạn bè để họ tham gia.'),
+          onSelect: () => void copy(pageLink(`/blend/${id}`), t('Đã sao chép link mời. Gửi cho bạn bè để họ tham gia.')),
         },
-        addToOther('Lưu thành danh sách phát'),
-        pin('Giai điệu chung'),
+        addToOther(t('Lưu thành danh sách phát')),
+        pin(t('Giai điệu chung')),
         'divider',
         {
-          label: mine ? 'Xóa Giai điệu chung' : 'Rời Giai điệu chung',
+          label: mine ? t('Xóa Giai điệu chung') : t('Rời Giai điệu chung'),
           icon: mine ? <Trash2 size={18} /> : <LogOut size={18} />,
           danger: true,
           onSelect: async () => {
             const ok = await confirmDialog({
-              title: mine ? 'Xóa Giai điệu chung?' : 'Rời Giai điệu chung?',
+              title: mine ? t('Xóa Giai điệu chung?') : t('Rời Giai điệu chung?'),
               message: mine ? (
                 <>
-                  <b className="text-white">{blendName(b)}</b> sẽ bị xóa cho tất cả {b.members.length} thành viên. Không hoàn tác được.
+                  <b className="text-white">{blendName(b)}</b>{' '}
+                  {t('sẽ bị xóa cho tất cả {0} thành viên. Không hoàn tác được.', b.members.length)}
                 </>
               ) : (
                 <>
-                  Bạn sẽ rời <b className="text-white">{blendName(b)}</b>. Muốn quay lại thì nhờ bạn bè gửi lại link mời.
+                  {t('Bạn sẽ rời')} <b className="text-white">{blendName(b)}</b>
+                  {t('. Muốn quay lại thì nhờ bạn bè gửi lại link mời.')}
                 </>
               ),
               cover: <BlendCover big names={b.members.map((m) => m.name)} className="h-full w-full [&_span]:text-2xl" />,
-              details: [`${b.members.length} thành viên`],
-              confirmLabel: mine ? 'Xóa cho mọi người' : 'Rời',
+              details: [t('{0} thành viên', b.members.length)],
+              confirmLabel: mine ? t('Xóa cho mọi người') : t('Rời'),
             })
             if (!ok) return
             leaveBlend(b).then(
               () => {
-                toast(mine ? 'Đã xóa Giai điệu chung' : 'Đã rời Giai điệu chung')
+                toast(mine ? t('Đã xóa Giai điệu chung') : t('Đã rời Giai điệu chung'))
                 if (pathname === `/blend/${id}`) navigate('/')
               },
               (e: Error) => toast(viError(e)),

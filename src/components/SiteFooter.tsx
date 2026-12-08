@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { isElectron } from '../lib/platform'
 import { useAuth } from '../store/auth'
 import { toast } from '../store/ui'
+import { t } from '../lib/i18n'
 
 /** Links at the bottom of every page (computers only), like Spotify's footer. */
 export function SiteFooter() {
@@ -11,28 +12,28 @@ export function SiteFooter() {
     {
       title: 'Spotifree',
       links: [
-        { label: 'Trang chủ', to: '/' },
-        { label: 'Khám phá', to: '/search' },
-        { label: 'Thư viện', to: '/library' },
-        { label: 'Bản quyền & gỡ bỏ', to: '/copyright' },
+        { label: t('Trang chủ'), to: '/' },
+        { label: t('Khám phá'), to: '/search' },
+        { label: t('Thư viện'), to: '/library' },
+        { label: t('Bản quyền & gỡ bỏ'), to: '/copyright' },
       ],
     },
     {
-      title: 'Của bạn',
+      title: t('Của bạn'),
       links: [
-        { label: 'Bài hát đã thích', to: '/collection/tracks' },
-        { label: 'Nhạc trong máy', to: '/local' },
-        { label: 'Danh sách chờ', to: '/queue' },
+        { label: t('Bài hát đã thích'), to: '/collection/tracks' },
+        { label: t('Nhạc trong máy'), to: '/local' },
+        { label: t('Danh sách chờ'), to: '/queue' },
       ],
     },
     ...(signedIn
       ? []
       : [
           {
-            title: 'Tài khoản',
+            title: t('Tài khoản'),
             links: [
-              { label: 'Đăng nhập', to: '/login' },
-              { label: 'Đăng ký miễn phí', to: '/signup' },
+              { label: t('Đăng nhập'), to: '/login' },
+              { label: t('Đăng ký miễn phí'), to: '/signup' },
             ],
           },
         ]),
@@ -60,19 +61,19 @@ export function SiteFooter() {
             <a
               href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest/download/Spotifree-Setup.exe"
               download="Spotifree-Setup.exe"
-              onClick={() => toast('Đang tải bộ cài Spotifree cho Windows…')}
+              onClick={() => toast(t('Đang tải bộ cài Spotifree cho Windows…'))}
               className="glass-soft flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition hover:bg-white/10"
             >
-              <Download size={16} /> Tải app cho Windows
+              <Download size={16} /> {t('Tải app cho Windows')}
             </a>
           </div>
         )}
       </div>
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-sm text-subdued">
         <span>
-          Dự án phi lợi nhuận • Bản quyền bài hát thuộc về tác giả và đơn vị phát hành •{' '}
+          {t('Dự án phi lợi nhuận • Bản quyền bài hát thuộc về tác giả và đơn vị phát hành •{0}', ' ')}
           <Link to="/copyright" className="underline hover:text-white">
-            Yêu cầu gỡ bỏ
+            {t('Yêu cầu gỡ bỏ')}
           </Link>
         </span>
         <span>© {new Date().getFullYear()} Spotifree</span>

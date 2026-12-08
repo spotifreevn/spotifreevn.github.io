@@ -1,3 +1,5 @@
+import { t } from '../lib/i18n'
+
 /** "Tin cập nhật": what's new in Spotifree, newest first. */
 export interface Update {
   version: string
@@ -6,7 +8,17 @@ export interface Update {
   items: string[]
 }
 
-export const UPDATES: Update[] = [
+const UPDATES_VI: Update[] = [
+  {
+    version: '1.2.0',
+    date: '2026-12-08',
+    title: 'Tiếng Việt và tiếng Anh',
+    items: [
+      'Chọn ngôn ngữ bằng nút lá cờ trên thanh trên cùng, trong Cài đặt nhanh hoặc ngay ở bảng chào mừng: Tiếng Việt (mặc định), English (US) và English (UK).',
+      'Đổi ngôn ngữ không làm ngắt bài đang phát; ngày tháng và con số hiện theo ngôn ngữ bạn chọn.',
+      'App Windows sẽ có phần chọn ngôn ngữ từ bản cài tiếp theo.',
+    ],
+  },
   {
     version: '1.1.0',
     date: '2026-12-08',
@@ -226,6 +238,17 @@ export const UPDATES: Update[] = [
     items: ['Ảnh bìa, dấu xác minh, người nghe hằng tháng, danh sách đĩa nhạc và mục Giới thiệu.'],
   },
 ]
+
+/** Shown in the chosen language. */
+export const UPDATES: Update[] = UPDATES_VI.map((u) => ({
+  ...u,
+  get title() {
+    return t(u.title)
+  },
+  get items() {
+    return u.items.map((x) => t(x))
+  },
+}))
 
 export const LATEST_UPDATE = UPDATES[0]
 const SEEN_KEY = 'spotifree-updates-seen'

@@ -27,6 +27,7 @@ import type { Album, Artist } from '../types'
 import NotFound from './NotFound'
 import { QuickListenButton } from '../components/QuickListen'
 import { sortRows, useListSort } from '../lib/trackSort'
+import { t } from '../lib/i18n'
 
 type DiscoFilter = 'popular' | 'album' | 'single'
 
@@ -46,7 +47,7 @@ export default function ArtistPage() {
 
   // Most played first, like Spotify's "Phổ biến".
   const all = useMemo(() => tracksByArtist(id).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)), [id])
-  const hasPlays = all.some((t) => t.plays !== undefined)
+  const hasPlays = all.some((tk) => tk.plays !== undefined)
   // A chosen order ("Sắp xếp") applies to all the artist's songs, then the first ones show.
   const [sort] = useListSort(`artist:${id}`)
   const rows = useMemo(
@@ -71,7 +72,7 @@ export default function ArtistPage() {
 
   if (!artist) return <NotFound />
   const context = { type: 'artist' as const, id, name: artist.name }
-  const totalPlays = all.reduce((n, t) => n + (t.plays ?? 0) + (playsAdded[t.id] ?? 0), 0)
+  const totalPlays = all.reduce((n, tk) => n + (tk.plays ?? 0) + (playsAdded[tk.id] ?? 0), 0)
   const listeners = artist.monthlyListeners
 
   const releases = discography(id)
@@ -89,16 +90,16 @@ export default function ArtistPage() {
     if (!item) return []
     const subtitle =
       filter === 'popular' && a === latest && releases.newest.length > 1
-        ? `Bản phát hành mới nhất • ${a.type}`
-        : [a.year, a.type].filter(Boolean).join(' • ')
+        ? t('Bản phát hành mới nhất • {0}', t(a.type))
+        : [a.year, t(a.type)].filter(Boolean).join(' • ')
     return [{ item, subtitle }]
   })
 
   const appearsOn = albums
-    .filter((a) => !albumArtistIds(a).includes(id) && a.trackIds.some((t) => catalogTrackById[t]?.artistIds?.includes(id)))
+    .filter((a) => !albumArtistIds(a).includes(id) && a.trackIds.some((tk) => catalogTrackById[tk]?.artistIds?.includes(id)))
     .flatMap((a) => {
       const item = resolve({ type: 'album', id: a.id, name: a.title })
-      return item ? [{ item, subtitle: [a.year, a.type].filter(Boolean).join(' • ') }] : []
+      return item ? [{ item, subtitle: [a.year, t(a.type)].filter(Boolean).join(' • ') }] : []
     })
   const related = artistsByGenre(artist.genre)
     .filter((a) => a.id !== id)
@@ -106,10 +107,10 @@ export default function ArtistPage() {
     .filter((x): x is ResolvedContext => !!x)
   const genre = genreById[artist.genre]
   const statLine = listeners
-    ? `${formatCompact(listeners)} người nghe hằng tháng`
+    ? t('{0} người nghe hằng tháng', formatCompact(listeners))
     : totalPlays > 0
-      ? `${formatPlays(totalPlays)} lượt nghe`
-      : `${all.length} bài hát • ${releases.newest.length} bản phát hành`
+      ? t('{0} lượt nghe', formatPlays(totalPlays))
+      : t('{0} bài hát • {1} bản phát hành', all.length, releases.newest.length)
   const aboutImage = artist.cover.image ?? artist.banner
   const showAbout = !!(artist.bio || listeners) && !!aboutImage
 
@@ -148,7 +149,7 @@ export default function ArtistPage() {
             </div>
             <div className="fade-up min-w-0 text-center md:text-left" style={{ animationDelay: '60ms' }}>
               <span className="inline-block rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase backdrop-blur">
-                Nghệ sĩ{genre && ` • ${genre.name}`}
+                {t('Nghệ sĩ{0}', genre && ` • ${genre.name}`)}
               </span>
               <h1
                 className={`mt-3 leading-[1.25] font-black tracking-[-0.01em] [overflow-wrap:anywhere] title-shadow ${nameSize(artist.name)}`}
@@ -168,7 +169,7 @@ export default function ArtistPage() {
           playing={playing}
           onClick={() =>
             usePlayer.getState().playContextOrToggle(
-              all.map((t) => t.id),
+              all.map((tk) => tk.id),
               context,
             )
           }
@@ -176,20 +177,20 @@ export default function ArtistPage() {
         {latest && (
           <Link
             to={`/album/${latest.id}`}
-            title={`Bản phát hành mới nhất: ${latest.title}`}
-            aria-label={`Bản phát hành mới nhất: ${latest.title}`}
+            title={t('Bản phát hành mới nhất: {0}', latest.title)}
+            aria-label={t('Bản phát hành mới nhất: {0}', latest.title)}
             className="hidden shrink-0 rounded-[10px] p-[3px] ring-2 ring-white/25 transition hover:scale-105 hover:ring-white/60 sm:block"
           >
             <Cover spec={latest.cover} className="h-12 w-12 rounded-[7px]" />
           </Link>
         )}
         <button
-          aria-label={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'}
+          aria-label={shuffle ? t('Tắt trộn bài') : t('Bật trộn bài')}
           aria-pressed={shuffle}
-          title={shuffle ? 'Tắt trộn bài' : 'Bật trộn bài'}
+          title={shuffle ? t('Tắt trộn bài') : t('Bật trộn bài')}
           onClick={() => {
             usePlayer.getState().toggleShuffle()
-            toast(usePlayer.getState().shuffle ? 'Đã bật trộn bài' : 'Đã tắt trộn bài')
+            toast(usePlayer.getState().shuffle ? t('Đã bật trộn bài') : t('Đã tắt trộn bài'))
           }}
           className={`relative rounded-full p-1.5 transition hover:scale-105 ${shuffle ? 'text-accent' : 'text-subdued hover:text-white'}`}
         >
@@ -197,13 +198,15 @@ export default function ArtistPage() {
           {shuffle && <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />}
         </button>
         <OutlineButton
-          onClick={() => toast(useLibrary.getState().toggleFollow(id) ? `Đã theo dõi ${artist.name}` : `Đã bỏ theo dõi ${artist.name}`)}
+          onClick={() =>
+            toast(useLibrary.getState().toggleFollow(id) ? t('Đã theo dõi {0}', artist.name) : t('Đã bỏ theo dõi {0}', artist.name))
+          }
         >
-          {following ? 'Đang theo dõi' : 'Theo dõi'}
+          {following ? t('Đang theo dõi') : t('Theo dõi')}
         </OutlineButton>
-        <QuickListenButton tracks={all.slice(0, 20)} context={context} title={`Phổ biến của ${artist.name}`} />
+        <QuickListenButton tracks={all.slice(0, 20)} context={context} title={t('Phổ biến của {0}', artist.name)} />
         <button
-          aria-label={`Tùy chọn khác cho ${artist.name}`}
+          aria-label={t('Tùy chọn khác cho {0}', artist.name)}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             menu.open(r.left, r.bottom + 6, `artist:${id}`)
@@ -225,25 +228,27 @@ export default function ArtistPage() {
       </ActionBar>
       {menu.element}
 
-      <h2 className="mt-3 mb-3 px-4 text-[22px] font-extrabold tracking-[-0.01em] md:mt-5 md:mb-4 md:px-7 md:text-[26px]">Phổ biến</h2>
-      <TrackList rows={rows} context={context} showPlays={hasPlays} presorted defaultOrder="Phổ biến nhất" />
+      <h2 className="mt-3 mb-3 px-4 text-[22px] font-extrabold tracking-[-0.01em] md:mt-5 md:mb-4 md:px-7 md:text-[26px]">
+        {t('Phổ biến')}
+      </h2>
+      <TrackList rows={rows} context={context} showPlays={hasPlays} presorted defaultOrder={t('Phổ biến nhất')} />
       {all.length > 5 && (
         <button
           onClick={() => setExpanded(!expanded)}
           className="glass-soft mt-3 ml-4 rounded-full px-4 py-2 text-[13px] font-bold text-white/85 transition hover:bg-white/10 md:ml-7"
         >
-          {expanded ? 'Ẩn bớt' : `Xem tất cả ${all.length} bài`}
+          {expanded ? t('Ẩn bớt') : t('Xem tất cả {0} bài', all.length)}
         </button>
       )}
 
       <div className="mt-10">
         {releases.newest.length > 0 && (
           <Shelf
-            title="Danh sách đĩa nhạc"
+            title={t('Danh sách đĩa nhạc')}
             wrap={showAll}
             chips={
               hasAlbums && hasSingles
-                ? [chip('popular', 'Bản phát hành nổi tiếng'), chip('album', 'Album'), chip('single', 'Đĩa đơn và EP')]
+                ? [chip('popular', t('Bản phát hành nổi tiếng')), chip('album', 'Album'), chip('single', t('Đĩa đơn và EP'))]
                 : undefined
             }
             action={
@@ -252,7 +257,7 @@ export default function ArtistPage() {
                   onClick={() => setShowAll(!showAll)}
                   className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
                 >
-                  {showAll ? 'Ẩn bớt' : 'Hiện tất cả'}
+                  {showAll ? t('Ẩn bớt') : t('Hiện tất cả')}
                 </button>
               ) : undefined
             }
@@ -263,7 +268,7 @@ export default function ArtistPage() {
           </Shelf>
         )}
         {appearsOn.length > 0 && (
-          <Shelf title={`Có sự góp mặt của ${artist.name}`}>
+          <Shelf title={t('Có sự góp mặt của {0}', artist.name)}>
             {appearsOn.map(({ item, subtitle }) => (
               <ContextCard key={item.ctx.id} item={item} subtitle={subtitle} />
             ))}
@@ -272,20 +277,22 @@ export default function ArtistPage() {
 
         {showAbout && (
           <section className="mb-11 px-4 md:px-7">
-            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em] md:text-[26px]">Giới thiệu</h2>
+            <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.01em] md:text-[26px]">{t('Giới thiệu')}</h2>
             <button
               onClick={() => setAbout(true)}
               className="group relative block aspect-[4/3] w-full max-w-[960px] overflow-hidden rounded-2xl text-left ring-1 ring-white/10 sm:aspect-[16/9]"
             >
               <img
                 src={aboutImage}
-                alt={`Ảnh ${artist.name}`}
+                alt={t('Ảnh {0}', artist.name)}
                 loading="lazy"
                 className="absolute inset-0 h-full w-full object-cover object-[center_25%] transition duration-700 group-hover:scale-[1.03]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-5 md:p-8">
-                {!!listeners && <div className="text-[15px] font-bold md:text-lg">{formatPlays(listeners)} người nghe hằng tháng</div>}
+                {!!listeners && (
+                  <div className="text-[15px] font-bold md:text-lg">{t('{0} người nghe hằng tháng', formatPlays(listeners))}</div>
+                )}
                 {artist.bio && <p className="mt-2 line-clamp-3 max-w-[680px] text-sm text-white/85 md:text-[15px]">{artist.bio}</p>}
               </div>
             </button>
@@ -293,7 +300,7 @@ export default function ArtistPage() {
         )}
 
         {related.length > 0 && (
-          <Shelf title="Fan cũng thích">
+          <Shelf title={t('Fan cũng thích')}>
             {related.map((i) => (
               <ContextCard key={i.ctx.id} item={i} />
             ))}
@@ -354,7 +361,7 @@ function Verified({ className = '' }: { className?: string }) {
         strokeWidth={2}
         aria-hidden
       />
-      Nghệ sĩ đã xác minh
+      {t('Nghệ sĩ đã xác minh')}
     </div>
   )
 }
@@ -376,7 +383,7 @@ function discography(artistId: string) {
   // Uploads are listed newest first, so a bigger index means added earlier.
   const order = new Map(albums.map((a, i) => [a.id, i]))
   const newest = [...own].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-  const plays = (a: Album) => a.trackIds.reduce((n, t) => n + (catalogTrackById[t]?.plays ?? 0), 0)
+  const plays = (a: Album) => a.trackIds.reduce((n, tk) => n + (catalogTrackById[tk]?.plays ?? 0), 0)
   const fullAlbums = [...newest].filter((a) => a.type === 'Album').reverse()
   const [first, ...rest] = newest.filter((a) => a.type !== 'Album')
   const singles = first ? [first, ...rest.sort((a, b) => plays(b) - plays(a) || b.trackIds.length - a.trackIds.length)] : []
@@ -394,32 +401,32 @@ function AboutDialog({ artist, image, onClose }: { artist: Artist; image?: strin
       <div
         role="dialog"
         aria-modal
-        aria-label={`Giới thiệu ${artist.name}`}
+        aria-label={t('Giới thiệu {0}', artist.name)}
         onClick={(e) => e.stopPropagation()}
         className="scroll-area relative max-h-[88vh] w-full max-w-[760px] overflow-y-auto rounded-3xl bg-popover shadow-2xl ring-1 ring-white/10"
       >
         <button
-          aria-label="Đóng"
+          aria-label={t('Đóng')}
           autoFocus
           onClick={onClose}
           className="absolute top-3 right-3 z-10 rounded-full bg-black/50 p-2 backdrop-blur transition hover:bg-black/70"
         >
           <X size={20} />
         </button>
-        {image && <img src={image} alt={`Ảnh ${artist.name}`} className="aspect-[16/9] w-full object-cover object-[center_25%]" />}
+        {image && <img src={image} alt={t('Ảnh {0}', artist.name)} className="aspect-[16/9] w-full object-cover object-[center_25%]" />}
         <div className="p-6 md:p-8">
           {artist.verified && <Verified className="mb-2" />}
           <h2 className="text-3xl font-black tracking-[-0.01em]">{artist.name}</h2>
           {!!artist.monthlyListeners && (
             <div className="mt-4">
               <div className="text-3xl font-extrabold">{formatPlays(artist.monthlyListeners)}</div>
-              <div className="text-sm text-subdued">người nghe hằng tháng</div>
+              <div className="text-sm text-subdued">{t('người nghe hằng tháng')}</div>
             </div>
           )}
           {artist.bio ? (
             <p className="mt-5 leading-relaxed whitespace-pre-line text-white/85">{artist.bio}</p>
           ) : (
-            <p className="mt-5 text-subdued">Chưa có phần giới thiệu.</p>
+            <p className="mt-5 text-subdued">{t('Chưa có phần giới thiệu.')}</p>
           )}
         </div>
       </div>

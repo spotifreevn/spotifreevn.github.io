@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { activeBlock, fetchLyrics, lyricBlocks, parseLyrics, type Lyrics } from '../lib/lyrics'
 import { currentTime, usePlayer, useProgress } from '../store/player'
 import type { Track } from '../types'
+import { t } from '../lib/i18n'
 
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -71,9 +72,9 @@ export function SyncedLyrics({
     } else el.scrollIntoView({ block: 'center', behavior })
   }, [active, scroller])
 
-  const jump = (t: number) => {
+  const jump = (tk: number) => {
     userScrolled.current = 0
-    seek(t)
+    seek(tk)
   }
 
   return (
@@ -141,7 +142,7 @@ function Dots({
   part: 'intro' | 'break' | 'outro'
   onClick: () => void
 }) {
-  const label = part === 'intro' ? 'Dạo đầu' : part === 'outro' ? 'Kết bài' : 'Dạo nhạc'
+  const label = part === 'intro' ? t('Dạo đầu') : part === 'outro' ? t('Kết bài') : t('Dạo nhạc')
   const p = Math.min(1, Math.max(0, progress))
   return (
     <button
@@ -171,7 +172,7 @@ function Dots({
 function useSmoothTime() {
   const coarse = useProgress((s) => s.currentTime)
   const playing = useProgress((s) => s.isPlaying)
-  const [t, setT] = useState(currentTime)
+  const [tk, setT] = useState(currentTime)
   useEffect(() => {
     if (!playing) return setT(currentTime())
     let raf = 0
@@ -182,5 +183,5 @@ function useSmoothTime() {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [playing, coarse])
-  return playing ? t : coarse
+  return playing ? tk : coarse
 }

@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { usePlaysAdded } from './plays'
 import { useTrackStore } from '../store/tracks'
 import type { Track } from '../types'
+import { t } from './i18n'
 
 export type SortKey = 'title' | 'artist' | 'album' | 'plays' | 'added' | 'duration'
 export type SortDir = 'asc' | 'desc'
@@ -54,20 +55,20 @@ export function sortRows<R extends { track: Track; addedAt?: number }>(rows: R[]
   const { durations } = useTrackStore.getState()
   const added = usePlaysAdded.getState()
   const value = (r: R): string | number | undefined => {
-    const t = r.track
+    const tk = r.track
     switch (sort.key) {
       case 'title':
-        return t.title
+        return tk.title
       case 'artist':
-        return t.artistName
+        return tk.artistName
       case 'album':
-        return t.albumTitle || undefined
+        return tk.albumTitle || undefined
       case 'plays':
-        return t.plays === undefined ? undefined : t.plays + (added[t.id] ?? 0)
+        return tk.plays === undefined ? undefined : tk.plays + (added[tk.id] ?? 0)
       case 'added':
-        return r.addedAt ?? t.addedAt
+        return r.addedAt ?? tk.addedAt
       case 'duration':
-        return t.duration || durations[t.id] || undefined
+        return tk.duration || durations[tk.id] || undefined
     }
   }
   const sign = sort.dir === 'asc' ? 1 : -1
@@ -89,11 +90,11 @@ export interface SortOption {
 /** Choices for the "Sắp xếp" menu, limited to what the list shows. */
 export function sortOptions({ album, plays, added }: { album: boolean; plays: boolean; added: boolean }): SortOption[] {
   return [
-    { label: 'Mặc định', sort: null },
-    { label: 'Tiêu đề (A → Z)', sort: { key: 'title', dir: 'asc' } },
-    { label: 'Tiêu đề (Z → A)', sort: { key: 'title', dir: 'desc' } },
-    { label: 'Nghệ sĩ (A → Z)', sort: { key: 'artist', dir: 'asc' } },
-    { label: 'Nghệ sĩ (Z → A)', sort: { key: 'artist', dir: 'desc' } },
+    { label: t('Mặc định'), sort: null },
+    { label: t('Tiêu đề (A → Z)'), sort: { key: 'title', dir: 'asc' } },
+    { label: t('Tiêu đề (Z → A)'), sort: { key: 'title', dir: 'desc' } },
+    { label: t('Nghệ sĩ (A → Z)'), sort: { key: 'artist', dir: 'asc' } },
+    { label: t('Nghệ sĩ (Z → A)'), sort: { key: 'artist', dir: 'desc' } },
     ...(album
       ? ([
           { label: 'Album (A → Z)', sort: { key: 'album', dir: 'asc' } },
@@ -102,18 +103,18 @@ export function sortOptions({ album, plays, added }: { album: boolean; plays: bo
       : []),
     ...(plays
       ? ([
-          { label: 'Nghe nhiều nhất', sort: { key: 'plays', dir: 'desc' } },
-          { label: 'Nghe ít nhất', sort: { key: 'plays', dir: 'asc' } },
+          { label: t('Nghe nhiều nhất'), sort: { key: 'plays', dir: 'desc' } },
+          { label: t('Nghe ít nhất'), sort: { key: 'plays', dir: 'asc' } },
         ] as SortOption[])
       : []),
     ...(added
       ? ([
-          { label: 'Mới thêm gần đây', sort: { key: 'added', dir: 'desc' } },
-          { label: 'Thêm lâu nhất', sort: { key: 'added', dir: 'asc' } },
+          { label: t('Mới thêm gần đây'), sort: { key: 'added', dir: 'desc' } },
+          { label: t('Thêm lâu nhất'), sort: { key: 'added', dir: 'asc' } },
         ] as SortOption[])
       : []),
-    { label: 'Ngắn nhất', sort: { key: 'duration', dir: 'asc' } },
-    { label: 'Dài nhất', sort: { key: 'duration', dir: 'desc' } },
+    { label: t('Ngắn nhất'), sort: { key: 'duration', dir: 'asc' } },
+    { label: t('Dài nhất'), sort: { key: 'duration', dir: 'desc' } },
   ]
 }
 

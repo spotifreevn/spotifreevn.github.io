@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 /**
  * Spotifree is a Vietnamese site: error messages from Supabase, the browser or other services come in
  * English, so they are turned into Vietnamese before anyone sees them. Messages already in Vietnamese
@@ -73,10 +75,11 @@ const MESSAGES: [RegExp, string][] = [
 /** The message (or error) in Vietnamese, for showing to people. */
 export function viError(error: unknown): string {
   const msg = typeof error === 'string' ? error : error instanceof Error ? error.message : String(error ?? '')
-  if (!msg.trim()) return 'Đã có lỗi xảy ra. Thử lại sau.'
-  if (VIETNAMESE.test(msg)) return msg
+  if (!msg.trim()) return t('Đã có lỗi xảy ra. Thử lại sau.')
+  // Ours and the database's own messages are written in Vietnamese: shown in the chosen language.
+  if (VIETNAMESE.test(msg)) return t(msg)
   const found = MESSAGES.find(([re]) => re.test(msg))?.[1]
-  if (found) return found
+  if (found) return t(found)
   console.warn('Spotifree: lỗi chưa dịch:', msg)
-  return 'Đã có lỗi xảy ra. Thử lại sau.'
+  return t('Đã có lỗi xảy ra. Thử lại sau.')
 }

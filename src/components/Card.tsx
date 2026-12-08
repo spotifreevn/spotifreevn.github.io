@@ -6,6 +6,7 @@ import { useContextState, usePlayer } from '../store/player'
 import type { CoverSpec } from '../types'
 import { PlayButton } from './Buttons'
 import type { ResolvedContext } from './contexts'
+import { t } from '../lib/i18n'
 
 /** Titled horizontal row of cards with scroll arrows (desktop) and swipe (touch). */
 export function Shelf({
@@ -73,14 +74,14 @@ export function Shelf({
               to={to}
               className="flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold text-subdued transition hover:bg-white/[0.06] hover:text-white"
             >
-              Xem tất cả <ArrowRight size={14} />
+              {t('Xem tất cả')} <ArrowRight size={14} />
             </Link>
           )}
           <div className={`hidden gap-1.5 ${wrap ? '' : 'md:flex'}`}>
-            <ArrowButton label="Cuộn trái" disabled={edges.start} onClick={() => scrollBy(-1)}>
+            <ArrowButton label={t('Cuộn trái')} disabled={edges.start} onClick={() => scrollBy(-1)}>
               <ChevronLeft size={18} />
             </ArrowButton>
-            <ArrowButton label="Cuộn phải" disabled={edges.end} onClick={() => scrollBy(1)}>
+            <ArrowButton label={t('Cuộn phải')} disabled={edges.end} onClick={() => scrollBy(1)}>
               <ChevronRight size={18} />
             </ArrowButton>
           </div>
@@ -246,7 +247,7 @@ export function HeroBanner({
             className="bg-brand flex items-center gap-2 rounded-full py-3 pr-6 pl-5 text-sm font-bold text-on-accent shadow-glow transition hover:scale-[1.04] hover:brightness-110 active:scale-95"
           >
             {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-            {playing ? 'Tạm dừng' : 'Phát ngay'}
+            {playing ? t('Tạm dừng') : t('Phát ngay')}
           </button>
           <Link
             to={item.to}

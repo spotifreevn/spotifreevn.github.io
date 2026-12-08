@@ -3,6 +3,7 @@ import { albumById, catalogTrackById, tracksByArtist } from '../data/catalog'
 import { supabase } from '../lib/supabase'
 import { displayName, useAuth } from './auth'
 import { useLibrary } from './library'
+import { t } from '../lib/i18n'
 
 /**
  * Giai điệu chung (Spotify's Blend): one playlist that mixes the taste of 2–10
@@ -35,7 +36,7 @@ const MAX_TASTE = 60
 const MIX_SIZE = 50
 
 const needsSql = (msg: string) => /relation|does not exist|schema cache|function/i.test(msg)
-export const SQL_HINT = 'Cần cập nhật cơ sở dữ liệu: chạy lại file supabase/setup.sql trong Supabase (SQL Editor).'
+export const sqlHint = () => t('Cần cập nhật cơ sở dữ liệu: chạy lại file supabase/setup.sql trong Supabase (SQL Editor).')
 
 /** Up to 60 songs that stand for your taste: liked songs, your playlists, artists and albums you saved. */
 export function tasteTracks(): string[] {
@@ -48,19 +49,19 @@ export function tasteTracks(): string[] {
     out.push(id)
   }
   ;[...lib.liked].sort((a, b) => b.addedAt - a.addedAt).forEach((l) => add(l.id))
-  for (const p of lib.playlists) p.tracks.forEach((t) => add(t.id))
+  for (const p of lib.playlists) p.tracks.forEach((tk) => add(tk.id))
   for (const a of lib.followedArtists)
     tracksByArtist(a)
       .sort((x, y) => (y.plays ?? 0) - (x.plays ?? 0))
       .slice(0, 5)
-      .forEach((t) => add(t.id))
+      .forEach((tk) => add(tk.id))
   for (const al of lib.savedAlbums) albumById[al]?.trackIds.slice(0, 4).forEach(add)
   return out
 }
 
 export function blendName(b: Blend) {
   const names = b.members.map((m) => m.name)
-  return names.length > 1 ? names.join(' + ') : `${names[0] ?? 'Bạn'} + …`
+  return names.length > 1 ? names.join(' + ') : t('{0} + …', names[0] ?? t('Bạn'))
 }
 
 /**
@@ -69,7 +70,7 @@ export function blendName(b: Blend) {
  */
 export function mixBlend(b: Blend): { id: string; from: string[] }[] {
   const owners = new Map<string, string[]>()
-  for (const m of b.members) for (const t of m.tracks) if (catalogTrackById[t]) owners.set(t, [...(owners.get(t) ?? []), m.userId])
+  for (const m of b.members) for (const tk of m.tracks) if (catalogTrackById[tk]) owners.set(tk, [...(owners.get(tk) ?? []), m.userId])
   const out: { id: string; from: string[] }[] = []
   const used = new Set<string>()
   for (const [id, from] of owners)
@@ -77,7 +78,7 @@ export function mixBlend(b: Blend): { id: string; from: string[] }[] {
       out.push({ id, from })
       used.add(id)
     }
-  const queues = b.members.map((m) => m.tracks.filter((t) => catalogTrackById[t] && !used.has(t)))
+  const queues = b.members.map((m) => m.tracks.filter((tk) => catalogTrackById[tk] && !used.has(tk)))
   for (let i = 0; out.length < MIX_SIZE && queues.some((q) => q.length); i = (i + 1) % queues.length) {
     const q = queues[i]
     while (q.length) {
@@ -95,7 +96,7 @@ export function mixBlend(b: Blend): { id: string; from: string[] }[] {
 export function tasteMatch(b: Blend) {
   if (b.members.length < 2) return null
   const sets = b.members.map(
-    (m) => new Set(m.tracks.flatMap((t) => catalogTrackById[t]?.artistIds ?? [catalogTrackById[t]?.artistId]).filter(Boolean)),
+    (m) => new Set(m.tracks.flatMap((tk) => catalogTrackById[tk]?.artistIds ?? [catalogTrackById[tk]?.artistId]).filter(Boolean)),
   )
   let total = 0
   let pairs = 0
@@ -119,7 +120,12 @@ export async function loadBlends() {
     .select('id, owner, created_at, blend_members(user_id, name, tracks, joined_at)')
     .order('created_at', { ascending: false })
   if (error) return useBlends.setState({ list: [], loaded: true, missing: needsSql(error.message) })
-  type Row = { id: string; owner: string; created_at: string; blend_members: { user_id: string; name: string; tracks: string[]; joined_at: string }[] }
+  type Row = {
+    id: string
+    owner: string
+    created_at: string
+    blend_members: { user_id: string; name: string; tracks: string[]; joined_at: string }[]
+  }
   const list: Blend[] = (data as Row[])
     .map((r) => ({
       id: r.id,
@@ -134,14 +140,20 @@ export async function loadBlends() {
 
   // Keep your part of each blend up to date with your library.
   const taste = tasteTracks()
-  const name = displayName(user) || 'Bạn'
+  const name = displayName(user) || t('Bạn')
   const stale = list.filter((b) => {
     const me = b.members.find((m) => m.userId === user.id)!
     return me.name !== name || me.tracks.join() !== taste.join()
   })
   if (!stale.length) return
   await Promise.all(
-    stale.map((b) => supabase!.from('blend_members').update({ name, tracks: taste, updated_at: new Date().toISOString() }).eq('blend_id', b.id).eq('user_id', user.id)),
+    stale.map((b) =>
+      supabase!
+        .from('blend_members')
+        .update({ name, tracks: taste, updated_at: new Date().toISOString() })
+        .eq('blend_id', b.id)
+        .eq('user_id', user.id),
+    ),
   )
   useBlends.setState((s) => ({
     list: s.list.map((b) =>
@@ -154,22 +166,26 @@ export async function loadBlends() {
 
 async function join(id: string) {
   const user = useAuth.getState().user!
-  const { error } = await supabase!.rpc('join_blend', { blend: id, member_name: displayName(user) || 'Bạn', member_tracks: tasteTracks() })
-  if (error) throw new Error(needsSql(error.message) && !/Giai điệu|đăng nhập/i.test(error.message) ? SQL_HINT : error.message)
+  const { error } = await supabase!.rpc('join_blend', {
+    blend: id,
+    member_name: displayName(user) || t('Bạn'),
+    member_tracks: tasteTracks(),
+  })
+  if (error) throw new Error(needsSql(error.message) && !/Giai điệu|đăng nhập/i.test(error.message) ? sqlHint() : error.message)
 }
 
 /** New blend with just you in it; friends join with the invite link. Returns its id. */
 export async function createBlend() {
-  if (!supabase || !useAuth.getState().user) throw new Error('Đăng nhập để tạo Giai điệu chung.')
+  if (!supabase || !useAuth.getState().user) throw new Error(t('Đăng nhập để tạo Giai điệu chung.'))
   const { data, error } = await supabase.from('blends').insert({}).select('id').single()
-  if (error) throw new Error(needsSql(error.message) ? SQL_HINT : error.message)
+  if (error) throw new Error(needsSql(error.message) ? sqlHint() : error.message)
   await join(data.id)
   await loadBlends()
   return data.id as string
 }
 
 export async function joinBlend(id: string) {
-  if (!supabase || !useAuth.getState().user) throw new Error('Đăng nhập để tham gia.')
+  if (!supabase || !useAuth.getState().user) throw new Error(t('Đăng nhập để tham gia.'))
   await join(id)
   await loadBlends()
 }
@@ -208,4 +224,3 @@ export function initBlends() {
   check(useAuth.getState())
   useAuth.subscribe(check)
 }
-

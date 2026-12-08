@@ -13,6 +13,7 @@ import { WaveProgress } from './WaveProgress'
 import { MixBadge, MixCover, useMixInto } from './MixTransition'
 import { SyncedLyrics, useLyrics } from './LyricsView'
 import type { Track } from '../types'
+import { t } from '../lib/i18n'
 
 /** Current track, progress and the actions used by both views. */
 function useNowPlaying() {
@@ -200,8 +201,8 @@ export function FullscreenView() {
       )}
       <div className="fs-rise flex justify-end gap-3" style={rise(0).style}>
         <button
-          aria-label={!track.hasLyrics ? 'Bài này chưa có lời' : lyricsOn ? 'Ẩn lời bài hát' : 'Hiện lời bài hát'}
-          title={!track.hasLyrics ? 'Bài này chưa có lời' : lyricsOn ? 'Ẩn lời bài hát' : 'Hiện lời bài hát'}
+          aria-label={!track.hasLyrics ? t('Bài này chưa có lời') : lyricsOn ? t('Ẩn lời bài hát') : t('Hiện lời bài hát')}
+          title={!track.hasLyrics ? t('Bài này chưa có lời') : lyricsOn ? t('Ẩn lời bài hát') : t('Hiện lời bài hát')}
           aria-pressed={showLyrics}
           disabled={!track.hasLyrics}
           onClick={toggleLyrics}
@@ -210,8 +211,8 @@ export function FullscreenView() {
           <MicVocal size={22} />
         </button>
         <button
-          aria-label="Thoát chế độ toàn màn hình"
-          title="Thoát chế độ toàn màn hình"
+          aria-label={t('Thoát chế độ toàn màn hình')}
+          title={t('Thoát chế độ toàn màn hình')}
           onClick={exitFullscreen}
           className="glass-btn rounded-full bg-black/40 p-3 text-white/80 transition hover:scale-105 hover:text-white"
         >
@@ -229,7 +230,7 @@ export function FullscreenView() {
               {mixing ? (
                 <MixBadge trackId={track.id} className="text-sm" />
               ) : (
-                <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
+                <div className="text-sm font-bold tracking-widest text-white/70 uppercase">{t('Đang phát')}</div>
               )}
               <h1 className="mt-2 line-clamp-2 text-4xl leading-[1.25] font-extrabold tracking-[-0.01em] text-balance xl:text-5xl">
                 {track.title}
@@ -243,15 +244,15 @@ export function FullscreenView() {
             ref={scroller}
             className={`fs-lyrics relative min-h-0 min-w-0 flex-1 overflow-y-auto ${rise(180).className}`}
             style={rise(180).style}
-            aria-label="Lời bài hát"
+            aria-label={t('Lời bài hát')}
           >
             <div className="py-[28vh]">
               {!lyrics ? (
-                <p className="text-2xl font-bold text-white/50">Đang tải lời bài hát…</p>
+                <p className="text-2xl font-bold text-white/50">{t('Đang tải lời bài hát…')}</p>
               ) : lyrics.error ? (
-                <p className="text-2xl font-bold text-white/50">Không tải được lời bài hát. Kiểm tra kết nối mạng.</p>
+                <p className="text-2xl font-bold text-white/50">{t('Không tải được lời bài hát. Kiểm tra kết nối mạng.')}</p>
               ) : !lyrics.lyrics?.lines.length ? (
-                <p className="text-2xl font-bold text-white/50">Bài hát này chưa có lời. Lời bài hát sẽ được cập nhật sau…</p>
+                <p className="text-2xl font-bold text-white/50">{t('Bài hát này chưa có lời. Lời bài hát sẽ được cập nhật sau…')}</p>
               ) : lyrics.lyrics.synced ? (
                 <SyncedLyrics lyrics={lyrics.lyrics} big scroller={scroller} />
               ) : (
@@ -271,7 +272,7 @@ export function FullscreenView() {
             {mixing ? (
               <MixBadge trackId={track.id} className="text-sm" />
             ) : (
-              <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
+              <div className="text-sm font-bold tracking-widest text-white/70 uppercase">{t('Đang phát')}</div>
             )}
             <h1 className="mt-3 line-clamp-2 text-5xl leading-[1.25] font-extrabold tracking-[-0.01em] text-balance xl:text-7xl">
               {track.title}
@@ -286,24 +287,24 @@ export function FullscreenView() {
       <div {...rise(220)}>
         <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} />
         <div className="mt-4 flex items-center justify-center gap-10">
-          <button aria-label="Trộn bài" onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white/80 hover:text-white'}>
+          <button aria-label={t('Trộn bài')} onClick={toggleShuffle} className={shuffle ? 'text-accent' : 'text-white/80 hover:text-white'}>
             <Shuffle size={26} />
           </button>
-          <button aria-label="Trước" onClick={prev} className="text-white/90 hover:text-white">
+          <button aria-label={t('Trước')} onClick={prev} className="text-white/90 hover:text-white">
             <SkipBack size={34} fill="currentColor" />
           </button>
           <button
-            aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+            aria-label={isPlaying ? t('Tạm dừng') : t('Phát')}
             onClick={toggle}
             className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
           >
             {isPlaying ? <Pause size={34} fill="currentColor" /> : <Play size={34} fill="currentColor" className="ml-1" />}
           </button>
-          <button aria-label="Tiếp" onClick={() => next()} className="text-white/90 hover:text-white">
+          <button aria-label={t('Tiếp')} onClick={() => next()} className="text-white/90 hover:text-white">
             <SkipForward size={34} fill="currentColor" />
           </button>
           <button
-            aria-label="Lặp lại"
+            aria-label={t('Lặp lại')}
             onClick={cycleRepeat}
             className={repeat !== 'off' ? 'text-accent' : 'text-white/80 hover:text-white'}
           >
@@ -365,7 +366,7 @@ function copyStyles(target: Document) {
 
 export async function openMiniPlayer() {
   const api = pipApi()
-  if (!api) return toast('Trình duyệt này chưa hỗ trợ trình phát thu nhỏ (cần Chrome hoặc Edge mới)')
+  if (!api) return toast(t('Trình duyệt này chưa hỗ trợ trình phát thu nhỏ (cần Chrome hoặc Edge mới)'))
   if (api.window) return api.window.focus()
   const pip = await api.requestWindow({ width: 320, height: 420 })
 
@@ -387,7 +388,9 @@ function MiniPlayerWindow() {
   const color = useCoverColor(track?.cover)
   if (!track) {
     return (
-      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-subdued">Chọn một bài hát trong Spotifree</div>
+      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-subdued">
+        {t('Chọn một bài hát trong Spotifree')}
+      </div>
     )
   }
   return (
@@ -407,17 +410,17 @@ function MiniPlayerWindow() {
         <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} />
       </div>
       <div className="flex items-center justify-center gap-6">
-        <button aria-label="Trước" onClick={prev}>
+        <button aria-label={t('Trước')} onClick={prev}>
           <SkipBack size={22} fill="currentColor" />
         </button>
         <button
-          aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+          aria-label={isPlaying ? t('Tạm dừng') : t('Phát')}
           onClick={toggle}
           className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black"
         >
           {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
         </button>
-        <button aria-label="Tiếp" onClick={() => next()}>
+        <button aria-label={t('Tiếp')} onClick={() => next()}>
           <SkipForward size={22} fill="currentColor" />
         </button>
       </div>

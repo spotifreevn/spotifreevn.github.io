@@ -14,6 +14,7 @@ import { ArtistLinks, artistNames } from './ArtistLinks'
 import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { TrackMenu, type MenuState } from './TrackMenu'
+import { t } from '../lib/i18n'
 
 export interface TrackRow {
   track: Track
@@ -44,14 +45,14 @@ interface Props {
 }
 
 /** An E song while "Cho phép nội dung nhạy cảm" is off: shown dimmed, skipped when playing. */
-const useHidden = (t: Track) => useSettings((s) => !s.explicit && !!t.explicit)
+const useHidden = (tk: Track) => useSettings((s) => !s.explicit && !!tk.explicit)
 
 /** The "E" label of songs with explicit content. */
 export function ExplicitBadge() {
   return (
     <span
-      title="Nội dung nhạy cảm"
-      aria-label="Nội dung nhạy cảm"
+      title={t('Nội dung nhạy cảm')}
+      aria-label={t('Nội dung nhạy cảm')}
       className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-[3px] bg-white/60 px-1 text-[10px] leading-none font-bold text-black"
     >
       E
@@ -61,7 +62,7 @@ export function ExplicitBadge() {
 
 export function Equalizer() {
   return (
-    <span className="eq" aria-label="Đang phát">
+    <span className="eq" aria-label={t('Đang phát')}>
       <span />
       <span />
       <span />
@@ -82,7 +83,7 @@ export function TrackList({
   onRemove,
   sortable = showHeader,
   presorted = false,
-  defaultOrder = 'Mặc định',
+  defaultOrder = t('Mặc định'),
 }: Props) {
   const currentId = usePlayer((s) => s.currentId)
   const sameContext = usePlayer((s) => s.context?.type === context.type && s.context.id === context.id)
@@ -127,7 +128,7 @@ export function TrackList({
   const song = params.get('song')
   useEffect(() => {
     if (!song || !ids.includes(song)) return
-    const t = setTimeout(() => {
+    const tk = setTimeout(() => {
       const el = document.querySelector<HTMLElement>(`[data-song="${CSS.escape(song)}"]`)
       if (!el) return
       el.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -135,7 +136,7 @@ export function TrackList({
       void el.offsetWidth
       el.classList.add('song-flash')
     }, 300)
-    return () => clearTimeout(t)
+    return () => clearTimeout(tk)
   }, [song, ids])
 
   const playAt = useCallback(
@@ -211,7 +212,7 @@ export function TrackList({
         >
           <div className="text-right">
             {sort ? (
-              <button onClick={() => setSort(null)} title={`Về ${defaultOrder.toLowerCase()}`} className="hover:text-white">
+              <button onClick={() => setSort(null)} title={t('Về {0}', defaultOrder.toLowerCase())} className="hover:text-white">
                 #
               </button>
             ) : (
@@ -219,22 +220,22 @@ export function TrackList({
             )}
           </div>
           <div className="flex min-w-0 items-center gap-3">
-            {head('title', 'Tiêu đề')}
+            {head('title', t('Tiêu đề'))}
             {canSort && showArtist && (
               <>
                 <span className="text-white/20" aria-hidden>
                   /
                 </span>
-                {head('artist', 'Nghệ sĩ')}
+                {head('artist', t('Nghệ sĩ'))}
               </>
             )}
           </div>
           {albumCol && <div>{head('album', 'Album')}</div>}
-          {showPlays && <div className="flex justify-end">{head('plays', 'Lượt nghe', true)}</div>}
-          {showAddedAt && <div>{head('added', 'Ngày thêm')}</div>}
+          {showPlays && <div className="flex justify-end">{head('plays', t('Lượt nghe'), true)}</div>}
+          {showAddedAt && <div>{head('added', t('Ngày thêm'))}</div>}
           <div className="flex justify-end pr-8">
             {canSort ? (
-              <SortHeader sortKey="duration" label={<Clock3 size={16} />} title="Thời lượng" sort={sort} onSort={setSort} right />
+              <SortHeader sortKey="duration" label={<Clock3 size={16} />} title={t('Thời lượng')} sort={sort} onSort={setSort} right />
             ) : (
               <Clock3 size={16} />
             )}
@@ -291,8 +292,8 @@ function SortHeader({
   return (
     <button
       onClick={() => onSort(nextSort(sort, sortKey))}
-      title={`Sắp xếp theo ${name.toLowerCase()}`}
-      aria-label={`Sắp xếp theo ${name.toLowerCase()}`}
+      title={t('Sắp xếp theo {0}', name.toLowerCase())}
+      aria-label={t('Sắp xếp theo {0}', name.toLowerCase())}
       aria-pressed={active}
       className={`inline-flex min-w-0 items-center gap-1 uppercase transition hover:text-white ${active ? 'text-accent' : ''} ${right ? 'flex-row-reverse' : ''}`}
     >
@@ -323,7 +324,7 @@ function SortMenu({
       <span>{options.find((o) => sortId(o.sort) === current)?.label ?? options[0].label}</span>
       <ChevronDown size={14} />
       <select
-        aria-label="Sắp xếp danh sách"
+        aria-label={t('Sắp xếp danh sách')}
         value={current}
         onChange={(e) => onSort(options.find((o) => sortId(o.sort) === e.target.value)?.sort ?? null)}
         className="absolute inset-0 cursor-pointer opacity-0"
@@ -370,7 +371,7 @@ function MobileRow({
         <div className="truncate text-sm text-subdued">{artistNames(track)}</div>
       </div>
       <button
-        aria-label="Tùy chọn khác"
+        aria-label={t('Tùy chọn khác')}
         onClick={(e) => {
           e.stopPropagation()
           onMenu()
@@ -410,19 +411,19 @@ const Row = memo(function Row({
   onPlay: (i: number) => void
   onMenu: (x: number, y: number) => void
 }) {
-  const t = row.track
-  const duration = useDuration(t.id)
-  const added = usePlaysAdded((s) => s[t.id] ?? 0)
-  const hidden = useHidden(t)
+  const tk = row.track
+  const duration = useDuration(tk.id)
+  const added = usePlaysAdded((s) => s[tk.id] ?? 0)
+  const hidden = useHidden(tk)
 
   return (
     <div
-      data-song={t.id}
+      data-song={tk.id}
       draggable
       onDragStart={(e) => {
         // Drop on a playlist (or Bài hát đã thích) in the library to add it.
-        e.dataTransfer.setData(DRAG_TRACK, t.id)
-        e.dataTransfer.setData('text/plain', `${t.title} – ${t.artistName}`)
+        e.dataTransfer.setData(DRAG_TRACK, tk.id)
+        e.dataTransfer.setData('text/plain', `${tk.title} – ${tk.artistName}`)
         e.dataTransfer.effectAllowed = 'copy'
       }}
       onDoubleClick={() => onPlay(i)}
@@ -431,14 +432,14 @@ const Row = memo(function Row({
         onMenu(e.clientX, e.clientY)
       }}
       className={`group grid h-[60px] items-center gap-4 rounded-xl px-4 transition-colors ${active ? 'bg-white/[0.07]' : 'hover:bg-white/[0.05]'} ${hidden ? 'opacity-40' : ''}`}
-      title={hidden ? 'Nội dung nhạy cảm: đang tắt trong Cài đặt' : undefined}
+      title={hidden ? t('Nội dung nhạy cảm: đang tắt trong Cài đặt') : undefined}
       style={{ gridTemplateColumns: cols }}
     >
       <div className="flex justify-end text-subdued tabular-nums">
         <span className="group-hover:hidden">{playing ? <Equalizer /> : <span className={active ? 'text-accent' : ''}>{i + 1}</span>}</span>
         <button
           className="hidden text-white group-hover:block"
-          aria-label={playing ? 'Tạm dừng' : `Phát ${t.title}`}
+          aria-label={playing ? t('Tạm dừng') : t('Phát {0}', tk.title)}
           onClick={() => onPlay(i)}
         >
           {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
@@ -446,15 +447,15 @@ const Row = memo(function Row({
       </div>
 
       <div className="flex min-w-0 items-center gap-3">
-        {showCover && <Cover spec={t.cover} className="h-11 w-11 rounded-lg shadow-md" />}
+        {showCover && <Cover spec={tk.cover} className="h-11 w-11 rounded-lg shadow-md" />}
         <div className="min-w-0">
           <div className={`flex items-center gap-2 ${active ? 'text-accent' : 'text-white'}`}>
-            <span className="truncate">{t.title}</span>
-            {t.explicit && <ExplicitBadge />}
+            <span className="truncate">{tk.title}</span>
+            {tk.explicit && <ExplicitBadge />}
           </div>
           {showArtist && (
             <div className="truncate text-sm text-subdued">
-              <ArtistLinks track={t} />
+              <ArtistLinks track={tk} />
             </div>
           )}
         </div>
@@ -462,29 +463,29 @@ const Row = memo(function Row({
 
       {showAlbum && (
         <div className="truncate text-sm text-subdued">
-          {t.albumId ? (
-            <Link to={`/album/${t.albumId}`} className="hover:text-white hover:underline">
-              {t.albumTitle}
+          {tk.albumId ? (
+            <Link to={`/album/${tk.albumId}`} className="hover:text-white hover:underline">
+              {tk.albumTitle}
             </Link>
-          ) : t.local ? (
-            'Tệp cục bộ'
+          ) : tk.local ? (
+            t('Tệp cục bộ')
           ) : null}
         </div>
       )}
 
       {showPlays && (
         <div className="truncate text-right text-sm text-subdued tabular-nums">
-          {t.plays !== undefined ? formatPlays(t.plays + added) : ''}
+          {tk.plays !== undefined ? formatPlays(tk.plays + added) : ''}
         </div>
       )}
 
       {showAddedAt && <div className="truncate text-sm text-subdued">{row.addedAt ? formatDate(row.addedAt) : ''}</div>}
 
       <div className="flex items-center justify-end gap-4 text-sm text-subdued">
-        <LikeButton trackId={t.id} hideUntilHover />
+        <LikeButton trackId={tk.id} hideUntilHover />
         <span className="w-10 text-right tabular-nums">{formatTime(duration)}</span>
         <button
-          aria-label="Tùy chọn khác"
+          aria-label={t('Tùy chọn khác')}
           className="text-subdued opacity-0 group-hover:opacity-100 hover:text-white"
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()

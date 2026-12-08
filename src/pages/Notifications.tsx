@@ -9,6 +9,7 @@ import { markNotificationsSeen, useNotifications, type Notification } from '../l
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { toast, useHeaderColor } from '../store/ui'
+import { t } from '../lib/i18n'
 
 type Filter = 'all' | 'music' | 'app'
 
@@ -30,14 +31,16 @@ export default function NotificationsPage() {
 
   return (
     <div className="px-4 pt-20 pb-10 md:px-7">
-      <h1 className="text-4xl font-black tracking-[-0.01em] md:text-5xl">Có gì mới</h1>
-      <p className="mt-2 text-subdued">Bản phát hành mới từ nghệ sĩ bạn theo dõi, nhạc mới trên Spotifree và tin cập nhật của ứng dụng.</p>
+      <h1 className="text-4xl font-black tracking-[-0.01em] md:text-5xl">{t('Có gì mới')}</h1>
+      <p className="mt-2 text-subdued">
+        {t('Bản phát hành mới từ nghệ sĩ bạn theo dõi, nhạc mới trên Spotifree và tin cập nhật của ứng dụng.')}
+      </p>
 
       <div role="tablist" className="mt-6 flex gap-2">
         {(
           [
-            ['all', 'Tất cả'],
-            ['music', 'Âm nhạc'],
+            ['all', t('Tất cả')],
+            ['music', t('Âm nhạc')],
             ['app', 'Spotifree'],
           ] as [Filter, string][]
         ).map(([id, label]) => (
@@ -61,10 +64,10 @@ export default function NotificationsPage() {
             <Bell size={20} />
           </span>
           <p className="min-w-0 flex-1 text-sm text-subdued">
-            <b className="text-white">Theo dõi nghệ sĩ</b> bạn thích để được báo ngay khi họ ra bài mới.
+            <b className="text-white">{t('Theo dõi nghệ sĩ')}</b> {t('bạn thích để được báo ngay khi họ ra bài mới.')}
           </p>
           <Link to="/search" className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-black hover:scale-[1.03]">
-            Tìm nghệ sĩ
+            {t('Tìm nghệ sĩ')}
           </Link>
         </div>
       )}
@@ -72,15 +75,15 @@ export default function NotificationsPage() {
       {!shown.length && (
         <div className="mt-16 flex flex-col items-center text-center text-subdued">
           <BellOff size={40} />
-          <p className="mt-3 font-semibold text-white">Chưa có gì mới</p>
-          <p className="mt-1 text-sm">Quay lại sau nhé.</p>
+          <p className="mt-3 font-semibold text-white">{t('Chưa có gì mới')}</p>
+          <p className="mt-1 text-sm">{t('Quay lại sau nhé.')}</p>
         </div>
       )}
 
-      {fromFollowed.length > 0 && <Section title="Từ nghệ sĩ bạn theo dõi" items={fromFollowed} since={since} />}
+      {fromFollowed.length > 0 && <Section title={t('Từ nghệ sĩ bạn theo dõi')} items={fromFollowed} since={since} />}
       {others.length > 0 && (
         <Section
-          title={fromFollowed.length ? 'Khác' : filter === 'app' ? 'Tin cập nhật' : 'Mới trên Spotifree'}
+          title={fromFollowed.length ? t('Khác') : filter === 'app' ? t('Tin cập nhật') : t('Mới trên Spotifree')}
           items={others}
           since={since}
         />
@@ -111,7 +114,9 @@ function ReleaseRow({ n, unread }: { n: Notification; unread: boolean }) {
     <div className="group flex items-center gap-4 py-4">
       <Link to={`/album/${a.id}`} className="relative shrink-0">
         <Cover spec={a.cover} className="h-20 w-20 rounded-xl shadow-lg md:h-24 md:w-24" />
-        {unread && <span className="absolute -top-1 -left-1 h-3.5 w-3.5 rounded-full bg-accent ring-[3px] ring-canvas" aria-label="Mới" />}
+        {unread && (
+          <span className="absolute -top-1 -left-1 h-3.5 w-3.5 rounded-full bg-accent ring-[3px] ring-canvas" aria-label={t('Mới')} />
+        )}
       </Link>
       <div className="min-w-0 flex-1">
         <div className="text-xs text-subdued">
@@ -125,11 +130,11 @@ function ReleaseRow({ n, unread }: { n: Notification; unread: boolean }) {
         </div>
       </div>
       <button
-        aria-label={saved ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện'}
-        title={saved ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện'}
+        aria-label={saved ? t('Bỏ khỏi thư viện') : t('Lưu vào thư viện')}
+        title={saved ? t('Bỏ khỏi thư viện') : t('Lưu vào thư viện')}
         onClick={() => {
           const now = useLibrary.getState().toggleSaveAlbum(a.id)
-          toast(now ? 'Đã lưu vào thư viện' : 'Đã bỏ khỏi thư viện')
+          toast(now ? t('Đã lưu vào thư viện') : t('Đã bỏ khỏi thư viện'))
         }}
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 transition hover:scale-105 ${
           saved ? 'bg-accent text-on-accent ring-accent' : 'text-subdued ring-white/30 hover:text-white hover:ring-white'
@@ -147,10 +152,12 @@ function AppRow({ n, unread }: { n: Notification; unread: boolean }) {
     <Link to="/updates" className="flex items-center gap-4 rounded-xl py-4 transition hover:bg-white/[0.03]">
       <span className="bg-brand relative flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-on-accent shadow-lg md:h-24 md:w-24">
         <Megaphone size={32} />
-        {unread && <span className="absolute -top-1 -left-1 h-3.5 w-3.5 rounded-full bg-accent ring-[3px] ring-canvas" aria-label="Mới" />}
+        {unread && (
+          <span className="absolute -top-1 -left-1 h-3.5 w-3.5 rounded-full bg-accent ring-[3px] ring-canvas" aria-label={t('Mới')} />
+        )}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-xs text-subdued">{timeAgo(n.time)} • Tin cập nhật Spotifree</div>
+        <div className="text-xs text-subdued">{t('{0} • Tin cập nhật Spotifree', timeAgo(n.time))}</div>
         <div className="mt-0.5 text-lg leading-snug font-bold">{n.title}</div>
         <p className="line-clamp-2 text-sm text-subdued">{n.text}</p>
       </div>

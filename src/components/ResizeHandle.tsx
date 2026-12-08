@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { t } from '../lib/i18n'
 
 /**
  * Drag handle in the gap next to a side column, like Spotify's: drag to make
@@ -65,7 +66,7 @@ export function ResizeHandle({
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
-      title={`${label} • kéo để đổi độ rộng, bấm đúp để về mặc định`}
+      title={t('{0} • kéo để đổi độ rộng, bấm đúp để về mặc định', label)}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

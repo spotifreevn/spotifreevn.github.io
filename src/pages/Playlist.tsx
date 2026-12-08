@@ -16,6 +16,7 @@ import { getTrack, useTrackStore } from '../store/tracks'
 import { toast, useUi } from '../store/ui'
 import type { Playlist } from '../types'
 import NotFound from './NotFound'
+import { t } from '../lib/i18n'
 
 export default function PlaylistPage() {
   const { id = '' } = useParams()
@@ -53,15 +54,15 @@ export default function PlaylistPage() {
       <PageHeader
         color={color}
         backdrop={firstCover?.image}
-        kind="Danh sách phát"
+        kind={t('Danh sách phát')}
         title={playlist.name}
         onTitleClick={edit}
         cover={
-          <button onClick={edit} className="group relative h-full w-full" aria-label="Sửa thông tin chi tiết">
+          <button onClick={edit} className="group relative h-full w-full" aria-label={t('Sửa thông tin chi tiết')}>
             <PlaylistCover playlist={playlist} className="h-full w-full" />
             <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded bg-black/60 opacity-0 transition-opacity group-hover:opacity-100">
               <Pencil size={40} />
-              <span className="text-sm">Chọn ảnh</span>
+              <span className="text-sm">{t('Chọn ảnh')}</span>
             </span>
           </button>
         }
@@ -72,7 +73,7 @@ export default function PlaylistPage() {
               <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-on-accent uppercase">
                 {[...(displayName(user) || 'B')][0]}
               </span>
-              {displayName(user) || 'Bạn'}
+              {displayName(user) || t('Bạn')}
             </span>
             {folder && (
               <>
@@ -85,9 +86,7 @@ export default function PlaylistPage() {
             {rows.length > 0 && (
               <>
                 <Dot />
-                <span>
-                  {rows.length} bài hát{total > 0 && `, ${formatTotal(total)}`}
-                </span>
+                <span>{t('{0} bài hát{1}', rows.length, total > 0 ? `, ${formatTotal(total)}` : '')}</span>
               </>
             )}
           </>
@@ -107,7 +106,7 @@ export default function PlaylistPage() {
           />
         )}
         <button
-          aria-label="Tùy chọn khác"
+          aria-label={t('Tùy chọn khác')}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             openMenu(r.left, r.bottom + 6, `playlist:${id}`)
@@ -124,17 +123,17 @@ export default function PlaylistPage() {
           onClick={() => setAdderOpen((n) => n + 1)}
           className="flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15"
         >
-          <Plus size={17} /> Thêm
+          <Plus size={17} /> {t('Thêm')}
         </button>
         <button
           onClick={edit}
           className="flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15"
         >
-          <Pencil size={15} /> Tên và thông tin chi tiết
+          <Pencil size={15} /> {t('Tên và thông tin chi tiết')}
         </button>
       </div>
 
-      {rows.length > 0 && <TrackList rows={rows} context={context} playlistId={id} defaultOrder="Thứ tự tùy chỉnh" />}
+      {rows.length > 0 && <TrackList rows={rows} context={context} playlistId={id} defaultOrder={t('Thứ tự tùy chỉnh')} />}
 
       <PlaylistAdder playlist={playlist} startOpen={rows.length === 0} openSignal={adderOpen} />
       {menu}
@@ -148,7 +147,7 @@ function PlaylistAdder({ playlist, startOpen, openSignal }: { playlist: Playlist
   const [q, setQ] = useState('')
   const local = useTrackStore((s) => s.local)
   const inputRef = useRef<HTMLInputElement>(null)
-  const inPlaylist = new Set(playlist.tracks.map((t) => t.id))
+  const inPlaylist = new Set(playlist.tracks.map((tk) => tk.id))
 
   useEffect(() => setOpen(startOpen), [playlist.id, startOpen])
   // "+ Thêm": open the search box and jump to it.
@@ -165,7 +164,7 @@ function PlaylistAdder({ playlist, startOpen, openSignal }: { playlist: Playlist
     return (
       <div className="mt-6 flex justify-end px-6">
         <button onClick={() => setOpen(true)} className="text-sm font-bold text-subdued hover:text-white">
-          Tìm thêm
+          {t('Tìm thêm')}
         </button>
       </div>
     )
@@ -174,51 +173,51 @@ function PlaylistAdder({ playlist, startOpen, openSignal }: { playlist: Playlist
   const needle = normalize(q.trim())
   const all = [...catalogTracks, ...local]
   const results = needle
-    ? all.filter((t) => normalize(`${t.title} ${t.artistName} ${t.albumTitle ?? ''}`).includes(needle))
-    : all.filter((t) => !inPlaylist.has(t.id)).slice(0, 6)
+    ? all.filter((tk) => normalize(`${tk.title} ${tk.artistName} ${tk.albumTitle ?? ''}`).includes(needle))
+    : all.filter((tk) => !inPlaylist.has(tk.id)).slice(0, 6)
 
   return (
     <section className="mx-6 mt-8 border-t border-white/10 pt-6">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Hãy cùng tìm nội dung cho danh sách phát của bạn</h2>
+          <h2 className="text-2xl font-bold">{t('Hãy cùng tìm nội dung cho danh sách phát của bạn')}</h2>
           <div className="relative mt-4 w-full max-w-xl">
             <Search size={18} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-subdued" />
             <input
               ref={inputRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm bài hát, nghệ sĩ, album"
+              placeholder={t('Tìm bài hát, nghệ sĩ, album')}
               className="h-11 w-full rounded-xl bg-white/[0.08] pr-3 pl-11 text-[15px] ring-1 ring-white/10 outline-none placeholder:text-subdued focus:ring-2 focus:ring-accent"
             />
           </div>
         </div>
-        <button aria-label="Đóng" onClick={() => setOpen(false)} className="p-2 text-subdued hover:text-white">
+        <button aria-label={t('Đóng')} onClick={() => setOpen(false)} className="p-2 text-subdued hover:text-white">
           <X size={24} />
         </button>
       </div>
       <div className="mt-4">
-        {!needle && <div className="mb-2 text-sm text-subdued">Đề xuất</div>}
-        {results.map((t) => (
-          <div key={t.id} className="group flex items-center gap-3 rounded-md px-2 py-2 hover:bg-white/10">
-            <Cover spec={t.cover} className="h-10 w-10" />
+        {!needle && <div className="mb-2 text-sm text-subdued">{t('Đề xuất')}</div>}
+        {results.map((tk) => (
+          <div key={tk.id} className="group flex items-center gap-3 rounded-md px-2 py-2 hover:bg-white/10">
+            <Cover spec={tk.cover} className="h-10 w-10" />
             <div className="min-w-0 flex-1">
-              <div className="truncate">{t.title}</div>
-              <div className="truncate text-sm text-subdued">{t.artistName}</div>
+              <div className="truncate">{tk.title}</div>
+              <div className="truncate text-sm text-subdued">{tk.artistName}</div>
             </div>
-            <div className="hidden flex-1 truncate text-sm text-subdued md:block">{t.albumTitle ?? 'Tệp cục bộ'}</div>
+            <div className="hidden flex-1 truncate text-sm text-subdued md:block">{tk.albumTitle ?? t('Tệp cục bộ')}</div>
             <button
               onClick={() => {
-                useLibrary.getState().addToPlaylist(playlist.id, t.id)
-                toast(`Đã thêm vào ${playlist.name}`)
+                useLibrary.getState().addToPlaylist(playlist.id, tk.id)
+                toast(t('Đã thêm vào {0}', playlist.name))
               }}
               className="rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold hover:scale-105 hover:border-white"
             >
-              Thêm
+              {t('Thêm')}
             </button>
           </div>
         ))}
-        {needle && results.length === 0 && <div className="py-4 text-subdued">Không tìm thấy bài hát nào.</div>}
+        {needle && results.length === 0 && <div className="py-4 text-subdued">{t('Không tìm thấy bài hát nào.')}</div>}
       </div>
     </section>
   )

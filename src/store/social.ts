@@ -5,6 +5,7 @@ import { onPlaylistEdit, useLibrary } from './library'
 import { coverFromString } from '../lib/format'
 import type { Playlist } from '../types'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 /**
  * Mạng xã hội: public profiles, following listeners, playlists shared by link (and on your profile),
@@ -48,15 +49,15 @@ interface SocialState {
 const empty = { profile: null, shared: {}, collabs: [], following: [] }
 export const useSocial = create<SocialState>()(() => ({ loaded: false, missing: false, ...empty }))
 
-export const SOCIAL_SQL_HINT = 'Cần cập nhật cơ sở dữ liệu: chạy file supabase/features.sql trong Supabase (SQL Editor).'
+export const socialSqlHint = () => t('Cần cập nhật cơ sở dữ liệu: chạy file supabase/features.sql trong Supabase (SQL Editor).')
 const needsSql = (msg: string) => /relation|does not exist|schema cache|function/i.test(msg)
 /** A readable message for a failed request. */
-export const socialError = (msg: string) => (needsSql(msg) ? SOCIAL_SQL_HINT : viError(msg))
+export const socialError = (msg: string) => (needsSql(msg) ? socialSqlHint() : viError(msg))
 
 const me = () => useAuth.getState().user?.id
 
 /** Songs a playlist shares: files from your computer stay on your computer. */
-const shareable = (p: Playlist) => p.tracks.map((t) => t.id).filter((id) => !id.startsWith('local-'))
+const shareable = (p: Playlist) => p.tracks.map((tk) => tk.id).filter((id) => !id.startsWith('local-'))
 
 // ---------- loading ----------
 
@@ -104,7 +105,8 @@ async function load() {
 export async function setPublicProfile(on: boolean, name?: string) {
   const uid = me()
   if (!supabase || !uid) return
-  const n = (name ?? useSocial.getState().profile?.name ?? displayName(useAuth.getState().user) ?? '').trim().slice(0, 60) || 'Người nghe'
+  const n =
+    (name ?? useSocial.getState().profile?.name ?? displayName(useAuth.getState().user) ?? '').trim().slice(0, 60) || t('Người nghe')
   const { error } = await supabase.from('profiles').upsert({ user_id: uid, name: n, public: on, updated_at: new Date().toISOString() })
   if (error) throw new Error(socialError(error.message))
   useSocial.setState({ profile: { name: n, public: on } })
@@ -137,13 +139,13 @@ const token = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =
 export async function sharePlaylist(localId: string, opts: { public?: boolean; collaborative?: boolean } = {}) {
   const uid = me()
   const p = useLibrary.getState().playlists.find((x) => x.id === localId)
-  if (!supabase || !uid || !p) throw new Error('Không tìm thấy danh sách phát')
+  if (!supabase || !uid || !p) throw new Error(t('Không tìm thấy danh sách phát'))
   const had = useSocial.getState().shared[localId]
   const collaborative = opts.collaborative ?? had?.collaborative ?? false
   const row = {
     owner: uid,
     local_id: localId,
-    name: p.name.trim().slice(0, 100) || 'Danh sách phát',
+    name: p.name.trim().slice(0, 100) || t('Danh sách phát'),
     description: p.description.slice(0, 300),
     public: opts.public ?? had?.public ?? false,
     collaborative,
@@ -224,10 +226,10 @@ function applyServerTracks(localId: string, ids: string[]) {
   const p = lib.playlists.find((x) => x.id === localId)
   if (!p) return
   const now = Date.now()
-  const added = new Map(p.tracks.map((t) => [t.id, t.addedAt]))
-  const next = [...ids.map((id) => ({ id, addedAt: added.get(id) ?? now })), ...p.tracks.filter((t) => t.id.startsWith('local-'))]
+  const added = new Map(p.tracks.map((tk) => [tk.id, tk.addedAt]))
+  const next = [...ids.map((id) => ({ id, addedAt: added.get(id) ?? now })), ...p.tracks.filter((tk) => tk.id.startsWith('local-'))]
   pushed[localId] = { ...(pushed[localId] ?? { name: p.name, description: p.description }), tracks: [...ids] }
-  if (next.map((t) => t.id).join('\n') === p.tracks.map((t) => t.id).join('\n')) return
+  if (next.map((tk) => tk.id).join('\n') === p.tracks.map((tk) => tk.id).join('\n')) return
   applying = true
   useLibrary.setState({ playlists: lib.playlists.map((x) => (x.id === localId ? { ...x, tracks: next } : x)) })
   applying = false
@@ -235,7 +237,7 @@ function applyServerTracks(localId: string, ids: string[]) {
 
 /** Change songs in a collaborative playlist (yours or one you joined); returns its songs afterwards. */
 export async function editCollab(sharedId: string, add: string[], remove: string[]) {
-  if (!supabase) throw new Error('Chưa kết nối máy chủ')
+  if (!supabase) throw new Error(t('Chưa kết nối máy chủ'))
   const { data, error } = await supabase.rpc('edit_collab_playlist', { pid: sharedId, add_tracks: add, remove_tracks: remove })
   if (error) throw new Error(socialError(error.message))
   const tracks = data as string[]
@@ -315,7 +317,7 @@ export const asPlaylist = (id: string, name: string, tracks: string[]): Playlist
   id,
   name,
   description: '',
-  tracks: tracks.map((t) => ({ id: t, addedAt: 0 })),
+  tracks: tracks.map((tk) => ({ id: tk, addedAt: 0 })),
   createdAt: 0,
   cover: coverFromString(id),
 })

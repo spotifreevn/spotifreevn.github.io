@@ -3,26 +3,28 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { canSetVolume } from '../lib/platform'
 import { CROSSFADE_DEFAULT, CROSSFADE_STEPS, useSettings, type TextSize, type Theme } from '../store/settings'
+import { t } from '../lib/i18n'
+import { LanguageChoices } from './LanguagePicker'
 
-const SIZES: { id: TextSize; label: string; sample: string }[] = [
-  { id: 'small', label: 'Nhỏ', sample: 'text-[13px]' },
-  { id: 'normal', label: 'Vừa', sample: 'text-[15px]' },
-  { id: 'large', label: 'Lớn', sample: 'text-[17px]' },
-  { id: 'xlarge', label: 'Rất lớn', sample: 'text-[19px]' },
+const sizes = (): { id: TextSize; label: string; sample: string }[] => [
+  { id: 'small', label: t('Nhỏ'), sample: 'text-[13px]' },
+  { id: 'normal', label: t('Vừa'), sample: 'text-[15px]' },
+  { id: 'large', label: t('Lớn'), sample: 'text-[17px]' },
+  { id: 'xlarge', label: t('Rất lớn'), sample: 'text-[19px]' },
 ]
 
-const THEMES: { id: Theme; label: string; hint: string }[] = [
-  { id: 'liquid', label: 'Kính lỏng', hint: 'Trong suốt, bóng bẩy' },
-  { id: 'classic', label: 'Cổ điển', hint: 'Tối, gọn gàng' },
+const themes = (): { id: Theme; label: string; hint: string }[] => [
+  { id: 'liquid', label: t('Kính lỏng'), hint: t('Trong suốt, bóng bẩy') },
+  { id: 'classic', label: t('Cổ điển'), hint: t('Tối, gọn gàng') },
 ]
 
-const SHORTCUTS: [string, string][] = [
-  ['Space', 'Phát / tạm dừng'],
-  ['Ctrl + → / ←', 'Bài tiếp / bài trước'],
-  ['Ctrl + ↑ / ↓', 'Tăng / giảm âm lượng'],
-  ['Shift + → / ←', 'Tua tới / lùi 5 giây'],
-  ['/ hoặc Ctrl + K', 'Tìm kiếm'],
-  ['?', 'Mở bảng này'],
+const shortcuts = (): [string, string][] => [
+  ['Space', t('Phát / tạm dừng')],
+  ['Ctrl + → / ←', t('Bài tiếp / bài trước')],
+  ['Ctrl + ↑ / ↓', t('Tăng / giảm âm lượng')],
+  ['Shift + → / ←', t('Tua tới / lùi 5 giây')],
+  [t('/ hoặc Ctrl + K'), t('Tìm kiếm')],
+  ['?', t('Mở bảng này')],
 ]
 
 /** Settings button in the top bar: quick settings (playback, display) and the shortcut list. */
@@ -53,10 +55,10 @@ export function DisplaySettingsButton() {
   return (
     <div ref={ref} className="relative shrink-0">
       <button
-        aria-label="Cài đặt nhanh"
+        aria-label={t('Cài đặt nhanh')}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Cài đặt nhanh (?)"
+        title={t('Cài đặt nhanh (?)')}
         onClick={() => setOpen(!open)}
         className={`flex h-10 w-10 items-center justify-center rounded-full transition ${
           open ? 'bg-white text-black' : 'glass-btn bg-black/40 text-white hover:bg-black/60'
@@ -68,13 +70,13 @@ export function DisplaySettingsButton() {
       {open && (
         <div
           role="dialog"
-          aria-label="Cài đặt nhanh"
+          aria-label={t('Cài đặt nhanh')}
           className="liquid-pop fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh/var(--zoom)-10rem)] overflow-y-auto overscroll-contain rounded-3xl bg-elevated p-5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:absolute md:inset-x-auto md:top-12 md:right-0 md:max-h-[calc(100dvh/var(--zoom)-13rem)] md:w-[380px]"
         >
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-extrabold tracking-tight">Cài đặt nhanh</h2>
+            <h2 className="text-lg font-extrabold tracking-tight">{t('Cài đặt nhanh')}</h2>
             <button
-              aria-label="Đóng"
+              aria-label={t('Đóng')}
               onClick={() => setOpen(false)}
               className="flex h-9 w-9 items-center justify-center rounded-full text-subdued hover:bg-white/10 hover:text-white"
             >
@@ -82,18 +84,20 @@ export function DisplaySettingsButton() {
             </button>
           </div>
 
-          <div className="mb-1 text-xs font-bold tracking-[0.14em] text-subdued uppercase">Phát nhạc</div>
+          <div className="mb-1 text-xs font-bold tracking-[0.14em] text-subdued uppercase">{t('Phát nhạc')}</div>
           <PlaybackControls />
-          <div className="mt-5 mb-3 text-xs font-bold tracking-[0.14em] text-subdued uppercase">Hiển thị</div>
+          <div className="mt-5 mb-3 text-xs font-bold tracking-[0.14em] text-subdued uppercase">{t('Hiển thị')}</div>
           <DisplayControls />
-          <div className="mt-5 mb-2 text-xs font-bold tracking-[0.14em] text-subdued uppercase">Phím tắt</div>
+          <div className="mt-5 mb-2 text-xs font-bold tracking-[0.14em] text-subdued uppercase">{t('Ngôn ngữ')}</div>
+          <LanguageChoices />
+          <div className="mt-5 mb-2 text-xs font-bold tracking-[0.14em] text-subdued uppercase">{t('Phím tắt')}</div>
           <ShortcutList />
           <Link
             to="/settings"
             onClick={() => setOpen(false)}
             className="mt-5 flex h-11 items-center justify-between rounded-2xl bg-white/[0.06] px-4 text-sm font-bold transition hover:bg-white/[0.1]"
           >
-            Tất cả cài đặt
+            {t('Tất cả cài đặt')}
             <ChevronRight size={18} className="text-subdued" />
           </Link>
         </div>
@@ -140,30 +144,30 @@ export function DisplayControls() {
   const { theme, textSize, highContrast, reduceMotion, reduceTransparency, set } = useSettings()
   return (
     <>
-      <div className="mb-2 text-sm font-bold">Giao diện</div>
-      <div role="radiogroup" aria-label="Giao diện" className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/30 p-1.5">
-        {THEMES.map((t) => (
+      <div className="mb-2 text-sm font-bold">{t('Giao diện')}</div>
+      <div role="radiogroup" aria-label={t('Giao diện')} className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/30 p-1.5">
+        {themes().map((tk) => (
           <button
-            key={t.id}
+            key={tk.id}
             role="radio"
-            aria-checked={theme === t.id}
-            onClick={() => set({ theme: t.id })}
+            aria-checked={theme === tk.id}
+            onClick={() => set({ theme: tk.id })}
             className={`flex items-center gap-2.5 rounded-xl p-2 text-left transition ${
-              theme === t.id ? 'bg-white text-black' : 'text-white/85 hover:bg-white/10'
+              theme === tk.id ? 'bg-white text-black' : 'text-white/85 hover:bg-white/10'
             }`}
           >
-            <span className={`theme-swatch-${t.id} h-9 w-9 shrink-0 rounded-lg`} aria-hidden />
+            <span className={`theme-swatch-${tk.id} h-9 w-9 shrink-0 rounded-lg`} aria-hidden />
             <span className="min-w-0">
-              <span className="block text-sm font-bold">{t.label}</span>
-              <span className={`block truncate text-[11px] ${theme === t.id ? 'text-black/60' : 'text-subdued'}`}>{t.hint}</span>
+              <span className="block text-sm font-bold">{tk.label}</span>
+              <span className={`block truncate text-[11px] ${theme === tk.id ? 'text-black/60' : 'text-subdued'}`}>{tk.hint}</span>
             </span>
           </button>
         ))}
       </div>
 
-      <div className="mb-2 text-sm font-bold">Cỡ chữ</div>
-      <div role="radiogroup" aria-label="Cỡ chữ" className="mb-5 grid grid-cols-4 gap-1.5 rounded-2xl bg-black/30 p-1.5">
-        {SIZES.map((s) => (
+      <div className="mb-2 text-sm font-bold">{t('Cỡ chữ')}</div>
+      <div role="radiogroup" aria-label={t('Cỡ chữ')} className="mb-5 grid grid-cols-4 gap-1.5 rounded-2xl bg-black/30 p-1.5">
+        {sizes().map((s) => (
           <button
             key={s.id}
             role="radio"
@@ -180,21 +184,21 @@ export function DisplayControls() {
       </div>
 
       <Toggle
-        label="Tương phản cao"
-        hint="Chữ phụ sáng hơn, viền rõ hơn"
+        label={t('Tương phản cao')}
+        hint={t('Chữ phụ sáng hơn, viền rõ hơn')}
         checked={highContrast}
         onChange={(v) => set({ highContrast: v })}
       />
       <Toggle
-        label="Giảm hiệu ứng chuyển động"
-        hint="Tắt các hiệu ứng trượt, phóng to"
+        label={t('Giảm hiệu ứng chuyển động')}
+        hint={t('Tắt các hiệu ứng trượt, phóng to')}
         checked={reduceMotion}
         onChange={(v) => set({ reduceMotion: v })}
       />
       {theme === 'liquid' && (
         <Toggle
-          label="Giảm độ trong suốt"
-          hint="Khung đặc thay cho kính trong, chữ rõ hơn"
+          label={t('Giảm độ trong suốt')}
+          hint={t('Khung đặc thay cho kính trong, chữ rõ hơn')}
           checked={reduceTransparency}
           onChange={(v) => set({ reduceTransparency: v })}
         />
@@ -206,7 +210,7 @@ export function DisplayControls() {
 export function ShortcutList() {
   return (
     <dl className="space-y-1.5 text-sm">
-      {SHORTCUTS.map(([keys, action]) => (
+      {shortcuts().map(([keys, action]) => (
         <div key={keys} className="flex items-center justify-between gap-3">
           <dt className="text-subdued">{action}</dt>
           <dd>
@@ -224,32 +228,32 @@ export function PlaybackControls() {
   return (
     <>
       <Toggle
-        label="Tự động phát"
-        hint="Hết danh sách thì tự phát tiếp các bài tương tự, nhạc không bị dừng"
+        label={t('Tự động phát')}
+        hint={t('Hết danh sách thì tự phát tiếp các bài tương tự, nhạc không bị dừng')}
         checked={autoplay}
         onChange={(v) => set({ autoplay: v })}
       />
       <Toggle
-        label="Hòa trộn thông minh"
+        label={t('Hòa trộn thông minh')}
         hint={
           canSetVolume
-            ? 'Chọn bài hợp tông, cùng nhịp và hợp gu bạn để phát tiếp; hòa trộn đúng lúc bài hát kết thúc, bỏ qua khoảng lặng.'
-            : 'Chọn bài hợp tông, cùng nhịp và hợp gu bạn để phát tiếp.'
+            ? t('Chọn bài hợp tông, cùng nhịp và hợp gu bạn để phát tiếp; hòa trộn đúng lúc bài hát kết thúc, bỏ qua khoảng lặng.')
+            : t('Chọn bài hợp tông, cùng nhịp và hợp gu bạn để phát tiếp.')
         }
         checked={smartMix}
         onChange={(v) => set({ smartMix: v })}
       />
       {canSetVolume && (
         <Toggle
-          label="Cân bằng âm lượng"
-          hint="Bài thu âm to được giảm bớt cho đều với các bài khác, không phải chỉnh âm lượng mỗi khi đổi bài."
+          label={t('Cân bằng âm lượng')}
+          hint={t('Bài thu âm to được giảm bớt cho đều với các bài khác, không phải chỉnh âm lượng mỗi khi đổi bài.')}
           checked={normalize}
           onChange={(v) => set({ normalize: v })}
         />
       )}
       <Toggle
-        label="Cho phép nội dung nhạy cảm"
-        hint="Tắt để bỏ qua các bài có nhãn E (lời lẽ thô tục, nội dung người lớn)."
+        label={t('Cho phép nội dung nhạy cảm')}
+        hint={t('Tắt để bỏ qua các bài có nhãn E (lời lẽ thô tục, nội dung người lớn).')}
         checked={explicit}
         onChange={(v) => set({ explicit: v })}
       />
@@ -266,27 +270,29 @@ function TransitionSettings() {
   if (!canSetVolume)
     return (
       <div className="mt-4 border-t border-white/[0.06] pt-4">
-        <div className="text-sm font-bold">Chuyển tiếp bài hát</div>
+        <div className="text-sm font-bold">{t('Chuyển tiếp bài hát')}</div>
         <p className="mt-0.5 text-xs leading-snug text-subdued">
-          iPhone và iPad không cho ứng dụng web chỉnh âm lượng từng bài, nên chưa hòa trộn được hai bài. Nhạc vẫn tự chuyển bài như thường.
+          {t(
+            'iPhone và iPad không cho ứng dụng web chỉnh âm lượng từng bài, nên chưa hòa trộn được hai bài. Nhạc vẫn tự chuyển bài như thường.',
+          )}
         </p>
       </div>
     )
   return (
     <div className="mt-4 border-t border-white/[0.06] pt-3">
       <Toggle
-        label="Chuyển tiếp bài hát"
-        hint="Tự động hòa trộn âm thanh giữa hai bài hát để mang lại trải nghiệm nghe nhạc liền mạch."
+        label={t('Chuyển tiếp bài hát')}
+        hint={t('Tự động hòa trộn âm thanh giữa hai bài hát để mang lại trải nghiệm nghe nhạc liền mạch.')}
         checked={crossfadeOn}
         onChange={(v) => set({ crossfadeOn: v })}
       />
       <div className={`px-1 pb-1 transition-opacity ${crossfadeOn ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!crossfadeOn}>
         <div className="mt-1 flex items-center gap-3">
-          <span className="w-9 text-xs font-semibold text-subdued tabular-nums">1 giây</span>
+          <span className="w-9 text-xs font-semibold text-subdued tabular-nums">{t('1 giây')}</span>
           <input
             type="range"
-            aria-label="Thời gian chuyển tiếp"
-            aria-valuetext={`${crossfade} giây`}
+            aria-label={t('Thời gian chuyển tiếp')}
+            aria-valuetext={t('{0} giây', crossfade)}
             min={0}
             max={CROSSFADE_STEPS.length - 1}
             step={1}
@@ -296,11 +302,11 @@ function TransitionSettings() {
             className="range brand flex-1"
             style={{ '--val': `${(step / (CROSSFADE_STEPS.length - 1)) * 100}%` } as CSSProperties}
           />
-          <span className="w-12 text-right text-xs font-semibold text-subdued tabular-nums">12 giây</span>
+          <span className="w-12 text-right text-xs font-semibold text-subdued tabular-nums">{t('12 giây')}</span>
         </div>
         <div className="mt-2 flex items-center justify-between gap-3">
           <span className="text-sm">
-            Hòa trộn trong <b className="text-accent tabular-nums">{crossfade} giây</b>
+            {t('Hòa trộn trong')} <b className="text-accent tabular-nums">{t('{0} giây', crossfade)}</b>
           </span>
           <button
             type="button"
@@ -308,16 +314,16 @@ function TransitionSettings() {
             onClick={() => set({ crossfadeOn: true, crossfade: CROSSFADE_DEFAULT, gapless: true })}
             className="rounded-full px-3 py-1.5 text-xs font-bold text-white/80 ring-1 ring-white/15 transition enabled:hover:bg-white/[0.08] enabled:hover:text-white disabled:opacity-40"
           >
-            Khôi phục mặc định
+            {t('Khôi phục mặc định')}
           </button>
         </div>
       </div>
       <Toggle
-        label="Phát liền mạch (gapless)"
+        label={t('Phát liền mạch (gapless)')}
         hint={
           crossfadeOn
-            ? 'Dùng khi bài quá ngắn để hòa trộn: bài sau vào ngay, không có khoảng lặng.'
-            : 'Bài sau được tải sẵn và vào ngay khi bài trước hết, không có khoảng lặng, không chồng tiếng.'
+            ? t('Dùng khi bài quá ngắn để hòa trộn: bài sau vào ngay, không có khoảng lặng.')
+            : t('Bài sau được tải sẵn và vào ngay khi bài trước hết, không có khoảng lặng, không chồng tiếng.')
         }
         checked={gapless}
         onChange={(v) => set({ gapless: v })}

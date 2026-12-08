@@ -4,6 +4,7 @@ import { useLibrary } from '../store/library'
 import { useTrackStore } from '../store/tracks'
 import type { PlayContext } from '../types'
 import { Cover, LikedCover, LocalCover, PlaylistCover } from './Cover'
+import { t } from '../lib/i18n'
 
 export interface ResolvedContext {
   ctx: PlayContext
@@ -30,7 +31,7 @@ export function useResolveContext() {
           ctx,
           to: `/album/${a.id}`,
           title: a.title,
-          subtitle: `${a.type} • ${albumArtistName(a)}`,
+          subtitle: `${t(a.type)} • ${albumArtistName(a)}`,
           cover: (c) => <Cover spec={a.cover} className={c} />,
           ids: a.trackIds,
         }
@@ -42,10 +43,10 @@ export function useResolveContext() {
           ctx,
           to: `/artist/${a.id}`,
           title: a.name,
-          subtitle: `Nghệ sĩ • ${genreById[a.genre]?.name ?? ''}`,
+          subtitle: t('Nghệ sĩ • {0}', genreById[a.genre]?.name ?? ''),
           round: true,
           cover: (c) => <Cover spec={a.cover} round className={c} />,
-          ids: tracksByArtist(a.id).map((t) => t.id),
+          ids: tracksByArtist(a.id).map((tk) => tk.id),
         }
       }
       case 'playlist': {
@@ -55,17 +56,17 @@ export function useResolveContext() {
           ctx: { ...ctx, name: p.name },
           to: `/playlist/${p.id}`,
           title: p.name,
-          subtitle: `Danh sách phát • ${p.tracks.length} bài hát`,
+          subtitle: t('Danh sách phát • {0} bài hát', p.tracks.length),
           cover: (c) => <PlaylistCover playlist={p} className={c} />,
-          ids: p.tracks.map((t) => t.id),
+          ids: p.tracks.map((tk) => tk.id),
         }
       }
       case 'liked':
         return {
           ctx,
           to: '/collection/tracks',
-          title: 'Bài hát đã thích',
-          subtitle: `Danh sách phát • ${liked.length} bài hát`,
+          title: t('Bài hát đã thích'),
+          subtitle: t('Danh sách phát • {0} bài hát', liked.length),
           cover: (c) => <LikedCover className={c} />,
           ids: liked.map((l) => l.id),
         }
@@ -73,10 +74,10 @@ export function useResolveContext() {
         return {
           ctx,
           to: '/local',
-          title: 'Tệp cục bộ',
-          subtitle: `${local.length} bài hát`,
+          title: t('Tệp cục bộ'),
+          subtitle: t('{0} bài hát', local.length),
           cover: (c) => <LocalCover className={c} />,
-          ids: local.map((t) => t.id),
+          ids: local.map((tk) => tk.id),
         }
       case 'genre': {
         const g = genreById[ctx.id]
@@ -85,9 +86,9 @@ export function useResolveContext() {
           ctx,
           to: `/genre/${g.id}`,
           title: `Mix ${g.name}`,
-          subtitle: `${g.name} • ${tracksByGenre(g.id).length} bài hát`,
+          subtitle: t('{0} • {1} bài hát', g.name, tracksByGenre(g.id).length),
           cover: (c) => <GenreCover genreId={g.id} className={c} />,
-          ids: tracksByGenre(g.id).map((t) => t.id),
+          ids: tracksByGenre(g.id).map((tk) => tk.id),
         }
       }
       default:

@@ -5,6 +5,7 @@ import { songUuid } from '../lib/lyrics'
 import { usePlayer } from '../store/player'
 import { SyncedLyrics, useLyrics } from '../components/LyricsView'
 import { useTrack } from '../store/tracks'
+import { t } from '../lib/i18n'
 
 /** "Lời bài hát": the playing song's lyrics; synced ones follow the song and a line jumps there. */
 export default function LyricsPage() {
@@ -19,22 +20,22 @@ export default function LyricsPage() {
       style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${color} 55%, transparent), transparent 70%)` }}
     >
       {!track ? (
-        <Empty title="Chưa phát bài nào" text="Chọn một bài hát, lời bài hát sẽ hiện ở đây." />
+        <Empty title={t('Chưa phát bài nào')} text={t('Chọn một bài hát, lời bài hát sẽ hiện ở đây.')} />
       ) : (
         <>
           <div className="mb-10">
-            <div className="text-[13px] font-bold tracking-wide text-white/70 uppercase">Lời bài hát</div>
+            <div className="text-[13px] font-bold tracking-wide text-white/70 uppercase">{t('Lời bài hát')}</div>
             <h1 className="mt-1 text-2xl leading-[1.25] font-extrabold tracking-[-0.01em] md:text-3xl">{track.title}</h1>
             <div className="mt-1 text-white/70">{artistNames(track)}</div>
           </div>
           {!current ? (
-            songUuid(track) && <div className="text-white/60">Đang tải lời bài hát…</div>
+            songUuid(track) && <div className="text-white/60">{t('Đang tải lời bài hát…')}</div>
           ) : current.error ? (
-            <Empty title="Không tải được lời bài hát" text="Kiểm tra kết nối mạng rồi thử lại." />
+            <Empty title={t('Không tải được lời bài hát')} text={t('Kiểm tra kết nối mạng rồi thử lại.')} />
           ) : !current.lyrics || !current.lyrics.lines.length ? (
             <Empty
-              title="Bài hát này chưa có lời"
-              text={track.local ? 'Bài từ máy bạn không có lời trong Spotifree.' : 'Lời bài hát sẽ được cập nhật sau…'}
+              title={t('Bài hát này chưa có lời')}
+              text={track.local ? t('Bài từ máy bạn không có lời trong Spotifree.') : t('Lời bài hát sẽ được cập nhật sau…')}
             />
           ) : current.lyrics.synced ? (
             <SyncedLyrics lyrics={current.lyrics} />

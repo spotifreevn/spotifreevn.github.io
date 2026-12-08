@@ -2,6 +2,7 @@ import { Heart, Pause, Play } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 import { useLibrary } from '../store/library'
 import { toast } from '../store/ui'
+import { t } from '../lib/i18n'
 
 export function PlayButton({
   playing,
@@ -18,7 +19,7 @@ export function PlayButton({
   const icon = { sm: 18, md: 22, lg: 26 }[size]
   return (
     <button
-      aria-label={playing ? 'Tạm dừng' : 'Phát'}
+      aria-label={playing ? t('Tạm dừng') : t('Phát')}
       onClick={(e: MouseEvent) => {
         e.preventDefault()
         e.stopPropagation()
@@ -36,11 +37,11 @@ export function LikeButton({ trackId, size = 16, hideUntilHover = false }: { tra
   const toggleLike = useLibrary((s) => s.toggleLike)
   return (
     <button
-      aria-label={liked ? 'Xóa khỏi Bài hát đã thích' : 'Lưu vào Bài hát đã thích'}
+      aria-label={liked ? t('Xóa khỏi Bài hát đã thích') : t('Lưu vào Bài hát đã thích')}
       onClick={(e) => {
         e.stopPropagation()
         const now = toggleLike(trackId)
-        toast(now ? 'Đã thêm vào Bài hát đã thích' : 'Đã xóa khỏi Bài hát đã thích')
+        toast(now ? t('Đã thêm vào Bài hát đã thích') : t('Đã xóa khỏi Bài hát đã thích'))
       }}
       className={`transition hover:scale-105 ${
         liked ? 'text-accent' : `text-subdued hover:text-white ${hideUntilHover ? 'opacity-0 group-hover:opacity-100' : ''}`

@@ -8,6 +8,7 @@ import { TrackList } from '../components/TrackList'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { getTrack, useTrackStore } from '../store/tracks'
+import { t } from '../lib/i18n'
 
 const COLOR = '#1b5e50'
 
@@ -30,14 +31,14 @@ export default function Liked() {
     <div className="pb-10">
       <PageHeader
         color={COLOR}
-        kind="Danh sách phát"
-        title="Bài hát đã thích"
+        kind={t('Danh sách phát')}
+        title={t('Bài hát đã thích')}
         cover={<LikedCover className="h-full w-full" />}
         meta={
           <>
-            <span className="font-bold text-white">Bạn</span>
+            <span className="font-bold text-white">{t('Bạn')}</span>
             <Dot />
-            <span>{rows.length} bài hát</span>
+            <span>{t('{0} bài hát', rows.length)}</span>
           </>
         }
       />
@@ -56,13 +57,13 @@ export default function Liked() {
         )}
       </ActionBar>
       {rows.length > 0 ? (
-        <TrackList rows={rows} context={LIKED_CONTEXT} showAddedAt defaultOrder="Thứ tự đã thích" />
+        <TrackList rows={rows} context={LIKED_CONTEXT} showAddedAt defaultOrder={t('Thứ tự đã thích')} />
       ) : (
         <div className="mt-6 flex flex-col items-center text-center">
-          <h2 className="text-3xl font-bold">Bài hát bạn thích sẽ xuất hiện ở đây</h2>
-          <p className="mt-3 text-subdued">Lưu bài hát bằng cách nhấn vào biểu tượng trái tim.</p>
+          <h2 className="text-3xl font-bold">{t('Bài hát bạn thích sẽ xuất hiện ở đây')}</h2>
+          <p className="mt-3 text-subdued">{t('Lưu bài hát bằng cách nhấn vào biểu tượng trái tim.')}</p>
           <Link to="/search" className="mt-8 rounded-full bg-white px-8 py-3 font-bold text-black transition hover:scale-105">
-            Tìm bài hát
+            {t('Tìm bài hát')}
           </Link>
         </div>
       )}

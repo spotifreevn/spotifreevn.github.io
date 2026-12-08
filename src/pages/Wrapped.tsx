@@ -12,6 +12,7 @@ import { useAuth } from '../store/auth'
 import { useContextState, usePlayer } from '../store/player'
 import { getTrack } from '../store/tracks'
 import { useHeaderColor } from '../store/ui'
+import { locale, t } from '../lib/i18n'
 
 interface Review {
   year: number
@@ -48,8 +49,8 @@ export default function WrappedPage() {
           year,
           review: null,
           error: /schema cache|does not exist|function/i.test(error.message)
-            ? 'Tổng kết năm chưa dùng được: quản trị viên cần chạy supabase/features.sql.'
-            : 'Không tải được tổng kết. Kiểm tra kết nối mạng rồi thử lại.',
+            ? t('Tổng kết năm chưa dùng được: quản trị viên cần chạy supabase/features.sql.')
+            : t('Không tải được tổng kết. Kiểm tra kết nối mạng rồi thử lại.'),
         })
       setState({ year, review: data as Review })
     })
@@ -63,7 +64,7 @@ export default function WrappedPage() {
     () => (review?.top_songs ?? []).flatMap((s) => (getTrack(`db-${s.song_id}`) ? [{ ...s, track: getTrack(`db-${s.song_id}`)! }] : [])),
     [review],
   )
-  const context = { type: 'wrapped' as const, id: String(year), name: `Top bài hát ${year} của bạn` }
+  const context = { type: 'wrapped' as const, id: String(year), name: t('Top bài hát {0} của bạn', year) }
   const { playing } = useContextState('wrapped', String(year))
 
   if (ready && !user) return <Navigate to="/login" state={{ from: pathname }} replace />
@@ -84,11 +85,11 @@ export default function WrappedPage() {
         }}
       >
         <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 text-[11px] font-bold tracking-[0.16em] uppercase">
-          <Sparkles size={13} /> Tổng kết năm
+          <Sparkles size={13} /> {t('Tổng kết năm')}
         </span>
-        <h1 className="mt-3 text-5xl leading-[1.25] font-black tracking-[-0.01em] md:text-7xl">Năm {year} của bạn</h1>
+        <h1 className="mt-3 text-5xl leading-[1.25] font-black tracking-[-0.01em] md:text-7xl">{t('Năm {0} của bạn', year)}</h1>
         <p className="mt-2 max-w-xl text-white/80">
-          Những gì bạn đã nghe trên Spotifree. Chỉ mình bạn xem được; không tính lúc bạn bật Nghe riêng tư.
+          {t('Những gì bạn đã nghe trên Spotifree. Chỉ mình bạn xem được; không tính lúc bạn bật Nghe riêng tư.')}
         </p>
         {years.length > 1 && (
           <div className="mt-5 flex flex-wrap gap-2">
@@ -107,27 +108,27 @@ export default function WrappedPage() {
       </header>
 
       {!state || state.year !== year ? (
-        <p className="px-4 text-subdued md:px-7">Đang tải…</p>
+        <p className="px-4 text-subdued md:px-7">{t('Đang tải…')}</p>
       ) : state.error ? (
         <p className="px-4 text-subdued md:px-7">{state.error}</p>
       ) : !review || !review.seconds ? (
         <div className="px-4 md:px-7">
-          <h2 className="text-xl leading-[1.25] font-bold">Chưa có gì để tổng kết</h2>
+          <h2 className="text-xl leading-[1.25] font-bold">{t('Chưa có gì để tổng kết')}</h2>
           <p className="mt-2 max-w-xl text-subdued">
-            Hãy nghe nhạc trên Spotifree khi đã đăng nhập: thời gian nghe, bài hát và nghệ sĩ bạn nghe nhiều nhất sẽ hiện ở đây.
+            {t('Hãy nghe nhạc trên Spotifree khi đã đăng nhập: thời gian nghe, bài hát và nghệ sĩ bạn nghe nhiều nhất sẽ hiện ở đây.')}
           </p>
         </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 px-4 md:grid-cols-4 md:px-7">
-            <Stat value={formatPlays(minutes(review.seconds))} label="phút nghe nhạc" />
-            <Stat value={formatPlays(review.plays)} label="lượt nghe" />
-            <Stat value={formatPlays(review.songs)} label="bài hát khác nhau" />
-            <Stat value={formatPlays(review.artists)} label="nghệ sĩ" />
+            <Stat value={formatPlays(minutes(review.seconds))} label={t('phút nghe nhạc')} />
+            <Stat value={formatPlays(review.plays)} label={t('lượt nghe')} />
+            <Stat value={formatPlays(review.songs)} label={t('bài hát khác nhau')} />
+            <Stat value={formatPlays(review.artists)} label={t('nghệ sĩ')} />
           </div>
           {review.top_genre && genreById[review.top_genre] && (
             <p className="mt-6 px-4 text-lg md:px-7">
-              Thể loại bạn nghe nhiều nhất: <b className="text-accent">{genreById[review.top_genre].name}</b>
+              {t('Thể loại bạn nghe nhiều nhất:')} <b className="text-accent">{genreById[review.top_genre].name}</b>
             </p>
           )}
           {topTracks.length > 0 && (
@@ -137,29 +138,31 @@ export default function WrappedPage() {
                   playing={playing}
                   onClick={() =>
                     usePlayer.getState().playContextOrToggle(
-                      topTracks.map((t) => t.track.id),
+                      topTracks.map((tk) => tk.track.id),
                       context,
                     )
                   }
                 />
-                <h2 className="text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em]">Bài hát bạn nghe nhiều nhất</h2>
+                <h2 className="text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em]">{t('Bài hát bạn nghe nhiều nhất')}</h2>
               </div>
-              <TrackList rows={topTracks.map((t) => ({ track: t.track }))} context={context} sortable={false} />
+              <TrackList rows={topTracks.map((tk) => ({ track: tk.track }))} context={context} sortable={false} />
             </section>
           )}
           {artistItems.length > 0 && (
             <div className="mt-8">
-              <Shelf title="Nghệ sĩ bạn nghe nhiều nhất">
+              <Shelf title={t('Nghệ sĩ bạn nghe nhiều nhất')}>
                 {artistItems.map(({ item, minutes: m }) => (
-                  <ContextCard key={item.ctx.id} item={item} subtitle={`${formatPlays(m)} phút`} />
+                  <ContextCard key={item.ctx.id} item={item} subtitle={t('{0} phút', formatPlays(m))} />
                 ))}
               </Shelf>
             </div>
           )}
           {review.since && (
             <p className="mt-6 px-4 text-sm text-subdued md:px-7">
-              Tính từ {new Date(review.since).toLocaleDateString('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' })}, ngày
-              Spotifree bắt đầu ghi lại việc nghe nhạc của bạn.
+              {t(
+                'Tính từ {0}, ngày Spotifree bắt đầu ghi lại việc nghe nhạc của bạn.',
+                new Date(review.since).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }),
+              )}
             </p>
           )}
         </>

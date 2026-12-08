@@ -39,6 +39,7 @@ import { currentDuration, currentTime, usePlayer } from './store/player'
 import { FullscreenView } from './components/PlayerViews'
 import { useUi } from './store/ui'
 import { WelcomeNotice } from './components/WelcomeNotice'
+import { t } from './lib/i18n'
 
 // Loaded only when /admin is opened, so listeners never download it.
 const AdminPage = lazy(() => import('./pages/Admin'))
@@ -102,7 +103,7 @@ export default function App() {
   return (
     <div className="relative isolate flex h-full flex-col pt-[env(safe-area-inset-top)] md:gap-3 md:p-3">
       <a href="#main" className="skip-link">
-        Bỏ qua tới nội dung chính
+        {t('Bỏ qua tới nội dung chính')}
       </a>
       <Aurora />
       {isElectron && <TitleBar />}
@@ -113,7 +114,7 @@ export default function App() {
           <main
             id="main"
             tabIndex={-1}
-            aria-label="Nội dung chính"
+            aria-label={t('Nội dung chính')}
             ref={mainRef}
             onScroll={(e) => {
               const scrolled = e.currentTarget.scrollTop > 40

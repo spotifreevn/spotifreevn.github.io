@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { useAuth } from '../store/auth'
 import { usePlayer, useProgress } from '../store/player'
 import { supabase } from './supabase'
+import { locale } from './i18n'
 
 /**
  * Play counts ("lượt nghe") for uploaded songs, like Spotify: a play counts
@@ -14,11 +15,11 @@ import { supabase } from './supabase'
 export const usePlaysAdded = create<Record<string, number>>()(() => ({}))
 
 /** "63.836.761" */
-export const formatPlays = (n: number) => n.toLocaleString('vi-VN')
+export const formatPlays = (n: number) => n.toLocaleString(locale())
 
 /** "719,5 N", "1,2 Tr": short numbers like Spotify's header. */
 export const formatCompact = (n: number) =>
-  n < 10000 ? formatPlays(n) : new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+  n < 10000 ? formatPlays(n) : new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 

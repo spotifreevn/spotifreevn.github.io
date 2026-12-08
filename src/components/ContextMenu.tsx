@@ -2,6 +2,7 @@ import { ArrowLeft, Check, ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useIsMobile } from '../lib/platform'
+import { t } from '../lib/i18n'
 
 export type MenuItem =
   | {
@@ -84,7 +85,7 @@ export function ContextMenu({
         ref={ref}
         data-context-menu
         role="menu"
-        aria-label={title ?? 'Tùy chọn'}
+        aria-label={title ?? t('Tùy chọn')}
         style={mobile ? undefined : pos}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => moveFocus(e, ref.current)}
@@ -97,7 +98,7 @@ export function ContextMenu({
         {mobile && (title || sheet) && (
           <div className="flex items-center gap-2 px-3 pt-2 pb-3 font-bold">
             {sheet && (
-              <button aria-label="Quay lại" onClick={() => setSheet(null)} className="-ml-1 rounded-full p-1.5 hover:bg-white/10">
+              <button aria-label={t('Quay lại')} onClick={() => setSheet(null)} className="-ml-1 rounded-full p-1.5 hover:bg-white/10">
                 <ArrowLeft size={20} />
               </button>
             )}

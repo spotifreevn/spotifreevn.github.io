@@ -1,6 +1,7 @@
 import { RefreshCw, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isElectron, isNativeApp } from '../lib/platform'
+import { t } from '../lib/i18n'
 
 /**
  * Spotifree is one page that keeps running the code it opened with, so a tab left
@@ -73,20 +74,20 @@ export function UpdateBanner() {
         <RefreshCw size={17} />
       </span>
       <span className="min-w-0 flex-1 text-sm leading-snug">
-        <b className="block">Spotifree vừa có bản mới</b>
-        <span className="text-subdued">Tải lại trang để dùng ngay.</span>
+        <b className="block">{t('Spotifree vừa có bản mới')}</b>
+        <span className="text-subdued">{t('Tải lại trang để dùng ngay.')}</span>
       </span>
       <button
         type="button"
         onClick={() => location.reload()}
         className="bg-brand shrink-0 rounded-full px-4 py-2 text-sm font-bold text-on-accent transition hover:brightness-110"
       >
-        Tải lại
+        {t('Tải lại')}
       </button>
       <button
         type="button"
-        aria-label="Để sau"
-        title="Để sau"
+        aria-label={t('Để sau')}
+        title={t('Để sau')}
         onClick={() => setHidden(true)}
         className="shrink-0 rounded-full p-1.5 text-subdued transition hover:bg-white/10 hover:text-white"
       >

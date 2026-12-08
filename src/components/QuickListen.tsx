@@ -15,6 +15,7 @@ import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { pageLink, shareLink } from './LibraryMenu'
 import { Equalizer } from './TrackList'
+import { t } from '../lib/i18n'
 
 /** Seconds of each song played while browsing. */
 const SNIPPET = 15
@@ -25,7 +26,7 @@ const SNIPPET = 15
  */
 export function QuickListenButton({ tracks, context, title }: { tracks: Track[]; context: PlayContext; title: string }) {
   const [open, setOpen] = useState(false)
-  const playable = tracks.filter((t) => t.src)
+  const playable = tracks.filter((tk) => tk.src)
   if (playable.length < 2) return null
   return (
     <>
@@ -34,15 +35,15 @@ export function QuickListenButton({ tracks, context, title }: { tracks: Track[];
           if (supabase && !useAuth.getState().user) return askToSignUp()
           setOpen(true)
         }}
-        title={`Lướt nghe: ${SNIPPET} giây đoạn hay nhất của từng bài`}
-        aria-label="Lướt nghe"
+        title={t('Lướt nghe: {0} giây đoạn hay nhất của từng bài', SNIPPET)}
+        aria-label={t('Lướt nghe')}
         // Narrow phones: only the round icon, so the row of actions fits.
         className="group flex h-10 shrink-0 items-center gap-2 rounded-full bg-white/[0.08] pr-1.5 pl-1.5 min-[440px]:pr-4 text-sm font-bold ring-1 ring-white/10 transition hover:scale-[1.03] hover:bg-white/[0.14]"
       >
         <span className="bg-brand flex h-7 w-7 items-center justify-center rounded-full text-on-accent">
           <AudioLines size={15} strokeWidth={2.5} />
         </span>
-        <span className="hidden min-[440px]:inline">Lướt nghe</span>
+        <span className="hidden min-[440px]:inline">{t('Lướt nghe')}</span>
       </button>
       {open && <QuickListen tracks={playable} context={context} title={title} onClose={() => setOpen(false)} />}
     </>
@@ -169,7 +170,7 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
   const playFull = () => {
     audioRef.current?.pause()
     usePlayer.getState().playContext(
-      tracks.map((t) => t.id),
+      tracks.map((tk) => tk.id),
       index,
       context,
     )
@@ -184,7 +185,7 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Lướt nghe ${title}`}
+      aria-label={t('Lướt nghe {0}', title)}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-md md:p-6"
       style={{ animation: 'backdrop-in .2s ease-out' }}
       onClick={(e) => e.target === e.currentTarget && close()}
@@ -233,21 +234,22 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-bold tracking-[0.16em] text-white/60 uppercase">
-              Lướt nghe<span className="hidden sm:inline"> • {SNIPPET} giây mỗi bài</span>
+              {t('Lướt nghe')}
+              <span className="hidden sm:inline"> {t('• {0} giây mỗi bài', SNIPPET)}</span>
             </div>
             <div className="truncate font-extrabold">{title}</div>
           </div>
           <button
-            aria-label={muted ? 'Bật tiếng' : 'Tắt tiếng'}
-            title={muted ? 'Bật tiếng (M)' : 'Tắt tiếng (M)'}
+            aria-label={muted ? t('Bật tiếng') : t('Tắt tiếng')}
+            title={muted ? t('Bật tiếng (M)') : t('Tắt tiếng (M)')}
             onClick={() => setMuted(!muted)}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.08] transition hover:bg-white/[0.16]"
           >
             {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
           </button>
           <button
-            aria-label="Đóng"
-            title="Đóng (Esc)"
+            aria-label={t('Đóng')}
+            title={t('Đóng (Esc)')}
             onClick={() => close()}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.08] transition hover:bg-white/[0.16]"
           >
@@ -262,10 +264,10 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
             className="scroll-area relative min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain"
             style={{ scrollbarWidth: 'none' }}
           >
-            {tracks.map((t, i) => (
-              <section key={t.id} data-i={i} className="flex h-full snap-start items-center px-5 md:px-10" aria-current={i === index}>
+            {tracks.map((tk, i) => (
+              <section key={tk.id} data-i={i} className="flex h-full snap-start items-center px-5 md:px-10" aria-current={i === index}>
                 <Card
-                  track={t}
+                  track={tk}
                   n={i + 1}
                   total={tracks.length}
                   active={i === index}
@@ -285,26 +287,26 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
           </div>
 
           {/* Mini-map: every song as a dot; jump straight to one. */}
-          <nav aria-label="Các bài" className="hidden w-14 shrink-0 flex-col items-center justify-center gap-1.5 md:flex">
+          <nav aria-label={t('Các bài')} className="hidden w-14 shrink-0 flex-col items-center justify-center gap-1.5 md:flex">
             <button
-              aria-label="Bài trước"
+              aria-label={t('Bài trước')}
               onClick={() => go(index - 1)}
               disabled={index === 0}
               className="mb-2 rounded-full p-1.5 text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-25"
             >
               <ChevronUp size={20} />
             </button>
-            {tracks.map((t, i) => (
+            {tracks.map((tk, i) => (
               <button
-                key={t.id}
+                key={tk.id}
                 onClick={() => go(i)}
-                aria-label={`${i + 1}. ${t.title}`}
-                title={t.title}
+                aria-label={`${i + 1}. ${tk.title}`}
+                title={tk.title}
                 className={`rounded-full transition-all ${i === index ? 'bg-brand h-6 w-1.5' : 'h-1.5 w-1.5 bg-white/30 hover:bg-white/70'}`}
               />
             ))}
             <button
-              aria-label="Bài sau"
+              aria-label={t('Bài sau')}
               onClick={() => go(index + 1)}
               disabled={index === tracks.length - 1}
               className="mt-2 rounded-full p-1.5 text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-25"
@@ -321,7 +323,7 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
           >
             <Cover spec={next.cover} className="h-8 w-8 rounded-full" />
             <span className="min-w-0 truncate">
-              <span className="font-semibold text-black/55">Tiếp: </span>
+              <span className="font-semibold text-black/55">{t('Tiếp:')} </span>
               {next.title}
             </span>
             <ChevronDown size={18} className="shrink-0" />
@@ -330,13 +332,13 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
 
         {finished && (
           <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-6 pt-16 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center">
-            <div className="text-lg font-extrabold">Bạn đã lướt hết {tracks.length} bài</div>
+            <div className="text-lg font-extrabold">{t('Bạn đã lướt hết {0} bài', tracks.length)}</div>
             <div className="flex flex-wrap justify-center gap-2">
               <button
                 onClick={() => {
                   audioRef.current?.pause()
                   usePlayer.getState().playContext(
-                    tracks.map((t) => t.id),
+                    tracks.map((tk) => tk.id),
                     0,
                     context,
                   )
@@ -344,13 +346,13 @@ function QuickListen({ tracks, context, title, onClose }: { tracks: Track[]; con
                 }}
                 className="bg-brand flex h-11 items-center gap-2 rounded-full px-6 font-extrabold text-on-accent transition hover:scale-[1.03]"
               >
-                <Play size={17} fill="currentColor" /> Phát toàn bộ
+                <Play size={17} fill="currentColor" /> {t('Phát toàn bộ')}
               </button>
               <button
                 onClick={() => go(0)}
                 className="flex h-11 items-center gap-2 rounded-full bg-white/10 px-5 font-bold ring-1 ring-white/15 transition hover:bg-white/[0.16]"
               >
-                <RotateCcw size={16} /> Lướt lại từ đầu
+                <RotateCcw size={16} /> {t('Lướt lại từ đầu')}
               </button>
             </div>
           </div>
@@ -391,7 +393,7 @@ function Card({
       {/* Artwork with a record sliding out behind it, spinning while the song plays. */}
       <button
         onClick={onToggle}
-        aria-label={playing ? 'Tạm dừng' : `Nghe thử ${track.title}`}
+        aria-label={playing ? t('Tạm dừng') : t('Nghe thử {0}', track.title)}
         className="group relative order-1 mx-auto aspect-square w-[min(62vw,40vh)] md:order-2 md:mr-24 md:w-[min(340px,44vh)]"
       >
         <span
@@ -414,7 +416,7 @@ function Card({
       <div className="order-2 min-w-0 text-center md:order-1 md:text-left">
         <div className="flex items-center justify-center gap-2 text-xs font-bold tracking-[0.18em] text-white/55 uppercase md:justify-start">
           {playing && <Equalizer />}
-          Bài {n} / {total}
+          {t('Bài {0} / {1}', n, total)}
         </div>
         <h2 className="mt-2 text-[clamp(1.9rem,4.6vw,3.6rem)] leading-[1.3] font-black tracking-[-0.01em] break-words">{track.title}</h2>
         <div className="mt-2 text-lg text-white/75">
@@ -450,26 +452,26 @@ function Card({
             tabIndex={active ? 0 : -1}
             className="bg-brand flex h-11 items-center gap-2 rounded-full px-5 text-sm font-extrabold text-on-accent shadow-[0_10px_26px_-10px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] transition hover:scale-[1.03]"
           >
-            <Play size={16} fill="currentColor" /> Nghe cả bài
+            <Play size={16} fill="currentColor" /> {t('Nghe cả bài')}
           </button>
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] ring-1 ring-white/10 [&>button]:opacity-100">
             <LikeButton trackId={track.id} size={19} />
           </span>
           <button
-            aria-label="Thêm vào hàng đợi"
-            title="Thêm vào hàng đợi"
+            aria-label={t('Thêm vào hàng đợi')}
+            title={t('Thêm vào hàng đợi')}
             tabIndex={active ? 0 : -1}
             onClick={() => {
               usePlayer.getState().addToQueue(track.id)
-              toast(`Đã thêm “${track.title}” vào hàng đợi`)
+              toast(t('Đã thêm “{0}” vào hàng đợi', track.title))
             }}
             className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] ring-1 ring-white/10 transition hover:bg-white/[0.16]"
           >
             <ListPlus size={19} />
           </button>
           <button
-            aria-label="Chia sẻ"
-            title="Chia sẻ bài hát"
+            aria-label={t('Chia sẻ')}
+            title={t('Chia sẻ bài hát')}
             tabIndex={active ? 0 : -1}
             onClick={() =>
               void shareLink(

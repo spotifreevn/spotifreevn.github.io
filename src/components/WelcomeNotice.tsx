@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { LogoMark } from './Logo'
+import { LanguageFlags } from './LanguagePicker'
+import { t } from '../lib/i18n'
 
 const KEY = 'spotifree-notice'
 
@@ -53,30 +55,36 @@ export function WelcomeNotice() {
 
         {/* The text scrolls on small screens; the buttons stay in view. */}
         <div className="scroll-area relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 sm:px-7 sm:pt-7">
-          <LogoMark className="h-12 w-12" />
+          <div className="flex items-start justify-between gap-3">
+            <LogoMark className="h-12 w-12" />
+            <LanguageFlags />
+          </div>
           <h2 id="notice-title" className="mt-4 text-[26px] leading-tight font-black tracking-[-0.01em]">
-            Chào mừng đến với Spotifree
+            {t('Chào mừng đến với Spotifree')}
           </h2>
           <p className="mt-2 text-[15px] leading-relaxed text-white/75">
-            Một dự án nghe nhạc <b className="text-white">miễn phí, phi lợi nhuận</b>, làm vì yêu âm nhạc Việt. Trước khi nghe, bạn đọc qua
-            đôi điều nhé.
+            {t('Một dự án nghe nhạc')} <b className="text-white">{t('miễn phí, phi lợi nhuận')}</b>
+            {t(', làm vì yêu âm nhạc Việt. Trước khi nghe, bạn đọc qua đôi điều nhé.')}
           </p>
 
           <ul className="mt-5 space-y-3">
-            <Point icon={<HeartHandshake size={18} />} title="Hoàn toàn phi lợi nhuận">
-              Không thu phí, không gói trả phí, không bán dữ liệu. Spotifree không kiếm tiền từ bất kỳ bài hát nào.
+            <Point icon={<HeartHandshake size={18} />} title={t('Hoàn toàn phi lợi nhuận')}>
+              {t('Không thu phí, không gói trả phí, không bán dữ liệu. Spotifree không kiếm tiền từ bất kỳ bài hát nào.')}
             </Point>
-            <Point icon={<MonitorSmartphone size={18} />} title="Nghe ở mọi nơi">
-              Nghe trên web hoặc cài app cho Windows. Bản web chạy tốt trên máy tính, laptop, máy tính bảng, điện thoại và cả màn hình phụ.
+            <Point icon={<MonitorSmartphone size={18} />} title={t('Nghe ở mọi nơi')}>
+              {t(
+                'Nghe trên web hoặc cài app cho Windows. Bản web chạy tốt trên máy tính, laptop, máy tính bảng, điện thoại và cả màn hình phụ.',
+              )}
             </Point>
-            <Point icon={<ListMusic size={18} />} title="Thư viện của riêng bạn">
-              Thích bài hát, tạo danh sách phát, theo dõi nghệ sĩ và trộn gu nghe nhạc cùng bạn bè với Giai điệu chung.
+            <Point icon={<ListMusic size={18} />} title={t('Thư viện của riêng bạn')}>
+              {t('Thích bài hát, tạo danh sách phát, theo dõi nghệ sĩ và trộn gu nghe nhạc cùng bạn bè với Giai điệu chung.')}
             </Point>
           </ul>
 
           <p className="mt-5 text-xs leading-relaxed text-white/45">
-            Spotifree là dự án độc lập, không liên kết với Spotify hay bất kỳ nền tảng âm nhạc nào. Hãy ủng hộ nghệ sĩ bạn yêu thích bằng
-            cách nghe và mua nhạc trên các kênh chính thức.
+            {t(
+              'Spotifree là dự án độc lập, không liên kết với Spotify hay bất kỳ nền tảng âm nhạc nào. Hãy ủng hộ nghệ sĩ bạn yêu thích bằng cách nghe và mua nhạc trên các kênh chính thức.',
+            )}
           </p>
         </div>
 
@@ -86,14 +94,14 @@ export function WelcomeNotice() {
             onClick={close}
             className="flex h-12 items-center justify-center rounded-full px-5 text-[15px] font-bold text-white/85 ring-1 ring-white/15 transition hover:bg-white/[0.06] hover:text-white"
           >
-            Bản quyền & gỡ bỏ
+            {t('Bản quyền & gỡ bỏ')}
           </Link>
           <button
             ref={okRef}
             onClick={close}
             className="bg-brand flex h-12 shrink-0 items-center sm:flex-1 justify-center rounded-full px-5 text-[15px] font-bold text-on-accent shadow-glow transition hover:brightness-110"
           >
-            Tôi đã hiểu
+            {t('Tôi đã hiểu')}
           </button>
         </div>
       </div>

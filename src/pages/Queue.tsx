@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { artistNames } from '../components/ArtistLinks'
 import { Pause, Play, X } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -22,31 +23,28 @@ export default function Queue() {
 
   return (
     <div className="px-6 pt-20 pb-10">
-      <h1 className="mb-8 text-2xl font-bold">Danh sách chờ</h1>
+      <h1 className="mb-8 text-2xl font-bold">{t('Danh sách chờ')}</h1>
 
       {!currentId ? (
         <div className="mt-20 text-center">
-          <h2 className="text-2xl font-bold">Thêm vào danh sách chờ</h2>
-          <p className="mt-2 text-subdued">Nhấn "Thêm vào hàng đợi" từ menu của bài hát để xem ở đây.</p>
-          <Link
-            to="/search"
-            className="mt-6 inline-block rounded-full bg-white px-8 py-3 font-bold text-black hover:scale-105"
-          >
-            Tìm nội dung để phát
+          <h2 className="text-2xl font-bold">{t('Thêm vào danh sách chờ')}</h2>
+          <p className="mt-2 text-subdued">{t('Nhấn "Thêm vào hàng đợi" từ menu của bài hát để xem ở đây.')}</p>
+          <Link to="/search" className="mt-6 inline-block rounded-full bg-white px-8 py-3 font-bold text-black hover:scale-105">
+            {t('Tìm nội dung để phát')}
           </Link>
         </div>
       ) : (
         <>
-          <Section title="Đang phát">
+          <Section title={t('Đang phát')}>
             <QueueRow id={currentId} n={1} current />
           </Section>
 
           {userQueue.length > 0 && (
             <Section
-              title="Tiếp theo trong danh sách chờ"
+              title={t('Tiếp theo trong danh sách chờ')}
               action={
                 <button onClick={clearUserQueue} className="text-sm font-bold text-subdued hover:text-white">
-                  Xóa danh sách chờ
+                  {t('Xóa danh sách chờ')}
                 </button>
               }
             >
@@ -63,7 +61,7 @@ export default function Queue() {
           )}
 
           {upcoming.length > 0 && (
-            <Section title={`Tiếp theo từ: ${context?.name ?? ''}`}>
+            <Section title={t('Tiếp theo từ: {0}', context?.name ?? '')}>
               {upcoming.map(({ id, queueIndex }, i) => (
                 <QueueRow key={`${queueIndex}-${id}`} id={id} n={userQueue.length + i + 2} onPlay={() => jumpTo(queueIndex)} />
               ))}
@@ -100,11 +98,11 @@ function QueueRow({
   onPlay?: () => void
   onRemove?: () => void
 }) {
-  const t = useTrack(id)
+  const tk = useTrack(id)
   const duration = useDuration(id)
   const isPlaying = useProgress((s) => s.isPlaying)
   const toggle = usePlayer((s) => s.toggle)
-  if (!t) return null
+  if (!tk) return null
   const play = current ? toggle : onPlay
 
   return (
@@ -114,24 +112,24 @@ function QueueRow({
     >
       <div className="flex justify-end text-subdued tabular-nums">
         <span className="group-hover:hidden">{current && isPlaying ? <Equalizer /> : n}</span>
-        <button className="hidden text-white group-hover:block" onClick={play} aria-label="Phát">
+        <button className="hidden text-white group-hover:block" onClick={play} aria-label={t('Phát')}>
           {current && isPlaying ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </button>
       </div>
       <div className="flex min-w-0 items-center gap-3">
-        <Cover spec={t.cover} className="h-10 w-10" />
+        <Cover spec={tk.cover} className="h-10 w-10" />
         <div className="min-w-0">
-          <div className={`truncate ${current ? 'text-accent' : ''}`}>{t.title}</div>
-          <div className="truncate text-sm text-subdued">{artistNames(t)}</div>
+          <div className={`truncate ${current ? 'text-accent' : ''}`}>{tk.title}</div>
+          <div className="truncate text-sm text-subdued">{artistNames(tk)}</div>
         </div>
       </div>
-      <div className="truncate text-sm text-subdued">{t.albumTitle ?? (t.local ? 'Tệp cục bộ' : '')}</div>
+      <div className="truncate text-sm text-subdued">{tk.albumTitle ?? (tk.local ? t('Tệp cục bộ') : '')}</div>
       <div className="flex items-center justify-end gap-3 text-sm text-subdued tabular-nums">
         {formatTime(duration)}
         {onRemove && (
           <button
             onClick={onRemove}
-            aria-label="Xóa khỏi danh sách chờ"
+            aria-label={t('Xóa khỏi danh sách chờ')}
             className="opacity-0 group-hover:opacity-100 hover:text-white"
           >
             <X size={16} />

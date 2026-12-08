@@ -17,6 +17,7 @@ import { useContextState, usePlayer } from '../store/player'
 import { useTracks } from '../store/tracks'
 import { toast } from '../store/ui'
 import NotFound from './NotFound'
+import { t } from '../lib/i18n'
 
 export default function AlbumPage() {
   const { id = '' } = useParams()
@@ -30,9 +31,9 @@ export default function AlbumPage() {
 
   if (!album) return <NotFound />
   const artist = artistById[album.artistId]
-  const total = tracks.reduce((sum, t) => sum + (t.duration ?? 0), 0)
+  const total = tracks.reduce((sum, tk) => sum + (tk.duration ?? 0), 0)
   const context = { type: 'album' as const, id, name: album.title }
-  const licenses = [...new Set(tracks.map((t) => t.license).filter(Boolean))]
+  const licenses = [...new Set(tracks.map((tk) => tk.license).filter(Boolean))]
 
   const toItems = (list: (typeof album)[]) =>
     list.map((a) => resolve({ type: 'album', id: a.id, name: a.title })).filter((x): x is ResolvedContext => !!x)
@@ -50,7 +51,7 @@ export default function AlbumPage() {
         color={color}
         backdrop={album.cover.image}
         hero={album.cover.image}
-        kind={album.type}
+        kind={t(album.type)}
         title={album.title}
         cover={<Cover spec={album.cover} eager className="h-full w-full rounded-none" />}
         meta={
@@ -64,18 +65,16 @@ export default function AlbumPage() {
               {genreById[album.genre]?.name}
             </Link>
             <Dot />
-            <span>
-              {tracks.length} bài hát{total > 0 && `, ${formatTotal(total)}`}
-            </span>
+            <span>{t('{0} bài hát{1}', tracks.length, total > 0 ? `, ${formatTotal(total)}` : '')}</span>
           </>
         }
       />
       <ActionBar color={color}>
         <PlayButton size="lg" playing={playing} onClick={() => usePlayer.getState().playContextOrToggle(album.trackIds, context)} />
         <GlassIconButton
-          label={saved ? 'Xóa khỏi Thư viện' : 'Lưu vào Thư viện'}
+          label={saved ? t('Xóa khỏi Thư viện') : t('Lưu vào Thư viện')}
           active={saved}
-          onClick={() => toast(useLibrary.getState().toggleSaveAlbum(id) ? 'Đã lưu vào Thư viện' : 'Đã xóa khỏi Thư viện')}
+          onClick={() => toast(useLibrary.getState().toggleSaveAlbum(id) ? t('Đã lưu vào Thư viện') : t('Đã xóa khỏi Thư viện'))}
         >
           <Heart size={22} fill={saved ? 'currentColor' : 'none'} />
         </GlassIconButton>
@@ -95,7 +94,7 @@ export default function AlbumPage() {
       <TrackList
         rows={rows}
         context={context}
-        defaultOrder="Thứ tự trong album"
+        defaultOrder={t('Thứ tự trong album')}
         showPlays={rows.some((r) => r.track.plays !== undefined)}
       />
 
@@ -106,9 +105,9 @@ export default function AlbumPage() {
           </div>
         )}
         <div className={licenses.length ? '' : 'hidden'}>
-          © {albumArtistName(album)}. Phát hành theo giấy phép{' '}
+          {t('© {0}. Phát hành theo giấy phép{1}', albumArtistName(album), ' ')}
           {licenses.map((l, i) => {
-            const url = tracks.find((t) => t.license === l)?.licenseUrl
+            const url = tracks.find((tk) => tk.license === l)?.licenseUrl
             return (
               <span key={l}>
                 {i > 0 && ', '}
@@ -128,14 +127,14 @@ export default function AlbumPage() {
 
       <div className="mt-10">
         {moreByArtist.length > 0 && (
-          <Shelf title={`Thêm từ ${artist.name}`} to={`/artist/${artist.id}`}>
+          <Shelf title={t('Thêm từ {0}', artist.name)} to={`/artist/${artist.id}`}>
             {moreByArtist.map((i) => (
               <ContextCard key={i.ctx.id} item={i} />
             ))}
           </Shelf>
         )}
         {similar.length > 0 && (
-          <Shelf title="Có thể bạn cũng thích" to={`/genre/${album.genre}`}>
+          <Shelf title={t('Có thể bạn cũng thích')} to={`/genre/${album.genre}`}>
             {similar.map((i) => (
               <ContextCard key={i.ctx.id} item={i} />
             ))}

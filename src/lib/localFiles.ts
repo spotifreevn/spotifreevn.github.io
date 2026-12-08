@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { createStore, del as idbDel, get as idbGet, set as idbSet } from 'idb-keyval'
 import { useTrackStore } from '../store/tracks'
 import type { Track } from '../types'
@@ -35,10 +36,13 @@ function toTrack(m: LocalMeta, src: string): Track {
 
 /** "Artist - Title.mp3" → { artist, title } */
 function parseName(fileName: string) {
-  const base = fileName.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim()
+  const base = fileName
+    .replace(/\.[^.]+$/, '')
+    .replace(/_/g, ' ')
+    .trim()
   const parts = base.split(' - ')
   if (parts.length >= 2) return { artist: parts[0].trim(), title: parts.slice(1).join(' - ').trim() }
-  return { artist: 'Nghệ sĩ không xác định', title: base }
+  return { artist: t('Nghệ sĩ không xác định'), title: base }
 }
 
 export async function loadLocalTracks() {
@@ -75,10 +79,13 @@ export async function addLocalFiles(files: File[]) {
 
 export async function removeLocalTrack(id: string) {
   const metas = (await get<LocalMeta[]>(META_KEY)) ?? []
-  await set(META_KEY, metas.filter((m) => m.id !== id))
+  await set(
+    META_KEY,
+    metas.filter((m) => m.id !== id),
+  )
   await del(blobKey(id))
   const store = useTrackStore.getState()
-  const t = store.local.find((x) => x.id === id)
-  if (t) URL.revokeObjectURL(t.src)
+  const tk = store.local.find((x) => x.id === id)
+  if (tk) URL.revokeObjectURL(tk.src)
   store.setLocal(store.local.filter((x) => x.id !== id))
 }

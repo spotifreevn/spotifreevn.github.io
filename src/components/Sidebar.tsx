@@ -35,14 +35,15 @@ import { useLibraryMenu } from './LibraryMenu'
 import { Logo } from './Logo'
 import { ResizeHandle } from './ResizeHandle'
 import { viError } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 type Filter = 'all' | 'playlist' | 'album' | 'artist'
 type Sort = 'recent' | 'added' | 'alpha'
 
-const SORTS: [Sort, string][] = [
-  ['recent', 'Gần đây'],
-  ['added', 'Mới thêm gần đây'],
-  ['alpha', 'Thứ tự chữ cái'],
+const sorts = (): [Sort, string][] => [
+  ['recent', t('Gần đây')],
+  ['added', t('Mới thêm gần đây')],
+  ['alpha', t('Thứ tự chữ cái')],
 ]
 
 /** Desktop navigation: one glass column with the logo, main links and the library. */
@@ -54,10 +55,10 @@ export function Sidebar() {
   return (
     <div className="relative hidden shrink-0 md:flex" style={{ width: wide ? width : SIDEBAR.collapsed }}>
       <aside
-        aria-label="Điều hướng và thư viện"
+        aria-label={t('Điều hướng và thư viện')}
         className="glass panel relative flex w-full min-w-0 flex-col rounded-[var(--radius-panel)]"
       >
-        <Link to="/" aria-label="Spotifree — Trang chủ" className={`mt-5 mb-6 block w-fit ${wide ? 'mx-5' : 'mx-4'}`}>
+        <Link to="/" aria-label={t('Spotifree — Trang chủ')} className={`mt-5 mb-6 block w-fit ${wide ? 'mx-5' : 'mx-4'}`}>
           <Logo withText={wide} />
         </Link>
 
@@ -70,8 +71,8 @@ export function Sidebar() {
         >
           {/* Kính lỏng: a drop of amber that slides to the page you are on. */}
           {wide && navIndex >= 0 && <span className="nav-drop" style={{ '--i': navIndex } as CSSProperties} aria-hidden />}
-          <NavItem to="/" icon={<House size={19} />} label="Trang chủ" wide={wide} />
-          <NavItem to="/search" icon={<Compass size={19} />} label="Khám phá" wide={wide} />
+          <NavItem to="/" icon={<House size={19} />} label={t('Trang chủ')} wide={wide} />
+          <NavItem to="/search" icon={<Compass size={19} />} label={t('Khám phá')} wide={wide} />
         </nav>
 
         <div className="mx-5 my-4 h-px bg-white/[0.07]" />
@@ -83,7 +84,7 @@ export function Sidebar() {
           width={wide ? width : SIDEBAR.collapsed}
           min={SIDEBAR.collapsed}
           max={SIDEBAR.max}
-          label="Đổi độ rộng Thư viện"
+          label={t('Đổi độ rộng Thư viện')}
           onResize={resizeSidebar}
           onReset={() =>
             useLayout.setState({
@@ -140,11 +141,11 @@ function CreateButton({ compact }: { compact: boolean }) {
 
   const newBlend = async () => {
     if (!useAuth.getState().user) {
-      toast('Đăng nhập để tạo Giai điệu chung với bạn bè')
+      toast(t('Đăng nhập để tạo Giai điệu chung với bạn bè'))
       return navigate('/login', { state: { from: '/' } })
     }
     try {
-      toast('Đang tạo Giai điệu chung…')
+      toast(t('Đang tạo Giai điệu chung…'))
       navigate(`/blend/${await createBlend()}`, { state: { invite: true } })
     } catch (e) {
       toast(viError(e))
@@ -154,17 +155,17 @@ function CreateButton({ compact }: { compact: boolean }) {
   return (
     <div ref={ref} className="relative">
       <button
-        aria-label="Tạo"
+        aria-label={t('Tạo')}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Tạo danh sách phát hoặc thư mục"
+        title={t('Tạo danh sách phát hoặc thư mục')}
         onClick={() => setOpen(!open)}
         className={`flex items-center gap-1.5 rounded-full font-bold transition ${
           open ? 'bg-white text-black' : 'bg-white/[0.08] text-white hover:bg-white/15'
         } ${compact ? 'h-9 w-9 justify-center' : 'h-9 px-3.5 text-[13px]'}`}
       >
         {open ? <X size={17} /> : <Plus size={17} />}
-        {!compact && 'Tạo'}
+        {!compact && t('Tạo')}
       </button>
       {open && (
         <div
@@ -173,21 +174,21 @@ function CreateButton({ compact }: { compact: boolean }) {
         >
           <CreateItem
             icon={<ListMusic size={22} />}
-            title="Danh sách phát"
-            text="Tạo danh sách phát gồm các bài hát bạn thích"
+            title={t('Danh sách phát')}
+            text={t('Tạo danh sách phát gồm các bài hát bạn thích')}
             onClick={choose(() => navigate(`/playlist/${useLibrary.getState().createPlaylist()}`))}
           />
           <CreateItem
             icon={<BlendIcon />}
-            title="Giai điệu chung"
-            text="Tạo danh sách phát tổng hợp gu nhạc của bạn bè"
+            title={t('Giai điệu chung')}
+            text={t('Tạo danh sách phát tổng hợp gu nhạc của bạn bè')}
             onClick={choose(() => void newBlend())}
           />
           <div className="mx-3 my-1 h-px bg-white/10" />
           <CreateItem
             icon={<FolderPlus size={22} />}
-            title="Thư mục"
-            text="Sắp xếp các danh sách phát của bạn"
+            title={t('Thư mục')}
+            text={t('Sắp xếp các danh sách phát của bạn')}
             onClick={choose(() =>
               navigate(`/folder/${useLibrary.getState().createFolder()}`, {
                 state: { rename: true },
@@ -242,7 +243,7 @@ interface Row {
 function readSort(): Sort {
   try {
     const s = localStorage.getItem('spotifree-library-sort') as Sort | null
-    return s && SORTS.some(([k]) => k === s) ? s : 'recent'
+    return s && sorts().some(([k]) => k === s) ? s : 'recent'
   } catch {
     return 'recent'
   }
@@ -300,8 +301,8 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
       type: 'liked',
       id: 'liked',
       to: '/collection/tracks',
-      title: 'Bài hát đã thích',
-      subtitle: `Danh sách phát • ${likedCount} bài`,
+      title: t('Bài hát đã thích'),
+      subtitle: t('Danh sách phát • {0} bài', likedCount),
       cover: <LikedCover className="h-12 w-12 rounded-lg" />,
       added: Number.MAX_SAFE_INTEGER,
     })
@@ -311,8 +312,8 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         type: 'local',
         id: 'local',
         to: '/local',
-        title: 'Tệp cục bộ',
-        subtitle: `${localCount} bài hát`,
+        title: t('Tệp cục bộ'),
+        subtitle: t('{0} bài hát', localCount),
         cover: <LocalCover className="h-12 w-12 rounded-lg" />,
         added: Number.MAX_SAFE_INTEGER - 1,
       })
@@ -323,7 +324,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         id: f.id,
         to: `/folder/${f.id}`,
         title: f.name,
-        subtitle: `Thư mục • ${f.playlistIds.length} danh sách phát`,
+        subtitle: t('Thư mục • {0} danh sách phát', f.playlistIds.length),
         cover: (
           <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-white/[0.08] text-subdued">
             <Folder size={22} />
@@ -338,7 +339,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         id: b.id,
         to: `/blend/${b.id}`,
         title: blendName(b),
-        subtitle: `Giai điệu chung • ${b.members.length} thành viên`,
+        subtitle: t('Giai điệu chung • {0} thành viên', b.members.length),
         cover: <BlendCover names={b.members.map((m) => m.name)} className="h-12 w-12 rounded-lg" />,
         added: addedAt[`blend:${b.id}`] ?? b.createdAt,
       })
@@ -350,7 +351,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         id: c.id,
         to: sharedPath(c.id),
         title: c.name,
-        subtitle: `Danh sách cộng tác • ${c.owner_name}`,
+        subtitle: t('Danh sách cộng tác • {0}', c.owner_name),
         cover: <PlaylistCover playlist={asPlaylist(c.id, c.name, c.tracks)} className="h-12 w-12 rounded-lg" />,
         added: addedAt[`collab:${c.id}`] ?? Date.parse(c.joined_at),
       })
@@ -361,7 +362,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         id: p.id,
         to: `/playlist/${p.id}`,
         title: p.name,
-        subtitle: `Danh sách phát • ${p.tracks.length} bài`,
+        subtitle: t('Danh sách phát • {0} bài', p.tracks.length),
         cover: <PlaylistCover playlist={p} className="h-12 w-12 rounded-lg" />,
         added: addedAt[`playlist:${p.id}`] ?? p.createdAt,
         hidden: inFolder.has(p.id),
@@ -377,7 +378,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           id,
           to: `/album/${id}`,
           title: a.title,
-          subtitle: `${a.type} • ${albumArtistName(a)}`,
+          subtitle: `${t(a.type)} • ${albumArtistName(a)}`,
           cover: <Cover spec={a.cover} className="h-12 w-12 rounded-lg" />,
           added: addedAt[`album:${id}`] ?? -i,
         })
@@ -392,7 +393,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           id,
           to: `/artist/${id}`,
           title: a.name,
-          subtitle: 'Nghệ sĩ',
+          subtitle: t('Nghệ sĩ'),
           cover: <Cover spec={a.cover} round className="h-12 w-12" />,
           added: addedAt[`artist:${id}`] ?? -i,
         })
@@ -435,17 +436,17 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           // Like Spotify: the library title folds the column to icons, or opens it again.
           <button
             onClick={toggleSidebar}
-            title={wide ? 'Thu gọn Thư viện' : 'Mở rộng Thư viện'}
-            aria-label={wide ? 'Thu gọn Thư viện' : 'Mở rộng Thư viện'}
+            title={wide ? t('Thu gọn Thư viện') : t('Mở rộng Thư viện')}
+            aria-label={wide ? t('Thu gọn Thư viện') : t('Mở rộng Thư viện')}
             className="-ml-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1 text-[15px] font-bold text-white/90 transition hover:text-white"
           >
             <Library size={20} className={wide ? 'hidden' : ''} />
-            <span className={textCls}>Thư viện</span>
+            <span className={textCls}>{t('Thư viện')}</span>
           </button>
         ) : (
           <span className="flex items-center gap-2 text-[15px] font-bold text-white/90">
             <Library size={20} className={wide ? 'hidden' : ''} />
-            <span className={textCls}>Thư viện</span>
+            <span className={textCls}>{t('Thư viện')}</span>
           </span>
         )}
         <CreateButton compact={!wide} />
@@ -454,9 +455,9 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
       <div className={`no-scrollbar gap-1.5 overflow-x-auto px-4 py-2 ${flexCls}`}>
         {(
           [
-            ['playlist', 'Danh sách phát'],
+            ['playlist', t('Danh sách phát')],
             ['album', 'Album'],
-            ['artist', 'Nghệ sĩ'],
+            ['artist', t('Nghệ sĩ')],
           ] as const
         ).map(([f, label]) => (
           <button
@@ -482,13 +483,13 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), setSearching(false))}
               onBlur={() => !query && setSearching(false)}
-              placeholder="Tìm trong Thư viện"
-              aria-label="Tìm trong Thư viện"
+              placeholder={t('Tìm trong Thư viện')}
+              aria-label={t('Tìm trong Thư viện')}
               className="h-8 w-full rounded-lg bg-white/[0.08] pr-7 pl-8 text-[13px] outline-none placeholder:text-subdued focus:ring-1 focus:ring-white/30"
             />
             {query && (
               <button
-                aria-label="Xóa tìm kiếm"
+                aria-label={t('Xóa tìm kiếm')}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setQuery('')}
                 className="absolute top-1/2 right-1.5 -translate-y-1/2 p-0.5 text-subdued hover:text-white"
@@ -499,8 +500,8 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           </div>
         ) : (
           <button
-            aria-label="Tìm trong Thư viện"
-            title="Tìm trong Thư viện"
+            aria-label={t('Tìm trong Thư viện')}
+            title={t('Tìm trong Thư viện')}
             onClick={() => setSearching(true)}
             className="flex h-8 w-8 items-center justify-center rounded-full text-subdued transition hover:bg-white/[0.07] hover:text-white"
           >
@@ -514,7 +515,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
             aria-expanded={sortOpen}
             className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-subdued transition hover:text-white"
           >
-            {SORTS.find(([k]) => k === sort)?.[1]} <ArrowDownUp size={14} />
+            {sorts().find(([k]) => k === sort)?.[1]} <ArrowDownUp size={14} />
           </button>
           {sortOpen && (
             <>
@@ -523,8 +524,8 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
                 role="menu"
                 className="absolute top-9 right-0 z-40 w-52 rounded-xl bg-popover p-1.5 text-[13px] shadow-2xl ring-1 ring-white/10"
               >
-                <div className="px-3 pt-1.5 pb-1 text-[11px] font-bold text-subdued">Sắp xếp theo</div>
-                {SORTS.map(([k, label]) => (
+                <div className="px-3 pt-1.5 pb-1 text-[11px] font-bold text-subdued">{t('Sắp xếp theo')}</div>
+                {sorts().map(([k, label]) => (
                   <button
                     key={k}
                     role="menuitemradio"
@@ -546,14 +547,14 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
           <Item key={r.key} row={r} pinned={pinned.includes(r.key)} textCls={textCls} onMenu={openMenu} />
         ))}
         {needle && shown.length === 0 && (
-          <p className={`px-3 py-4 text-[13px] text-subdued ${textCls}`}>Không tìm thấy “{query.trim()}” trong Thư viện.</p>
+          <p className={`px-3 py-4 text-[13px] text-subdued ${textCls}`}>{t('Không tìm thấy “{0}” trong Thư viện.', query.trim())}</p>
         )}
 
         <NavLink
           to="/local"
           className={`mt-2 items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium text-subdued transition hover:bg-white/[0.04] hover:text-white ${flexCls}`}
         >
-          <FolderPlus size={16} /> Thêm nhạc từ máy của bạn
+          <FolderPlus size={16} /> {t('Thêm nhạc từ máy của bạn')}
         </NavLink>
       </div>
 
@@ -561,15 +562,15 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
         <a
           href="https://github.com/spotifreevn/spotifreevn.github.io/releases/latest/download/Spotifree-Setup.exe"
           download="Spotifree-Setup.exe"
-          onClick={() => toast('Đang tải bộ cài Spotifree cho Windows…')}
+          onClick={() => toast(t('Đang tải bộ cài Spotifree cho Windows…'))}
           className={`glass-soft group m-3 mt-1 items-center gap-3 rounded-2xl p-3 transition hover:bg-white/[0.08] ${flexCls}`}
         >
           <span className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-on-accent">
             <Download size={18} />
           </span>
           <span className="min-w-0">
-            <span className="block text-sm font-bold">Tải app cho Windows</span>
-            <span className="block truncate text-xs text-subdued">Nghe nhạc ngay trên máy tính</span>
+            <span className="block text-sm font-bold">{t('Tải app cho Windows')}</span>
+            <span className="block truncate text-xs text-subdued">{t('Nghe nhạc ngay trên máy tính')}</span>
           </span>
         </a>
       )}
@@ -606,17 +607,17 @@ function Item({
     const track = e.dataTransfer.getData(DRAG_TRACK)
     const playlist = e.dataTransfer.getData(DRAG_PLAYLIST)
     if (track && row.type === 'liked') {
-      if (lib.liked.some((l) => l.id === track)) toast('Bài này đã có trong Bài hát đã thích')
+      if (lib.liked.some((l) => l.id === track)) toast(t('Bài này đã có trong Bài hát đã thích'))
       else {
         lib.toggleLike(track)
-        toast('Đã thêm vào Bài hát đã thích')
+        toast(t('Đã thêm vào Bài hát đã thích'))
       }
     } else if (track && row.type === 'playlist') {
       const n = lib.addManyToPlaylist(row.id, [track])
-      toast(n ? `Đã thêm "${getTrack(track)?.title ?? 'bài hát'}" vào ${row.title}` : `Bài này đã có trong ${row.title}`)
+      toast(n ? t('Đã thêm "{0}" vào {1}', getTrack(track)?.title ?? t('bài hát'), row.title) : t('Bài này đã có trong {0}', row.title))
     } else if (playlist && row.type === 'folder') {
       lib.moveToFolder(playlist, row.id)
-      toast(`Đã chuyển vào ${row.title}`)
+      toast(t('Đã chuyển vào {0}', row.title))
     }
   }
 
@@ -653,7 +654,7 @@ function Item({
       <div className={`min-w-0 flex-1 ${textCls}`}>
         <div className={`truncate text-[14px] font-medium ${active ? 'text-accent' : ''}`}>{row.title}</div>
         <div className="flex items-center gap-1 truncate text-[12px] text-subdued">
-          {pinned && <Pin size={12} className="shrink-0 rotate-45 fill-accent text-accent" aria-label="Đã ghim" />}
+          {pinned && <Pin size={12} className="shrink-0 rotate-45 fill-accent text-accent" aria-label={t('Đã ghim')} />}
           <span className="truncate">{row.subtitle}</span>
         </div>
       </div>
