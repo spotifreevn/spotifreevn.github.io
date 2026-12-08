@@ -2,8 +2,8 @@ import { MicVocal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { artistNames } from '../components/ArtistLinks'
 import { useCoverColor } from '../lib/color'
-import { activeLine, fetchLyrics, parseLyrics, songUuid, type Lyrics } from '../lib/lyrics'
-import { usePlayer, useProgress } from '../store/player'
+import { activeBlock, fetchLyrics, lyricBlocks, parseLyrics, songUuid, type Lyrics } from '../lib/lyrics'
+import { currentTime, usePlayer, useProgress } from '../store/player'
 import { useTrack } from '../store/tracks'
 
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -67,11 +67,12 @@ export default function LyricsPage() {
 }
 
 function SyncedLyrics({ lyrics }: { lyrics: Lyrics }) {
-  const time = useProgress((s) => s.currentTime)
+  const duration = useProgress((s) => s.duration)
+  const blocks = useMemo(() => lyricBlocks(lyrics, duration || undefined), [lyrics, duration])
+  const time = useSmoothTime()
   const { seek } = usePlayer.getState()
-  const lines = lyrics.lines
-  // Slightly ahead: the progress updates a few times a second, the line should light up as it's sung.
-  const active = useMemo(() => activeLine(lines, time + 0.3), [lines, time])
+  // A touch ahead, so a line lights up as it's sung rather than just after.
+  const active = activeBlock(blocks, time + 0.1)
   const listRef = useRef<HTMLDivElement>(null)
   /** Scrolled by hand recently: don't pull the view back to the song for a moment. */
   const userScrolled = useRef(0)
@@ -92,26 +93,117 @@ function SyncedLyrics({ lyrics }: { lyrics: Lyrics }) {
     el?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
   }, [active])
 
+  const jump = (t: number) => {
+    userScrolled.current = 0
+    seek(t)
+  }
+
   return (
     <div ref={listRef} className="max-w-3xl space-y-2">
-      {lines.map((l, i) => (
-        <button
-          key={i}
-          data-line={i}
-          onClick={() => {
-            userScrolled.current = 0
-            seek(l.time!)
-          }}
-          aria-current={i === active ? 'true' : undefined}
-          className={`block text-left text-2xl leading-[1.35] font-bold tracking-[-0.01em] transition-colors duration-300 hover:text-white md:text-[32px] ${
-            i === active ? 'text-white' : i < active ? 'text-white/45' : 'text-white/30'
-          }`}
-        >
-          {l.text || '♪'}
-        </button>
-      ))}
+      {blocks.map((b, i) =>
+        b.kind === 'gap' ? (
+          <Dots
+            key={i}
+            index={i}
+            active={i === active}
+            progress={(time - b.start) / (b.end - b.start)}
+            part={b.part}
+            onClick={() => jump(b.start)}
+          />
+        ) : (
+          <button
+            key={i}
+            data-line={i}
+            onClick={() => jump(b.start)}
+            aria-current={i === active ? 'true' : undefined}
+            className={`block text-left text-2xl leading-[1.35] font-bold tracking-[-0.01em] transition-colors duration-300 hover:text-white md:text-[32px] ${
+              i === active ? '' : i < active ? 'text-white/45' : 'text-white/30'
+            }`}
+          >
+            {i === active
+              ? b.words.map((w, k) => (
+                  <span key={k}>
+                    <Word text={w.text} progress={(time - w.start) / (w.end - w.start)} />
+                    {k < b.words.length - 1 && ' '}
+                  </span>
+                ))
+              : b.text}
+          </button>
+        ),
+      )}
     </div>
   )
+}
+
+/** A word lighting up from left to right as it's sung. */
+function Word({ text, progress }: { text: string; progress: number }) {
+  const p = Math.round(Math.min(1, Math.max(0, progress)) * 100)
+  return (
+    <span
+      className="bg-clip-text text-transparent"
+      style={{ backgroundImage: `linear-gradient(90deg, #fff ${p}%, rgba(255,255,255,0.38) ${p}%)` }}
+    >
+      {text}
+    </span>
+  )
+}
+
+/** Intro, dạo nhạc, outro: three dots that fill until the singing starts again. */
+function Dots({
+  index,
+  active,
+  progress,
+  part,
+  onClick,
+}: {
+  index: number
+  active: boolean
+  progress: number
+  part: 'intro' | 'break' | 'outro'
+  onClick: () => void
+}) {
+  const label = part === 'intro' ? 'Dạo đầu' : part === 'outro' ? 'Kết bài' : 'Dạo nhạc'
+  const p = Math.min(1, Math.max(0, progress))
+  return (
+    <button
+      data-line={index}
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-current={active ? 'true' : undefined}
+      className={`flex items-center gap-2.5 py-2 transition-all duration-300 ${active ? 'scale-110' : 'opacity-40'}`}
+    >
+      {[0, 1, 2].map((k) => {
+        const fill = active ? Math.min(1, Math.max(0, p * 3 - k)) : 0
+        return (
+          <span
+            key={k}
+            className="h-3.5 w-3.5 rounded-full md:h-4 md:w-4"
+            style={{ background: `rgba(255,255,255,${0.3 + 0.7 * fill})`, transform: `scale(${0.85 + 0.25 * fill})` }}
+          />
+        )
+      })}
+      {active && <span className="ml-1 text-sm font-semibold text-white/60">{label}</span>}
+    </button>
+  )
+}
+
+/** The song's position, updated every frame while it plays (words fill smoothly). */
+function useSmoothTime() {
+  const coarse = useProgress((s) => s.currentTime)
+  const playing = useProgress((s) => s.isPlaying)
+  const [t, setT] = useState(currentTime)
+  useEffect(() => {
+    if (!playing) return setT(currentTime())
+    let raf = 0
+    const tick = () => {
+      setT(currentTime())
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, coarse])
+  return playing ? t : coarse
 }
 
 function Empty({ title, text }: { title: string; text: string }) {

@@ -20,7 +20,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { BarChart3 } from 'lucide-react'
+import { BarChart3, Timer } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
@@ -34,6 +34,7 @@ import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } fro
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
 import { parseLyrics } from '../lib/lyrics'
+import { LyricsSync } from './StudioLyricsSync'
 import { BulkImport } from './StudioBulk'
 import { StatsPanel } from './StudioStats'
 import { audioDuration, ensureArtist, ensureReleaseOwner, findArtist, uploadFile } from '../lib/studio'
@@ -1362,7 +1363,13 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           onPick={setAudio}
         />
         <ExplicitToggle checked={explicit} onChange={setExplicit} available={hasExplicit} />
-        <LyricsInput value={lyrics} onChange={setLyrics} loading={savedLyrics === null && !lyricsError} error={lyricsError} />
+        <LyricsInput
+          value={lyrics}
+          onChange={setLyrics}
+          loading={savedLyrics === null && !lyricsError}
+          error={lyricsError}
+          audioUrl={song.audio_url}
+        />
         <ModalActions status={status} onClose={onClose} />
       </form>
     </Modal>
@@ -1380,33 +1387,58 @@ function LyricsInput({
   onChange,
   loading,
   error,
+  audioUrl,
 }: {
   value: string
   onChange: (v: string) => void
   loading: boolean
   error: string
+  audioUrl: string
 }) {
-  const synced = value.trim() ? parseLyrics(value).synced : false
+  const parsed = value.trim() ? parseLyrics(value) : null
+  const byWord = !!parsed?.lines.some((l) => l.words?.length)
+  const [syncing, setSyncing] = useState(false)
   return (
-    <Field
-      label="Lời bài hát"
-      hint={
-        error ||
-        (loading
-          ? 'Đang tải lời bài hát…'
-          : `${synced ? 'Có mốc thời gian: lời chạy theo bài hát, người nghe bấm một câu để nhảy tới đó.' : 'Lời thường. Muốn lời chạy theo bài hát thì dán lời dạng LRC: [00:12.30] Câu hát.'} ${value.length}/20000`)
-      }
-    >
-      <textarea
-        value={value}
-        maxLength={20000}
-        rows={6}
+    <div>
+      <Field
+        label="Lời bài hát"
+        hint={
+          error ||
+          (loading
+            ? 'Đang tải lời bài hát…'
+            : `${byWord ? 'Đã canh theo từng chữ: lời sáng lên từng chữ theo ca sĩ.' : parsed?.synced ? 'Đã canh theo câu: lời chạy theo bài hát.' : 'Lời thường. Bấm "Canh nhịp" để lời chạy theo bài hát.'} ${value.length}/20000`)
+        }
+      >
+        <textarea
+          value={value}
+          maxLength={20000}
+          rows={6}
+          disabled={loading || !!error}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${inputCls} h-auto resize-y py-3 font-mono text-[13px] leading-relaxed disabled:opacity-50`}
+          placeholder={'Dán lời bài hát, mỗi câu một dòng, rồi bấm "Canh nhịp".'}
+        />
+      </Field>
+      <button
+        type="button"
         disabled={loading || !!error}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${inputCls} h-auto resize-y py-3 font-mono text-[13px] leading-relaxed disabled:opacity-50`}
-        placeholder={'[00:12.30] Câu hát đầu tiên\n[00:17.80] Câu hát tiếp theo\n\n(hoặc dán lời thường, không có mốc thời gian)'}
-      />
-    </Field>
+        onClick={() => setSyncing(true)}
+        className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/15 disabled:opacity-40"
+      >
+        <Timer size={16} /> Canh nhịp {parsed?.synced ? 'lại' : ''}
+      </button>
+      {syncing && (
+        <LyricsSync
+          audioUrl={audioUrl}
+          initial={value}
+          onClose={() => setSyncing(false)}
+          onDone={(lrc) => {
+            onChange(lrc)
+            setSyncing(false)
+          }}
+        />
+      )}
+    </div>
   )
 }
 
