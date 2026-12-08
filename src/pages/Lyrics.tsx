@@ -1,4 +1,6 @@
 import { MicVocal } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router'
 import { artistNames } from '../components/ArtistLinks'
 import { useCoverColor } from '../lib/color'
 import { songUuid } from '../lib/lyrics'
@@ -13,6 +15,19 @@ export default function LyricsPage() {
   const track = useTrack(currentId)
   const color = useCoverColor(track?.cover)
   const current = useLyrics(track)
+  const navigate = useNavigate()
+
+  // The song moved on to one without lyrics: close the page (back where you were), as if the mic button
+  // had been pressed, rather than stay open on "no lyrics" with the button still lit.
+  const shown = useRef(track?.id)
+  useEffect(() => {
+    if (!track || track.id === shown.current) return
+    shown.current = track.id
+    if (track.hasLyrics) return
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) navigate(-1)
+    else navigate('/', { replace: true })
+  }, [track, navigate])
 
   return (
     <div
