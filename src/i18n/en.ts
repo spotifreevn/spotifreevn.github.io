@@ -1,6 +1,6 @@
 /**
  * English (US) for every Vietnamese text in the app. The Vietnamese text is the key; `{0}`, `{1}`… are
- * filled in by t(); "one|many" picks by the first number. UK spelling is made from these (lib/i18n.ts).
+ * filled in by t(); "one|many" picks by the first number.
  * Missing keys fall back to Vietnamese; `node scripts/check-i18n.mjs` lists them.
  */
 export const EN: Record<string, string> = {
@@ -1029,8 +1029,8 @@ export const EN: Record<string, string> = {
 
   // ---------- what's new (data/updates.ts) ----------
   'Tiếng Việt và tiếng Anh': 'Vietnamese and English',
-  'Chọn ngôn ngữ bằng nút lá cờ trên thanh trên cùng, trong Cài đặt nhanh hoặc ngay ở bảng chào mừng: Tiếng Việt (mặc định), English (US) và English (UK).':
-    'Choose your language with the flag button in the top bar, in Quick settings or right on the welcome panel: Tiếng Việt (default), English (US) and English (UK).',
+  'Chọn ngôn ngữ bằng nút lá cờ trên thanh trên cùng, trong Cài đặt nhanh hoặc ngay ở bảng chào mừng: Tiếng Việt (mặc định) và English (US).':
+    'Choose your language with the flag button in the top bar, in Quick settings or right on the welcome panel: Tiếng Việt (default) and English (US).',
   'Đổi ngôn ngữ không làm ngắt bài đang phát; ngày tháng và con số hiện theo ngôn ngữ bạn chọn.':
     "Switching language doesn't interrupt the song that's playing; dates and numbers follow the language you choose.",
   'App Windows 1.2.0: có phần chọn ngôn ngữ, cùng các bản sửa bảo mật và thông báo lỗi tiếng Việt gần đây.':

@@ -96,11 +96,11 @@ Không có Mac thì có thể:
   Chỉ người nghe đó xem được; không ghi lúc Nghe riêng tư; tính từ ngày cập nhật này
 - Nội dung nhạy cảm: quản trị viên đánh dấu E trong Studio → Sửa bài hát; người nghe tắt "Cho phép nội dung nhạy cảm"
   (Cài đặt → Phát nhạc) để bỏ qua các bài này
-- Ngôn ngữ: Tiếng Việt (mặc định), English (US), English (UK). Chọn bằng nút lá cờ trên thanh trên cùng, trong Cài đặt
+- Ngôn ngữ: Tiếng Việt (mặc định) và English (US). Chọn bằng nút lá cờ trên thanh trên cùng, trong Cài đặt
   nhanh, ở trang Đăng nhập hoặc bảng chào mừng; lựa chọn lưu trên máy (`spotifree-lang`). Studio chỉ có tiếng Việt.
   - Chữ tiếng Việt trong mã là "khóa": viết `t('Câu tiếng Việt {0}', x)`, rồi thêm câu tiếng Anh vào
-    `src/i18n/en.ts`; số ít / số nhiều viết `'{0} song|{0} songs'` (chọn theo con số đầu tiên). Bản UK tự đổi chính tả
-    từ bản US (`src/lib/i18n.ts`). Thiếu câu nào thì hiện tiếng Việt.
+    `src/i18n/en.ts`; số ít / số nhiều viết `'{0} song|{0} songs'` (chọn theo con số đầu tiên). Thiếu câu nào thì
+    hiện tiếng Việt.
   - `node scripts/check-i18n.mjs` liệt kê câu chưa dịch và câu có `{0}` không khớp.
 
 ### Phím tắt (máy tính)

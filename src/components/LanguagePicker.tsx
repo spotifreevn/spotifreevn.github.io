@@ -1,10 +1,9 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { LANGS, setLang, t, useLang, type Lang } from '../lib/i18n'
 import { ContextMenu } from './ContextMenu'
 
 /** Flags drawn as pictures: Windows doesn't show flag emoji. */
 export function Flag({ lang, className = 'h-4 w-6' }: { lang: Lang; className?: string }) {
-  const id = useId()
   const box = `${className} shrink-0 overflow-hidden rounded-[3px] ring-1 ring-white/20`
   if (lang === 'vi')
     return (
@@ -14,37 +13,24 @@ export function Flag({ lang, className = 'h-4 w-6' }: { lang: Lang; className?: 
         <polygon points="15,4 11.47,14.85 20.71,8.15 9.29,8.15 18.53,14.85" fill="#ff0" />
       </svg>
     )
-  if (lang === 'en-US') {
-    const stars = []
-    for (let r = 0; r < 9; r++)
-      for (let c = 0; c < (r % 2 ? 5 : 6); c++)
-        stars.push(<circle key={`${r}-${c}`} cx={1 + c * 2 + (r % 2)} cy={0.9 + r * 1.15} r="0.38" fill="#fff" />)
-    return (
-      <svg viewBox="0 0 30 20" className={box} aria-hidden preserveAspectRatio="xMidYMid slice">
-        <rect width="30" height="20" fill="#fff" />
-        {Array.from({ length: 7 }, (_, i) => (
-          <rect key={i} y={(i * 2 * 20) / 13} width="30" height={20 / 13} fill="#b31942" />
-        ))}
-        <rect width="12" height={(7 * 20) / 13} fill="#0a3161" />
-        {stars}
-      </svg>
-    )
-  }
+  // English: the US flag.
+  const stars = []
+  for (let r = 0; r < 9; r++)
+    for (let c = 0; c < (r % 2 ? 5 : 6); c++)
+      stars.push(<circle key={`${r}-${c}`} cx={1 + c * 2 + (r % 2)} cy={0.9 + r * 1.15} r="0.38" fill="#fff" />)
   return (
-    <svg viewBox="0 0 60 30" className={box} aria-hidden preserveAspectRatio="xMidYMid slice">
-      <clipPath id={`${id}t`}>
-        <path d="M30 15h30v15zv15H0zH0V0zV0h30z" />
-      </clipPath>
-      <rect width="60" height="30" fill="#012169" />
-      <path d="M0 0l60 30m0-30L0 30" stroke="#fff" strokeWidth="6" />
-      <path d="M0 0l60 30m0-30L0 30" clipPath={`url(#${id}t)`} stroke="#c8102e" strokeWidth="4" />
-      <path d="M30 0v30M0 15h60" stroke="#fff" strokeWidth="10" />
-      <path d="M30 0v30M0 15h60" stroke="#c8102e" strokeWidth="6" />
+    <svg viewBox="0 0 30 20" className={box} aria-hidden preserveAspectRatio="xMidYMid slice">
+      <rect width="30" height="20" fill="#fff" />
+      {Array.from({ length: 7 }, (_, i) => (
+        <rect key={i} y={(i * 2 * 20) / 13} width="30" height={20 / 13} fill="#b31942" />
+      ))}
+      <rect width="12" height={(7 * 20) / 13} fill="#0a3161" />
+      {stars}
     </svg>
   )
 }
 
-/** The flag button in the top bar: Tiếng Việt, English (US), English (UK). */
+/** The flag button in the top bar: Tiếng Việt, English (US). */
 export function LanguageButton() {
   const lang = useLang((s) => s.lang)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
@@ -81,7 +67,7 @@ export function LanguageButton() {
   )
 }
 
-/** Just the three flags in a row, for the welcome panel a first-time visitor sees before anything else. */
+/** Just the flags in a row, for the welcome panel a first-time visitor sees before anything else. */
 export function LanguageFlags() {
   const lang = useLang((s) => s.lang)
   return (
@@ -104,7 +90,7 @@ export function LanguageFlags() {
   )
 }
 
-/** Three flag buttons side by side, for settings panels. */
+/** The flag buttons, one per row, for settings panels. */
 export function LanguageChoices() {
   const lang = useLang((s) => s.lang)
   return (

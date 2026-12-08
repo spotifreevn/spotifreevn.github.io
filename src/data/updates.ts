@@ -14,7 +14,7 @@ const UPDATES_VI: Update[] = [
     date: '2026-12-08',
     title: 'Tiếng Việt và tiếng Anh',
     items: [
-      'Chọn ngôn ngữ bằng nút lá cờ trên thanh trên cùng, trong Cài đặt nhanh hoặc ngay ở bảng chào mừng: Tiếng Việt (mặc định), English (US) và English (UK).',
+      'Chọn ngôn ngữ bằng nút lá cờ trên thanh trên cùng, trong Cài đặt nhanh hoặc ngay ở bảng chào mừng: Tiếng Việt (mặc định) và English (US).',
       'Đổi ngôn ngữ không làm ngắt bài đang phát; ngày tháng và con số hiện theo ngôn ngữ bạn chọn.',
       'App Windows 1.2.0: có phần chọn ngôn ngữ, cùng các bản sửa bảo mật và thông báo lỗi tiếng Việt gần đây.',
     ],
