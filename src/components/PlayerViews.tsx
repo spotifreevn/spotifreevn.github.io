@@ -251,7 +251,7 @@ export function FullscreenView() {
               ) : lyrics.error ? (
                 <p className="text-2xl font-bold text-white/50">Không tải được lời bài hát. Kiểm tra kết nối mạng.</p>
               ) : !lyrics.lyrics?.lines.length ? (
-                <p className="text-2xl font-bold text-white/50">Bài này chưa có lời.</p>
+                <p className="text-2xl font-bold text-white/50">Bài hát này chưa có lời. Lời bài hát sẽ được cập nhật sau…</p>
               ) : lyrics.lyrics.synced ? (
                 <SyncedLyrics lyrics={lyrics.lyrics} big scroller={scroller} />
               ) : (

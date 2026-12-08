@@ -33,8 +33,8 @@ export default function LyricsPage() {
             <Empty title="Không tải được lời bài hát" text="Kiểm tra kết nối mạng rồi thử lại." />
           ) : !current.lyrics || !current.lyrics.lines.length ? (
             <Empty
-              title="Bài này chưa có lời"
-              text={track.local ? 'Bài từ máy bạn không có lời trong Spotifree.' : 'Lời bài hát được quản trị viên thêm trong Studio.'}
+              title="Bài hát này chưa có lời"
+              text={track.local ? 'Bài từ máy bạn không có lời trong Spotifree.' : 'Lời bài hát sẽ được cập nhật sau…'}
             />
           ) : current.lyrics.synced ? (
             <SyncedLyrics lyrics={current.lyrics} />
