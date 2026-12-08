@@ -246,11 +246,21 @@ export const featuredAlbums: Album[] = (() => {
  * little, and a random part that changes each day keeps the page fresh (so the
  * spotlight isn't always the latest upload).
  */
+/**
+ * Who opens the home page, in this order: the best-known names among young listeners. They
+ * take turns on the stage and lead the artist shelves; everyone else follows as below.
+ * Names are matched as written in Studio (case aside).
+ */
+const SPOTLIGHT = ['RPT MCK', 'VSTRA', 'Hngle', 'SUNI', 'Ngọt']
+const spotlightRank = (a: Artist) => SPOTLIGHT.findIndex((n) => n.normalize('NFC').toLowerCase() === a.name.normalize('NFC').toLowerCase())
+
 function homeArtists(list: Artist[], newestFirst: Album[]) {
   const release = new Map<string, number>()
   newestFirst.forEach((al, i) => albumArtistIds(al).forEach((id) => release.has(id) || release.set(id, i)))
   const day = Math.floor(Date.now() / 86_400_000)
   const score = (a: Artist) => {
+    const star = spotlightRank(a)
+    if (star >= 0) return 100 - star
     const r = release.get(a.id) ?? Infinity
     const fresh = r < 3 ? 2 : r < 8 ? 1 : 0
     return fresh + (a.verified ? 1 : 0) + (hash(`${day}:${a.id}`) / 2 ** 32) * 2.5
