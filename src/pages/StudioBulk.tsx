@@ -1,8 +1,24 @@
-import { Check, FileAudio, ImagePlus, Loader2, Sparkles, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import {
+  Check,
+  ChevronDown,
+  FileAudio,
+  ImagePlus,
+  Loader2,
+  RotateCcw,
+  ScanSearch,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+  Upload,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { VN_GENRES } from '../data/catalog'
 import { readId3 } from '../lib/id3'
+import { findLyrics, SAME_LENGTH } from '../lib/lyricsLookup'
 import { featNames, splitFeat, splitNames, withFeat } from '../lib/names'
+import { certainty, fetchArtwork, fold, genreFrom, identify, type Found } from '../lib/songMatch'
 import { audioDuration, ensureArtist, ensureReleaseOwner, uploadFile } from '../lib/studio'
 import { supabase, type DbAlbum, type DbArtist, type DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
@@ -10,34 +26,31 @@ import { analyseAndStore } from './StudioAnalysis'
 import { viError } from '../lib/errors'
 
 /**
- * Studio → Nhập hàng loạt: drop many MP3s (and their pictures) at once. Each song's
- * name, artists, album, year, genre, track number and cover are read from the file's
- * tags, or from its file name ("Nghệ sĩ - Tên bài (Official MV).mp3"); pictures with
- * the same name as a song become its cover. Missing artists and albums are created,
- * songs already on Spotifree are left out. Everything stays editable before upload.
+ * Studio → Nhập hàng loạt: drop MP3s, that's all. Each song's name and artists are read from the file's tags
+ * or its name ("Nghệ sĩ - Tên bài (Official MV).mp3", "NGHỆ SĨ | TÊN BÀI | OFFICIAL MV.mp3"), then
+ * "Nhận diện tự động" looks the song up (src/lib/songMatch.ts) and fills in the name with its accents, the
+ * artists, the album, the year, the genre, the track number and the cover. With "Tự động hoàn toàn" on, the
+ * songs it's sure about are added a few seconds later, timed lyrics included when LRCLIB has them; the
+ * others wait for a look. Missing artists and albums are created, songs already on Spotifree are left out.
  */
 
 const inputCls =
   'h-9 w-full min-w-0 rounded-lg bg-white/[0.04] px-3 text-sm text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:bg-white/[0.06] focus:bg-white/[0.06] focus:ring-2 focus:ring-accent/80 disabled:opacity-50'
 
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-
 const baseName = (name: string) => fold(name.replace(/\.[^.]+$/, ''))
 
-/** "Tên bài (Official MV) | Kênh #hashtag" → "Tên bài". */
+const NOISE = /official|m\/?v\b|music video|lyric|audio|visuali[sz]er|video|\b4k\b|\bhd\b|live session|prod\.?\s|teaser|trailer/i
+
+/** "Tên bài (Official MV) | Kênh #hashtag" → "Tên bài"; "NGHỆ SĨ | TÊN BÀI | OFFICIAL MV" → "NGHỆ SĨ - TÊN BÀI". */
 function cleanTitle(s: string) {
-  return s
+  const parts = s
     .replace(/\.(mp3|m4a|wav|flac|ogg|aac)$/i, '')
     .replace(/_/g, ' ')
-    .replace(/\s*[|｜].*$/, '')
+    .split(/\s*[|｜]\s*/)
+    .filter((p, i) => i === 0 || (p.trim() && !NOISE.test(p)))
+    .slice(0, 2)
+  return parts
+    .join(' - ')
     .replace(/#\S+/g, '')
     .replace(
       /\s*[([【]\s*[^)\]】]*?(official|m\/?v\b|music video|lyrics?|audio|visuali[sz]er|video|4k|\bhd\b|live session|prod\.?\s)[^)\]】]*[)\]】]/gi,
@@ -50,6 +63,14 @@ function cleanTitle(s: string) {
 
 /** "A x B & C; D" → ["A", "B", "C", "D"]. */
 const splitArtists = (s: string) => splitNames(s.replace(/\s+(?:x|&|và|with)\s+|[;/]/gi, ','))
+
+type Look = 'wait' | 'busy' | 'sure' | 'likely' | 'none' | 'error'
+
+/** The fields "Nhận diện" fills in, kept to undo it. */
+type Filled = Pick<
+  Row,
+  'title' | 'artists' | 'feat' | 'album' | 'albumArtist' | 'year' | 'genre' | 'track' | 'cover' | 'coverFrom' | 'coverUrl'
+>
 
 interface Row {
   key: string
@@ -64,13 +85,23 @@ interface Row {
   genre: string
   track?: number
   cover?: Blob
-  coverFrom?: 'tag' | 'file' | 'pick'
+  coverFrom?: 'tag' | 'file' | 'pick' | 'match'
   coverUrl?: string
+  /** What the file itself said, for the lookup. */
+  clue: string
   /** Already on Spotifree: left out unless turned back on. */
   dup: boolean
   skip: boolean
   state: 'ready' | 'busy' | 'done' | 'error'
   msg?: string
+  look: Look
+  found: Found[]
+  /** Which result is filled in (-1: none). */
+  picked: number
+  /** The fields as they were before a result was filled in. */
+  before?: Filled
+  /** Changed by hand: a late lookup won't overwrite it. */
+  touched?: boolean
 }
 
 function matchGenre(tag: string | undefined) {
@@ -91,6 +122,31 @@ function matchGenre(tag: string | undefined) {
   return byName?.id ?? alias.find(([re]) => re.test(t))?.[1] ?? ''
 }
 
+const AUTO_KEY = 'spotifree-studio-auto'
+const COUNTDOWN = 6
+
+// The same cover for several songs of an album: fetched once, the very same picture (uploaded once).
+const artworks = new Map<string, Promise<Blob | null>>()
+const artwork = (url: string) => {
+  if (!artworks.has(url)) artworks.set(url, fetchArtwork(url))
+  return artworks.get(url)!
+}
+
+/** Timed lyrics from LRCLIB, saved only when they were made for a recording of the same length. */
+async function attachLyrics(songId: string, title: string, artists: string[], duration: number | null) {
+  try {
+    const found = await findLyrics({ title, artists, duration })
+    const f = found.find((x) => x.synced && x.off !== null && Math.abs(x.off) <= SAME_LENGTH)
+    if (!f) return false
+    const { error } = await supabase!
+      .from('song_lyrics')
+      .upsert({ song_id: songId, lyrics: f.lyrics.trim(), updated_at: new Date().toISOString() })
+    return !error
+  } catch {
+    return false
+  }
+}
+
 export function BulkImport({
   artists,
   albums,
@@ -107,30 +163,132 @@ export function BulkImport({
   const [running, setRunning] = useState(false)
   const [over, setOver] = useState(false)
   const [all, setAll] = useState({ artists: '', album: '', year: '', genre: '' })
+  const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== 'off')
+  const [countdown, setCountdown] = useState<{ keys: string[]; left: number } | null>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const rowsRef = useRef(rows)
+  const pumping = useRef(false)
+  useEffect(() => {
+    rowsRef.current = rows
+  }, [rows])
 
   // Existing artists by folded name, so "thang" or "NGỌT" become "Thắng" and "Ngọt".
   const known = useMemo(() => new Map(artists.map((a) => [fold(a.name), a.name])), [artists])
-  const canon = (names: string[]) => names.map((n) => known.get(fold(n)) ?? n)
+  const canon = useCallback((names: string[]) => names.map((n) => known.get(fold(n)) ?? n), [known])
   const isKnown = (s: string) => splitArtists(s).some((n) => known.has(fold(n)))
 
-  const isDup = (title: string, main: string) => {
-    const t = fold(splitFeat(title).base)
-    const a = fold(splitArtists(main)[0] ?? '')
-    return songs.some((s) => fold(splitFeat(s.title).base) === t && (!a || fold(s.performers).includes(a)))
-  }
+  const isDup = useCallback(
+    (title: string, main: string) => {
+      const t = fold(splitFeat(title).base)
+      const a = fold(splitArtists(main)[0] ?? '')
+      return songs.some((s) => fold(splitFeat(s.title).base) === t && (!a || fold(s.performers).includes(a)))
+    },
+    [songs],
+  )
 
-  useEffect(() => () => rows.forEach((r) => r.coverUrl && URL.revokeObjectURL(r.coverUrl)), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => rowsRef.current.forEach((r) => r.coverUrl && URL.revokeObjectURL(r.coverUrl)), [])
+
+  const update = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+
+  /** Fill a row from a result (or undo it with null). */
+  const fillFrom = useCallback(
+    async (key: string, f: Found | null, picked: number) => {
+      const row = rowsRef.current.find((r) => r.key === key)
+      if (!row) return
+      if (!f) {
+        if (row.before) setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...r.before, before: undefined, picked: -1 } : r)))
+        return
+      }
+      const keepCover = row.coverFrom === 'file' || row.coverFrom === 'pick'
+      const cover = keepCover ? null : await artwork(f.artwork)
+      const { base, feat } = splitFeat(f.title)
+      const main = canon(f.artists.slice(0, 1).concat(f.artists.slice(1).filter((n) => !featNames(feat).some((x) => fold(x) === fold(n)))))
+      const featured = canon(featNames(feat)).filter((n) => !main.some((m) => fold(m) === fold(n)))
+      setRows((rs) =>
+        rs.map((r) => {
+          if (r.key !== key) return r
+          const before: Filled = r.before ?? {
+            title: r.title,
+            artists: r.artists,
+            feat: r.feat,
+            album: r.album,
+            albumArtist: r.albumArtist,
+            year: r.year,
+            genre: r.genre,
+            track: r.track,
+            cover: r.cover,
+            coverFrom: r.coverFrom,
+            coverUrl: r.coverUrl,
+          }
+          const dup = isDup(base, main.join(', '))
+          return {
+            ...r,
+            before,
+            picked,
+            title: base,
+            artists: main.join(', '),
+            feat: featured.join(', '),
+            album: f.album,
+            albumArtist: f.album ? canon(f.albumArtist.split(/\s*(?:,|&)\s*/)).join(', ') : '',
+            year: f.year || r.year,
+            genre: genreFrom(f.genre) || r.genre,
+            track: f.track,
+            ...(cover ? { cover, coverFrom: 'match' as const, coverUrl: URL.createObjectURL(cover) } : {}),
+            dup,
+            skip: dup ? true : r.dup ? false : r.skip,
+          }
+        }),
+      )
+    },
+    [canon, isDup],
+  )
+
+  /** Look songs up one after another, as long as some are waiting. */
+  const pump = useCallback(async () => {
+    if (pumping.current) return
+    pumping.current = true
+    const sureKeys: string[] = []
+    try {
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 0))
+        const row = rowsRef.current.find((r) => r.look === 'wait' && r.state === 'ready')
+        if (!row) break
+        update(row.key, { look: 'busy' })
+        rowsRef.current = rowsRef.current.map((r) => (r.key === row.key ? { ...r, look: 'busy' } : r))
+        try {
+          const found = await identify({
+            title: row.title,
+            artists: splitArtists(row.artists),
+            text: row.clue,
+            duration: row.duration,
+          })
+          const look = certainty(found)
+          update(row.key, { look, found, picked: -1 })
+          const now = rowsRef.current.find((r) => r.key === row.key)
+          if (look !== 'none' && now && !now.touched) {
+            await fillFrom(row.key, found[0], 0)
+            if (look === 'sure') sureKeys.push(row.key)
+          }
+        } catch {
+          update(row.key, { look: 'error', found: [] })
+        }
+      }
+    } finally {
+      pumping.current = false
+    }
+    return sureKeys
+  }, [fillFrom])
 
   const addFiles = async (list: FileList | File[]) => {
     const files = [...list]
     const audio = files.filter((f) => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|flac|ogg|aac)$/i.test(f.name))
     const images = files.filter((f) => f.type.startsWith('image/'))
     if (!audio.length) return toast(images.length ? 'Thả kèm file nhạc (MP3) cùng với ảnh' : 'Chưa có file nhạc nào')
+    setCountdown(null)
     setReading(true)
     const made: Row[] = []
     for (const file of audio) {
-      if (rows.some((r) => r.file.name === file.name && r.file.size === file.size)) continue
+      if (rowsRef.current.some((r) => r.file.name === file.name && r.file.size === file.size)) continue
       const [tags, duration] = await Promise.all([
         readId3(file).catch(() => ({}) as Awaited<ReturnType<typeof readId3>>),
         audioDuration(file),
@@ -175,9 +333,13 @@ export function BulkImport({
         cover,
         coverFrom: paired ? 'file' : tags.cover ? 'tag' : undefined,
         coverUrl: cover ? URL.createObjectURL(cover) : undefined,
+        clue: [fromName, tags.title, tags.artist].filter(Boolean).join(' '),
         dup,
         skip: dup,
         state: 'ready',
+        look: 'wait',
+        found: [],
+        picked: -1,
       })
     }
     // One picture left over and no cover anywhere: use it for every song without one (an album cover).
@@ -190,11 +352,29 @@ export function BulkImport({
           r.coverUrl = URL.createObjectURL(unpaired[0])
         }
     made.sort((a, b) => (a.album === b.album ? (a.track ?? 999) - (b.track ?? 999) : a.album.localeCompare(b.album)))
+    rowsRef.current = [...rowsRef.current, ...made]
     setRows((r) => [...r, ...made])
     setReading(false)
+    void lookUp()
   }
 
-  const update = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+  /** Look up what's waiting; then, in "Tự động hoàn toàn", add the sure ones after a short countdown. */
+  const lookUp = async () => {
+    const sure = await pump()
+    if (!sure?.length || !autoRef.current) return
+    await new Promise((r) => setTimeout(r, 50))
+    const keys = rowsRef.current
+      .filter((r) => sure.includes(r.key) && r.look === 'sure' && !r.skip && r.state === 'ready' && complete(r))
+      .map((r) => r.key)
+    if (keys.length) setCountdown({ keys, left: COUNTDOWN })
+  }
+  const autoRef = useRef(auto)
+  useEffect(() => {
+    autoRef.current = auto
+    localStorage.setItem(AUTO_KEY, auto ? 'on' : 'off')
+    if (!auto) setCountdown(null)
+  }, [auto])
+
   const applyAll = () => {
     setRows((rs) =>
       rs.map((r) =>
@@ -202,6 +382,7 @@ export function BulkImport({
           ? r
           : {
               ...r,
+              touched: true,
               ...(all.artists.trim() ? { artists: canon(splitArtists(all.artists)).join(', ') } : {}),
               ...(all.album.trim() ? { album: all.album.trim() } : {}),
               ...(all.year.trim() ? { year: all.year.trim() } : {}),
@@ -213,15 +394,22 @@ export function BulkImport({
   }
 
   const todo = rows.filter((r) => !r.skip && r.state !== 'done')
-  const problems = todo.filter((r) => !r.title.trim() || !splitArtists(r.artists).length)
+  const problems = todo.filter((r) => !complete(r) && r.look !== 'wait' && r.look !== 'busy')
+  const looking = rows.filter((r) => r.look === 'wait' || r.look === 'busy').length
+  const lookTotal = rows.filter((r) => r.state !== 'done').length
+  const review = todo.filter((r) => r.look === 'likely' || r.look === 'none' || r.look === 'error').length
 
-  const run = async () => {
-    if (problems.length) return toast('Còn bài thiếu tên hoặc nghệ sĩ')
+  const run = async (only?: string[]) => {
+    const list = rowsRef.current.filter((r) => !r.skip && r.state !== 'done' && (!only || only.includes(r.key)))
+    if (list.some((r) => !complete(r))) return toast('Còn bài thiếu tên hoặc nghệ sĩ')
+    if (!list.length) return
     const db = supabase!
+    setCountdown(null)
     setRunning(true)
     const albumIds = new Map<string, { id: string; coverFrom?: Blob }>()
     let ok = 0
-    for (const r of todo) {
+    let withLyrics = 0
+    for (const r of list) {
       update(r.key, { state: 'busy', msg: 'Đang tải lên…' })
       try {
         const main = splitArtists(r.artists)
@@ -295,16 +483,30 @@ export function BulkImport({
         }
         update(r.key, { state: 'busy', msg: 'Đang phân tích nhịp, tông…' })
         await analyseAndStore(song.data.id, r.file)
-        update(r.key, { state: 'done', msg: 'Đã thêm' })
+        update(r.key, { state: 'busy', msg: 'Đang tìm lời bài hát…' })
+        const lyrics = await attachLyrics(song.data.id, r.title.trim(), [...main, ...featured], r.duration)
+        if (lyrics) withLyrics++
+        update(r.key, { state: 'done', msg: lyrics ? 'Đã thêm • có lời chạy theo nhạc' : 'Đã thêm' })
         ok++
       } catch (err) {
         update(r.key, { state: 'error', msg: viError(err) })
       }
     }
     setRunning(false)
-    toast(ok ? `Đã thêm ${ok} bài hát` : 'Chưa thêm được bài nào')
+    toast(ok ? `Đã thêm ${ok} bài hát${withLyrics ? `, ${withLyrics} bài có lời` : ''}` : 'Chưa thêm được bài nào')
     await onSaved()
   }
+
+  // "Tự động hoàn toàn": count down, then add.
+  useEffect(() => {
+    if (!countdown || running) return
+    if (countdown.left <= 0) {
+      void run(countdown.keys)
+      return
+    }
+    const timer = setTimeout(() => setCountdown((c) => (c ? { ...c, left: c.left - 1 } : c)), 1000)
+    return () => clearTimeout(timer)
+  }, [countdown, running]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
@@ -321,10 +523,21 @@ export function BulkImport({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold tracking-[-0.01em]">Nhập hàng loạt</h2>
           <p className="mt-0.5 text-sm leading-relaxed text-subdued">
-            Thả nhiều file nhạc cùng lúc, kèm ảnh bìa nếu có. Studio tự đọc tên bài, nghệ sĩ, album, năm và ảnh có sẵn trong file (hoặc từ
-            tên file kiểu "Nghệ sĩ - Tên bài.mp3"), tự tạo nghệ sĩ và album còn thiếu, bỏ qua bài đã có.
+            Chỉ cần thả file nhạc. Studio tự nhận ra bài hát, điền tên bài có dấu, nghệ sĩ, album, năm, thể loại, số thứ tự và ảnh bìa, tự
+            tạo nghệ sĩ và album còn thiếu, tìm lời chạy theo nhạc, và bỏ qua bài đã có.
           </p>
         </div>
+        <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/[0.04] py-2 pr-2 pl-3.5 ring-1 ring-white/[0.08]">
+          <span className="text-sm leading-tight">
+            <b className="block">Tự động hoàn toàn</b>
+            <span className="text-xs text-subdued">Bài nhận diện chắc chắn được thêm luôn</span>
+          </span>
+          <input type="checkbox" role="switch" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="peer sr-only" />
+          <span
+            aria-hidden
+            className="relative h-6 w-11 shrink-0 rounded-full bg-white/15 transition peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-white after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"
+          />
+        </label>
       </div>
 
       <input
@@ -353,19 +566,39 @@ export function BulkImport({
         } disabled:opacity-60`}
       >
         {reading ? <Loader2 size={26} className="animate-spin text-accent" /> : <Upload size={26} className="text-accent" />}
-        <span className="font-bold">{reading ? 'Đang đọc thông tin các file…' : 'Kéo thả file nhạc và ảnh vào đây, hoặc bấm để chọn'}</span>
+        <span className="font-bold">{reading ? 'Đang đọc các file…' : 'Kéo thả file nhạc vào đây, hoặc bấm để chọn'}</span>
         <span className="text-xs text-subdued">
-          MP3, M4A… tối đa 50 MB mỗi bài • Ảnh trùng tên với bài sẽ thành ảnh bìa bài đó • Một ảnh duy nhất dùng chung cho cả album
+          MP3, M4A… tối đa 50 MB mỗi bài • Tên file kiểu tải từ YouTube cũng được • Muốn dùng ảnh riêng thì thả kèm ảnh trùng tên bài
         </span>
       </button>
 
+      {looking > 0 && (
+        <div className="mt-4 rounded-2xl bg-accent/[0.07] p-3.5 ring-1 ring-accent/20" role="status">
+          <div className="flex items-center gap-2.5 text-sm">
+            <ScanSearch size={17} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1">
+              <b>Đang nhận diện bài hát</b>{' '}
+              <span className="text-subdued tabular-nums">
+                {lookTotal - looking}/{lookTotal} • còn khoảng {Math.max(1, Math.ceil((looking * 3.5) / 60))} phút
+              </span>
+            </span>
+          </div>
+          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="bg-brand h-full rounded-full transition-[width] duration-500"
+              style={{ width: `${Math.round(((lookTotal - looking) / Math.max(1, lookTotal)) * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {rows.length > 0 && (
         <>
-          <div className="mt-5 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
-            <div className="mb-2 text-xs font-bold tracking-[0.12em] text-subdued uppercase">
-              Điền chung cho tất cả (bỏ trống thì giữ nguyên)
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1.5fr_auto]">
+          <details className="group mt-5 rounded-2xl bg-white/[0.03] ring-1 ring-white/[0.06]">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-xs font-bold tracking-[0.12em] text-subdued uppercase">
+              <ChevronDown size={14} className="transition group-open:rotate-180" /> Điền chung cho tất cả (ít khi cần)
+            </summary>
+            <div className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1.5fr_auto]">
               <input
                 value={all.artists}
                 onChange={(e) => setAll({ ...all, artists: e.target.value })}
@@ -394,7 +627,7 @@ export function BulkImport({
                 Áp dụng
               </button>
             </div>
-          </div>
+          </details>
 
           <ul className="mt-4 space-y-2.5">
             {rows.map((r, i) => (
@@ -403,43 +636,86 @@ export function BulkImport({
                 row={r}
                 index={i}
                 running={running}
-                onChange={(p) => update(r.key, p)}
+                onChange={(p) => {
+                  setCountdown(null)
+                  update(r.key, { ...p, touched: true })
+                }}
                 onRemove={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                onPick={(n) => {
+                  setCountdown(null)
+                  void fillFrom(r.key, r.found[n], n).then(() => update(r.key, { look: 'sure', touched: true }))
+                }}
+                onUndo={() => {
+                  setCountdown(null)
+                  void fillFrom(r.key, null, -1)
+                  update(r.key, { touched: true })
+                }}
+                onRetry={() => {
+                  update(r.key, { look: 'wait', touched: false, before: undefined })
+                  rowsRef.current = rowsRef.current.map((x) => (x.key === r.key ? { ...x, look: 'wait', touched: false } : x))
+                  void lookUp()
+                }}
               />
             ))}
           </ul>
 
-          <div className="sticky bottom-3 z-10 mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-popover/90 p-3 ring-1 ring-white/10 backdrop-blur-xl">
-            <span className="min-w-0 flex-1 text-sm">
-              <b className="tabular-nums">{todo.length}</b> bài sẽ được thêm
-              {rows.some((r) => r.skip && r.state !== 'done') && (
-                <span className="text-subdued"> • {rows.filter((r) => r.skip && r.state !== 'done').length} bài bỏ qua</span>
-              )}
-              {problems.length > 0 && <span className="text-amber-300"> • {problems.length} bài thiếu tên hoặc nghệ sĩ</span>}
-            </span>
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => setRows((rs) => rs.filter((r) => r.state !== 'done'))}
-              className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/10 disabled:opacity-50"
-            >
-              Xóa bài đã xong
-            </button>
-            <button
-              type="button"
-              disabled={running || !todo.length}
-              onClick={() => void run()}
-              className="bg-brand flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-on-accent shadow-glow transition enabled:hover:brightness-110 disabled:opacity-50"
-            >
-              {running ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-              {running ? 'Đang thêm…' : `Thêm ${todo.length} bài`}
-            </button>
+          <div className="sticky bottom-3 z-10 mt-5 overflow-hidden rounded-2xl bg-popover/90 ring-1 ring-white/10 backdrop-blur-xl">
+            {countdown && !running && (
+              <div
+                className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-accent/[0.08] px-3 py-2.5 text-sm"
+                role="status"
+              >
+                <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-black text-on-accent tabular-nums">
+                  {countdown.left}
+                </span>
+                <span className="min-w-0 flex-1">
+                  Tự thêm <b>{countdown.keys.length} bài</b> đã nhận diện chắc chắn sau {countdown.left} giây
+                  {review > 0 && <span className="text-subdued"> • {review} bài chờ bạn xem</span>}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCountdown(null)}
+                  className="rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/10"
+                >
+                  Để tôi xem trước
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-3 p-3">
+              <span className="min-w-0 flex-1 text-sm">
+                <b className="tabular-nums">{todo.length}</b> bài sẽ được thêm
+                {rows.some((r) => r.skip && r.state !== 'done') && (
+                  <span className="text-subdued"> • {rows.filter((r) => r.skip && r.state !== 'done').length} bài bỏ qua</span>
+                )}
+                {problems.length > 0 && <span className="text-amber-300"> • {problems.length} bài thiếu tên hoặc nghệ sĩ</span>}
+              </span>
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => setRows((rs) => rs.filter((r) => r.state !== 'done'))}
+                className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/10 disabled:opacity-50"
+              >
+                Xóa bài đã xong
+              </button>
+              <button
+                type="button"
+                disabled={running || !todo.length || looking > 0}
+                onClick={() => void run()}
+                title={looking > 0 ? 'Chờ nhận diện xong' : undefined}
+                className="bg-brand flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-on-accent shadow-glow transition enabled:hover:brightness-110 disabled:opacity-50"
+              >
+                {running ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                {running ? 'Đang thêm…' : `Thêm ${todo.length} bài`}
+              </button>
+            </div>
           </div>
         </>
       )}
     </section>
   )
 }
+
+const complete = (r: Row) => !!r.title.trim() && splitArtists(r.artists).length > 0
 
 function asFile(b: Blob, name: string) {
   if (b instanceof File) return b
@@ -460,22 +736,106 @@ function GenrePick({ value, onChange }: { value: string; onChange: (v: string) =
   )
 }
 
+const thumb = (url: string) => url.replace(/\/1000x1000bb\.jpg$/, '/120x120bb.jpg')
+
+function LookBadge({
+  r,
+  onRetry,
+  onUndo,
+  open,
+  setOpen,
+}: {
+  r: Row
+  onRetry: () => void
+  onUndo: () => void
+  open: boolean
+  setOpen: (v: boolean) => void
+}) {
+  const best = r.found[r.picked]
+  const pct = best ? `khớp ${Math.round(best.score * 100)}%` : ''
+  const others = r.found.length > 1 || (r.found.length === 1 && r.picked !== 0)
+  const pill = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold'
+  if (r.state === 'done') return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {r.look === 'wait' && <span className={`${pill} bg-white/[0.06] text-subdued`}>Chờ nhận diện</span>}
+      {r.look === 'busy' && (
+        <span className={`${pill} bg-accent/15 text-accent`}>
+          <Loader2 size={12} className="animate-spin" /> Đang nhận diện…
+        </span>
+      )}
+      {r.look === 'sure' && best && (
+        <span className={`${pill} bg-jade/15 text-jade`}>
+          <Sparkles size={12} /> Đã nhận diện • {pct}
+        </span>
+      )}
+      {r.look === 'likely' && (
+        <span className={`${pill} bg-amber-400/15 text-amber-300`}>
+          <TriangleAlert size={12} /> {best ? `Cần xem lại • ${pct}` : 'Cần xem lại'}
+        </span>
+      )}
+      {r.look === 'sure' && !best && <span className={`${pill} bg-white/[0.06] text-subdued`}>Bạn đã tự điền</span>}
+      {r.look === 'none' && (
+        <span className={`${pill} bg-white/[0.06] text-subdued`}>Không tìm thấy bài này • kiểm tra tên bài và nghệ sĩ</span>
+      )}
+      {r.look === 'error' && <span className={`${pill} bg-red-500/15 text-red-300`}>Không tra được (mạng)</span>}
+      {others && r.state === 'ready' && (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-subdued hover:bg-white/10 hover:text-white"
+        >
+          Kết quả khác ({r.found.length}) <ChevronDown size={13} className={`transition ${open ? 'rotate-180' : ''}`} />
+        </button>
+      )}
+      {r.before && r.state === 'ready' && (
+        <button
+          type="button"
+          onClick={onUndo}
+          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-subdued hover:bg-white/10 hover:text-white"
+        >
+          <Undo2 size={12} /> Dùng thông tin gốc
+        </button>
+      )}
+      {(r.look === 'none' || r.look === 'error' || r.touched) && r.state === 'ready' && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-subdued hover:bg-white/10 hover:text-white"
+        >
+          <RotateCcw size={12} /> Nhận diện lại
+        </button>
+      )}
+    </div>
+  )
+}
+
 function RowCard({
   row: r,
   index,
   running,
   onChange,
   onRemove,
+  onPick,
+  onUndo,
+  onRetry,
 }: {
   row: Row
   index: number
   running: boolean
   onChange: (p: Partial<Row>) => void
   onRemove: () => void
+  onPick: (n: number) => void
+  onUndo: () => void
+  onRetry: () => void
 }) {
   const pick = useRef<HTMLInputElement>(null)
+  const [open, setOpen] = useState(false)
   const locked = running || r.state === 'done' || r.state === 'busy'
-  const missing = !r.title.trim() || !splitArtists(r.artists).length
+  const missing = !complete(r) && r.look !== 'wait' && r.look !== 'busy'
+  const filled = r.picked >= 0
+  const mark = (on: boolean) => (filled && on ? ' ✦' : '')
   return (
     <li
       className={`rounded-2xl p-3 ring-1 transition ${
@@ -485,7 +845,9 @@ function RowCard({
             ? 'bg-red-500/[0.06] ring-red-400/30'
             : r.skip
               ? 'bg-white/[0.015] opacity-60 ring-white/[0.06]'
-              : 'bg-white/[0.03] ring-white/[0.08]'
+              : r.look === 'likely' || r.look === 'none'
+                ? 'bg-amber-400/[0.04] ring-amber-300/20'
+                : 'bg-white/[0.03] ring-white/[0.08]'
       }`}
     >
       <div className="flex gap-3">
@@ -500,7 +862,7 @@ function RowCard({
             <img src={r.coverUrl} alt="" className="h-full w-full object-cover" />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-subdued">
-              <ImagePlus size={20} />
+              {r.look === 'busy' || r.look === 'wait' ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={20} />}
             </span>
           )}
           {!locked && (
@@ -521,37 +883,77 @@ function RowCard({
           }}
         />
 
-        <div className="grid min-w-0 flex-1 gap-2 md:grid-cols-[2fr_2fr_1.5fr] lg:grid-cols-[2fr_2fr_1.5fr_2fr_0.8fr_1.4fr]">
-          <Labeled label={`${index + 1}. Tên bài`}>
-            <input disabled={locked} value={r.title} onChange={(e) => onChange({ title: e.target.value })} className={inputCls} />
-          </Labeled>
-          <Labeled label="Nghệ sĩ chính">
-            <input
-              disabled={locked}
-              value={r.artists}
-              onChange={(e) => onChange({ artists: e.target.value })}
-              placeholder="Wala, Thắng"
-              className={inputCls}
-            />
-          </Labeled>
-          <Labeled label="Khách mời (feat.)">
-            <input disabled={locked} value={r.feat} onChange={(e) => onChange({ feat: e.target.value })} className={inputCls} />
-          </Labeled>
-          <Labeled label="Album (trống = đĩa đơn)">
-            <input disabled={locked} value={r.album} onChange={(e) => onChange({ album: e.target.value })} className={inputCls} />
-          </Labeled>
-          <Labeled label="Năm">
-            <input
-              disabled={locked}
-              value={r.year}
-              inputMode="numeric"
-              onChange={(e) => onChange({ year: e.target.value })}
-              className={inputCls}
-            />
-          </Labeled>
-          <Labeled label="Thể loại">
-            <GenrePick value={r.genre} onChange={(genre) => onChange({ genre })} />
-          </Labeled>
+        <div className="min-w-0 flex-1">
+          <div className="grid min-w-0 gap-2 md:grid-cols-[2fr_2fr_1.5fr] lg:grid-cols-[2fr_2fr_1.5fr_2fr_0.8fr_1.4fr]">
+            <Labeled label={`${index + 1}. Tên bài${mark(true)}`}>
+              <input disabled={locked} value={r.title} onChange={(e) => onChange({ title: e.target.value })} className={inputCls} />
+            </Labeled>
+            <Labeled label={`Nghệ sĩ chính${mark(true)}`}>
+              <input
+                disabled={locked}
+                value={r.artists}
+                onChange={(e) => onChange({ artists: e.target.value })}
+                placeholder="Wala, Thắng"
+                className={inputCls}
+              />
+            </Labeled>
+            <Labeled label={`Khách mời (feat.)${mark(!!r.feat)}`}>
+              <input disabled={locked} value={r.feat} onChange={(e) => onChange({ feat: e.target.value })} className={inputCls} />
+            </Labeled>
+            <Labeled label={r.album ? `Album${mark(true)}` : 'Album (trống = đĩa đơn)'}>
+              <input disabled={locked} value={r.album} onChange={(e) => onChange({ album: e.target.value })} className={inputCls} />
+            </Labeled>
+            <Labeled label={`Năm${mark(!!r.year)}`}>
+              <input
+                disabled={locked}
+                value={r.year}
+                inputMode="numeric"
+                onChange={(e) => onChange({ year: e.target.value })}
+                className={inputCls}
+              />
+            </Labeled>
+            <Labeled label={`Thể loại${mark(!!r.genre)}`}>
+              <GenrePick value={r.genre} onChange={(genre) => onChange({ genre })} />
+            </Labeled>
+          </div>
+          <div className="mt-2.5">
+            <LookBadge r={r} onRetry={onRetry} onUndo={onUndo} open={open} setOpen={setOpen} />
+          </div>
+          {open && r.state === 'ready' && (
+            <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+              {r.found.map((f, n) => (
+                <li key={n}>
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      onPick(n)
+                      setOpen(false)
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl p-2 text-left ring-1 transition ${
+                      n === r.picked ? 'bg-accent/10 ring-accent/40' : 'bg-white/[0.03] ring-white/[0.06] hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    {f.artwork ? (
+                      <img src={thumb(f.artwork)} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <span className="h-11 w-11 shrink-0 rounded-lg bg-white/10" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{f.title}</span>
+                      <span className="block truncate text-xs text-subdued">
+                        {f.artists.join(', ')} • {f.album || 'Đĩa đơn'}
+                        {f.year && ` • ${f.year}`}
+                        {f.duration && ` • ${Math.floor(f.duration / 60)}:${String(f.duration % 60).padStart(2, '0')}`}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-bold text-subdued tabular-nums">{Math.round(f.score * 100)}%</span>
+                    {n === r.picked && <Check size={15} className="shrink-0 text-accent" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <button
@@ -576,8 +978,17 @@ function RowCard({
           </span>
         )}
         {r.coverFrom && (
-          <span>{r.coverFrom === 'tag' ? 'Ảnh lấy từ file nhạc' : r.coverFrom === 'file' ? 'Ảnh ghép theo tên' : 'Ảnh tự chọn'}</span>
+          <span>
+            {r.coverFrom === 'tag'
+              ? 'Ảnh lấy từ file nhạc'
+              : r.coverFrom === 'file'
+                ? 'Ảnh ghép theo tên'
+                : r.coverFrom === 'match'
+                  ? 'Ảnh bìa gốc của bài'
+                  : 'Ảnh tự chọn'}
+          </span>
         )}
+        {r.track && r.album && <span>Bài số {r.track}</span>}
         {r.dup && r.state !== 'done' && (
           <label className="flex cursor-pointer items-center gap-1.5 text-amber-300">
             <TriangleAlert size={13} /> Đã có trên Spotifree

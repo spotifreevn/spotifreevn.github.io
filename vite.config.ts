@@ -22,7 +22,7 @@ function csp(supabaseUrl: string): Plugin {
     // Covers: Supabase storage, Jamendo, Google profile pictures, pictures picked on the device.
     "img-src 'self' data: blob: https:",
     `media-src 'self' blob: ${db} https://*.jamendo.com`,
-    `connect-src 'self' blob: data: ${db} ${db.replace(/^https:/, 'wss:')} https://lrclib.net https://*.jamendo.com`,
+    `connect-src 'self' blob: data: ${db} ${db.replace(/^https:/, 'wss:')} https://lrclib.net https://itunes.apple.com https://*.mzstatic.com https://*.jamendo.com`,
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
