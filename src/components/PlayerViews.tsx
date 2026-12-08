@@ -1,5 +1,5 @@
-import { Minimize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react'
-import { useEffect, useState, type AnimationEvent, type CSSProperties } from 'react'
+import { MicVocal, Minimize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react'
+import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useCoverColor } from '../lib/color'
 import { usePlayer, useProgress } from '../store/player'
@@ -11,6 +11,8 @@ import { LikeButton } from './Buttons'
 import { Cover } from './Cover'
 import { WaveProgress } from './WaveProgress'
 import { MixBadge, MixCover, useMixInto } from './MixTransition'
+import { SyncedLyrics, useLyrics } from './LyricsView'
+import type { Track } from '../types'
 
 /** Current track, progress and the actions used by both views. */
 function useNowPlaying() {
@@ -66,7 +68,29 @@ function whenResized(change: () => Promise<void> | undefined, cancelled: () => b
   })
 }
 
-/** Spotify-style full-screen view: big artwork, title and controls. */
+const LYRICS_KEY = 'spotifree-fs-lyrics'
+
+/**
+ * The song as a record: the artwork is the sleeve, the disc (with the artwork as its label) slides out
+ * and turns while the song plays, and stops where it is on pause. `size`: the sleeve's width (CSS).
+ */
+function Record({ track, playing, size }: { track: Track; playing: boolean; size: string }) {
+  return (
+    <div className="fs-record relative shrink-0" data-playing={playing || undefined} style={{ '--s': size } as CSSProperties}>
+      <div className="fs-disc" aria-hidden>
+        <div className="fs-disc-spin">
+          <Cover spec={track.cover} round eager className="h-[36%] w-[36%]" />
+        </div>
+      </div>
+      <MixCover
+        track={track}
+        className="relative z-10 aspect-square h-auto w-[var(--s)] shrink-0 rounded-xl shadow-[0_24px_80px_rgba(0,0,0,0.6)]"
+      />
+    </div>
+  )
+}
+
+/** Full-screen view: the record, title, the lyrics (when the song has them) and controls. */
 export function FullscreenView() {
   const open = useUi((s) => s.fullscreen)
   const { track, isPlaying, currentTime, duration } = useNowPlaying()
@@ -75,6 +99,14 @@ export function FullscreenView() {
   const { toggle, next, prev, toggleShuffle, cycleRepeat, seek } = usePlayer.getState()
   const color = useCoverColor(track?.cover)
   const mixing = !!useMixInto(track?.id)
+  const [lyricsOn, setLyricsOn] = useState(() => localStorage.getItem(LYRICS_KEY) !== '0')
+  const showLyrics = lyricsOn && !!track?.hasLyrics
+  const lyrics = useLyrics(showLyrics ? track : undefined)
+  const scroller = useRef<HTMLDivElement>(null)
+  const toggleLyrics = () => {
+    localStorage.setItem(LYRICS_KEY, lyricsOn ? '0' : '1')
+    setLyricsOn(!lyricsOn)
+  }
 
   /*
    * Smooth opening. The browser redraws the whole page when it goes full screen, so nothing
@@ -166,7 +198,17 @@ export function FullscreenView() {
           <img src={track.cover.image} alt="" className="fs-bg" />
         </div>
       )}
-      <div className="fs-rise flex justify-end" style={rise(0).style}>
+      <div className="fs-rise flex justify-end gap-3" style={rise(0).style}>
+        <button
+          aria-label={!track.hasLyrics ? 'Bài này chưa có lời' : lyricsOn ? 'Ẩn lời bài hát' : 'Hiện lời bài hát'}
+          title={!track.hasLyrics ? 'Bài này chưa có lời' : lyricsOn ? 'Ẩn lời bài hát' : 'Hiện lời bài hát'}
+          aria-pressed={showLyrics}
+          disabled={!track.hasLyrics}
+          onClick={toggleLyrics}
+          className={`glass-btn rounded-full bg-black/40 p-3 transition enabled:hover:scale-105 disabled:opacity-30 ${showLyrics ? 'text-accent' : 'text-white/80 enabled:hover:text-white'}`}
+        >
+          <MicVocal size={22} />
+        </button>
         <button
           aria-label="Thoát chế độ toàn màn hình"
           title="Thoát chế độ toàn màn hình"
@@ -177,27 +219,69 @@ export function FullscreenView() {
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 items-end gap-10 pb-10">
-        <div className="fs-rise shrink-0" style={rise(60).style}>
-          <MixCover
-            track={track}
-            className="aspect-square h-auto w-[min(42vh,36vw)] shrink-0 rounded-xl shadow-[0_24px_80px_rgba(0,0,0,0.6)]"
-          />
-        </div>
-        <div className={`min-w-0 flex-1 pb-2 ${rise(140).className}`} style={rise(140).style}>
-          {mixing ? (
-            <MixBadge trackId={track.id} className="text-sm" />
-          ) : (
-            <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
-          )}
-          <h1 className="mt-3 line-clamp-2 text-5xl leading-[1.25] font-extrabold tracking-[-0.01em] text-balance xl:text-7xl">
-            {track.title}
-          </h1>
-          <div className="mt-3 text-2xl text-white/80">
-            <ArtistLinks track={track} className="hover:text-white hover:underline" />
+      {showLyrics ? (
+        <div className="flex min-h-0 flex-1 gap-12 pb-8">
+          <div className="flex w-[38%] min-w-0 shrink-0 flex-col justify-center gap-8">
+            <div className="fs-rise" style={rise(60).style}>
+              <Record track={track} playing={isPlaying} size="min(34vh, 22vw)" />
+            </div>
+            <div className={`min-w-0 ${rise(140).className}`} style={rise(140).style}>
+              {mixing ? (
+                <MixBadge trackId={track.id} className="text-sm" />
+              ) : (
+                <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
+              )}
+              <h1 className="mt-2 line-clamp-2 text-4xl leading-[1.25] font-extrabold tracking-[-0.01em] text-balance xl:text-5xl">
+                {track.title}
+              </h1>
+              <div className="mt-2 text-xl text-white/80">
+                <ArtistLinks track={track} className="hover:text-white hover:underline" />
+              </div>
+            </div>
+          </div>
+          <div
+            ref={scroller}
+            className={`fs-lyrics relative min-h-0 min-w-0 flex-1 overflow-y-auto ${rise(180).className}`}
+            style={rise(180).style}
+            aria-label="Lời bài hát"
+          >
+            <div className="py-[28vh]">
+              {!lyrics ? (
+                <p className="text-2xl font-bold text-white/50">Đang tải lời bài hát…</p>
+              ) : lyrics.error ? (
+                <p className="text-2xl font-bold text-white/50">Không tải được lời bài hát. Kiểm tra kết nối mạng.</p>
+              ) : !lyrics.lyrics?.lines.length ? (
+                <p className="text-2xl font-bold text-white/50">Bài này chưa có lời.</p>
+              ) : lyrics.lyrics.synced ? (
+                <SyncedLyrics lyrics={lyrics.lyrics} big scroller={scroller} />
+              ) : (
+                <div className="space-y-2 text-3xl leading-[1.35] font-bold tracking-[-0.01em] text-white/90">
+                  {lyrics.lyrics.lines.map((l, i) => (l.text ? <p key={i}>{l.text}</p> : <div key={i} className="h-6" aria-hidden />))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 items-end gap-10 pb-10">
+          <div className="fs-rise shrink-0" style={rise(60).style}>
+            <Record track={track} playing={isPlaying} size="min(42vh, 32vw)" />
+          </div>
+          <div className={`min-w-0 flex-1 pb-2 ${rise(140).className}`} style={rise(140).style}>
+            {mixing ? (
+              <MixBadge trackId={track.id} className="text-sm" />
+            ) : (
+              <div className="text-sm font-bold tracking-widest text-white/70 uppercase">Đang phát</div>
+            )}
+            <h1 className="mt-3 line-clamp-2 text-5xl leading-[1.25] font-extrabold tracking-[-0.01em] text-balance xl:text-7xl">
+              {track.title}
+            </h1>
+            <div className="mt-3 text-2xl text-white/80">
+              <ArtistLinks track={track} className="hover:text-white hover:underline" />
+            </div>
+          </div>
+        </div>
+      )}
 
       <div {...rise(220)}>
         <WaveProgress seed={track.id} currentTime={currentTime} duration={duration} onSeek={seek} playing={isPlaying} />

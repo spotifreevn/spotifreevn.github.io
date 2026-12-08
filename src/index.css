@@ -1346,3 +1346,96 @@ html[data-fs] .aurora {
   background: linear-gradient(160deg, #151210 55%, #ffb547 56%, #ff6a3d);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
+
+/* ---- Full-screen player: the record ----
+   The sleeve is the artwork (--s wide); the disc sits behind it, slides out while the song plays and turns,
+   and stops where it is on pause. The light on the disc stays still, as on a real record. */
+.fs-record {
+  width: calc(var(--s) * 1.4);
+}
+.fs-disc {
+  position: absolute;
+  top: calc(var(--s) * 0.03);
+  left: calc(var(--s) * 0.03);
+  width: calc(var(--s) * 0.94);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.55);
+  transform: translateX(calc(var(--s) * 0.1));
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fs-record[data-playing] .fs-disc {
+  transform: translateX(calc(var(--s) * 0.4));
+}
+.fs-disc-spin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      transparent 0 19%,
+      rgb(255 255 255 / 0.06) 19.5% 20%,
+      transparent 20.5% 47%,
+      rgb(255 255 255 / 0.05) 47.5% 48%,
+      transparent 48.5%
+    ),
+    repeating-radial-gradient(circle, #101010 0 1.5px, #1b1b1b 1.5px 3px);
+  animation: fs-spin 4.5s linear infinite paused;
+}
+.fs-record[data-playing] .fs-disc-spin {
+  animation-play-state: running;
+}
+/* The hole in the middle of the label. */
+.fs-disc-spin::after {
+  content: '';
+  position: absolute;
+  width: 3.5%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0a0a0a;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.15);
+}
+.fs-disc::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 14%,
+    rgb(255 255 255 / 0.1) 20%,
+    transparent 27% 62%,
+    rgb(255 255 255 / 0.07) 68%,
+    transparent 75%
+  );
+}
+@keyframes fs-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+html[data-motion='reduce'] .fs-disc,
+html[data-motion='reduce'] .fs-disc-spin {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-disc,
+  .fs-disc-spin {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* The lyrics fade out at the top and bottom of their column, without a scrollbar. */
+.fs-lyrics {
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.fs-lyrics::-webkit-scrollbar {
+  display: none;
+}
