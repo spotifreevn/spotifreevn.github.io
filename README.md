@@ -178,6 +178,10 @@ lượt xem trang / lượt nghe theo ngày, bài và nghệ sĩ được nghe n
 hoặc tên). Lượt truy cập được đếm ẩn danh bằng mã ngẫu nhiên trên thiết bị (và mã tài khoản khi đã đăng nhập),
 không lưu IP hay thông tin trình duyệt; chỉ quản trị viên đọc được.
 
+Trong danh sách tài khoản, quản trị viên có thể **sửa** (tên hiển thị; email và đặt mật khẩu mới cho tài khoản đăng
+nhập bằng email, ví dụ khi người nghe quên mật khẩu) và **xóa** tài khoản (xóa luôn thư viện của họ). Tài khoản
+quản trị viên không xóa được: database từ chối, kể cả khi gọi thẳng API.
+
 Chỉ tải lên nhạc bạn có quyền phát hành (nhạc của bạn, nhạc được cấp phép, nhạc Creative Commons…): đăng nhạc
 có bản quyền của người khác lên web công khai là vi phạm bản quyền.
 

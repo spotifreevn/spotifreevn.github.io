@@ -26,6 +26,7 @@ import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
 import { Logo } from '../components/Logo'
+import { Toast } from '../components/Overlays'
 import { VN_GENRES } from '../data/catalog'
 import { signIn, signOut, useAuth } from '../store/auth'
 import { toast } from '../store/ui'
@@ -137,6 +138,7 @@ export default function AdminPage() {
   return (
     <div className="admin-bg scroll-area h-full overflow-y-auto bg-canvas">
       <ConfirmHost />
+      <Toast />
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 md:px-8">
           <Link to="/admin" aria-label="Spotifree Studio" className="flex shrink-0 items-center gap-2.5 sm:gap-3">

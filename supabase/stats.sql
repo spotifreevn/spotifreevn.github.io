@@ -1,4 +1,4 @@
--- Spotifree: Studio → Thống kê (accounts, visits, plays per day).
+-- Spotifree: Studio → Thống kê (accounts, visits, plays per day; edit or delete accounts).
 -- Run in Supabase → SQL Editor after setup.sql. Safe to run again.
 --
 -- Only adds things: two tables (visits, daily_plays) and functions. Existing data is never deleted
@@ -180,3 +180,90 @@ begin
 end $$;
 revoke all on function public.admin_accounts(text, int, int) from public, anon;
 grant execute on function public.admin_accounts(text, int, int) to authenticated;
+
+-- ---------- for admins: edit or delete an account ----------
+-- Name for everyone; email and password only for accounts that sign in with email (a Google account's
+-- email belongs to Google, and it has no Spotifree password). Leave a value null to keep it.
+create or replace function public.admin_update_account(
+  target uuid,
+  new_name text default null,
+  new_email text default null,
+  new_password text default null
+) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  cur_email text;
+  email_only boolean;
+begin
+  if not public.is_admin() then
+    raise exception 'Chỉ quản trị viên mới sửa được tài khoản';
+  end if;
+  select u.email into cur_email from auth.users u where u.id = target;
+  if not found then
+    raise exception 'Không tìm thấy tài khoản này';
+  end if;
+  email_only := not exists (select 1 from auth.identities i where i.user_id = target and i.provider <> 'email');
+
+  if new_name is not null then
+    new_name := btrim(new_name);
+    if char_length(new_name) > 60 then
+      raise exception 'Tên tối đa 60 ký tự';
+    end if;
+    update auth.users
+      set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('display_name', nullif(new_name, '')),
+          updated_at = now()
+      where id = target;
+  end if;
+
+  if new_email is not null and lower(btrim(new_email)) <> lower(coalesce(cur_email, '')) then
+    if not email_only then
+      raise exception 'Tài khoản Google dùng email của Google, không đổi ở đây được';
+    end if;
+    new_email := lower(btrim(new_email));
+    if new_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+      raise exception 'Email không hợp lệ';
+    end if;
+    if exists (select 1 from auth.users u where lower(u.email) = new_email and u.id <> target) then
+      raise exception 'Email này đã thuộc tài khoản khác';
+    end if;
+    update auth.users
+      set email = new_email, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now()
+      where id = target;
+    update auth.identities
+      set identity_data = identity_data || jsonb_build_object('email', new_email), updated_at = now()
+      where user_id = target and provider = 'email';
+  end if;
+
+  if coalesce(new_password, '') <> '' then
+    if not email_only then
+      raise exception 'Tài khoản Google đăng nhập bằng Google, không có mật khẩu Spotifree';
+    end if;
+    if char_length(new_password) < 6 then
+      raise exception 'Mật khẩu cần ít nhất 6 ký tự';
+    end if;
+    update auth.users
+      set encrypted_password = crypt(new_password, gen_salt('bf')), updated_at = now()
+      where id = target;
+  end if;
+end $$;
+revoke all on function public.admin_update_account(uuid, text, text, text) from public, anon;
+grant execute on function public.admin_update_account(uuid, text, text, text) to authenticated;
+
+-- Deletes the account with its library (liked songs, playlists, blends). Admin accounts can't be
+-- deleted here: remove them from public.admins first. Their past visits stay, without the account.
+create or replace function public.admin_delete_account(target uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Chỉ quản trị viên mới xóa được tài khoản';
+  end if;
+  if exists (select 1 from public.admins a where a.user_id = target) then
+    raise exception 'Không xóa được tài khoản quản trị viên';
+  end if;
+  delete from auth.users where id = target;
+  if not found then
+    raise exception 'Không tìm thấy tài khoản này';
+  end if;
+end $$;
+revoke all on function public.admin_delete_account(uuid) from public, anon;
+grant execute on function public.admin_delete_account(uuid) to authenticated;

@@ -1,18 +1,26 @@
 import {
   AlertCircle,
   CalendarDays,
+  Check,
   Eye,
   Headphones,
   Loader2,
   MousePointerClick,
+  Pencil,
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { confirmDialog } from '../components/ConfirmDialog'
 import { supabase, type DbArtist, type DbSong } from '../lib/supabase'
+import { useAuth } from '../store/auth'
+import { toast } from '../store/ui'
 
 /**
  * Studio → Thống kê: accounts, visits, page views and plays (supabase/stats.sql). Admins only: the
@@ -240,7 +248,7 @@ export function StatsPanel({ songs, artists }: { songs: (DbSong & { performers: 
         </>
       )}
 
-      <Accounts />
+      <Accounts onChanged={() => void load()} />
     </div>
   )
 }
@@ -432,13 +440,56 @@ function Ranked({
 }
 
 /** The member accounts, newest first, with a search. */
-function Accounts() {
+/** Signs in with email only (no Google): its email and password can be changed here. */
+const emailOnly = (a: Account) => a.providers.every((p) => p === 'email')
+const accountName = (a: Account) => a.name || a.email?.split('@')[0] || 'Không tên'
+/** The database's own message, or a hint to run stats.sql again when the function is missing. */
+const accountError = (msg: string) =>
+  /admin_(update|delete)_account|schema cache|does not exist/i.test(msg)
+    ? 'Chưa có chức năng này: chạy lại file supabase/stats.sql trong Supabase → SQL Editor.'
+    : msg
+
+function Accounts({ onChanged }: { onChanged: () => void }) {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<Account[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState<Account | null>(null)
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const me = useAuth((s) => s.user?.id)
+
+  const remove = async (a: Account) => {
+    if (a.is_admin) {
+      toast('Không xóa được tài khoản quản trị viên')
+      return
+    }
+    const ok = await confirmDialog({
+      title: 'Xóa tài khoản?',
+      message: (
+        <>
+          <b className="text-white">{a.email ?? accountName(a)}</b> sẽ bị xóa vĩnh viễn cùng thư viện của họ (bài đã thích, danh sách phát).
+          Họ có thể đăng ký lại sau.
+        </>
+      ),
+      details: [`${num(a.liked)} bài thích`, `${num(a.playlists)} danh sách phát`],
+      confirmLabel: 'Xóa tài khoản',
+      cancelLabel: 'Giữ lại',
+    })
+    if (!ok) return
+    setDeleting(a.id)
+    const { error } = await supabase!.rpc('admin_delete_account', { target: a.id })
+    setDeleting(null)
+    if (error) {
+      toast(accountError(error.message))
+      return
+    }
+    setRows((r) => r.filter((x) => x.id !== a.id))
+    setTotal((t) => Math.max(0, t - 1))
+    toast(`Đã xóa tài khoản ${a.email ?? accountName(a)}`)
+    onChanged()
+  }
 
   const fetchPage = useCallback(
     async (offset: number) => {
@@ -495,17 +546,18 @@ function Accounts() {
       {error && <p className="mt-3 text-sm text-red-200">{error}</p>}
 
       <div className="mt-4 divide-y divide-white/[0.06] overflow-hidden rounded-2xl ring-1 ring-white/[0.08]">
-        <div className="hidden grid-cols-[minmax(0,2fr)_110px_150px_150px_100px] gap-4 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-subdued lg:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_110px_150px_150px_100px_84px] gap-4 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-subdued lg:grid">
           <span>Tài khoản</span>
           <span>Đăng nhập bằng</span>
           <span>Ngày tạo</span>
           <span>Lần cuối vào</span>
           <span className="text-right">Thư viện</span>
+          <span className="sr-only">Sửa / xóa</span>
         </div>
         {rows.map((a) => (
           <div
             key={a.id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3 text-sm lg:grid-cols-[minmax(0,2fr)_110px_150px_150px_100px] lg:items-center"
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3 text-sm lg:grid-cols-[minmax(0,2fr)_110px_150px_150px_100px_84px] lg:items-center"
           >
             <div className="flex min-w-0 items-center gap-3">
               <span className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-black text-on-accent uppercase">
@@ -513,7 +565,7 @@ function Accounts() {
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 truncate font-semibold">
-                  <span className="truncate">{a.name || a.email?.split('@')[0] || 'Không tên'}</span>
+                  <span className="truncate">{accountName(a)}</span>
                   {a.is_admin && <ShieldCheck size={14} className="shrink-0 text-accent" aria-label="Quản trị viên" />}
                 </div>
                 <div className="truncate text-xs text-subdued">{a.email ?? '—'}</div>
@@ -534,8 +586,32 @@ function Accounts() {
               <span className="lg:hidden">Lần cuối vào: </span>
               {when(a.last_seen_at ?? a.last_sign_in_at)}
             </div>
-            <div className="col-span-2 text-xs text-subdued lg:col-span-1 lg:text-right">
+            <div className="self-center text-xs text-subdued lg:text-right">
               {num(a.liked)} bài thích · {num(a.playlists)} DS phát
+            </div>
+            <div className="flex items-center justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => setEditing(a)}
+                aria-label={`Sửa tài khoản ${accountName(a)}`}
+                title="Sửa"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-subdued transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+              >
+                <Pencil size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void remove(a)}
+                disabled={deleting === a.id}
+                aria-disabled={a.is_admin || undefined}
+                aria-label={a.is_admin ? `${accountName(a)}: tài khoản quản trị viên, không xóa được` : `Xóa tài khoản ${accountName(a)}`}
+                title={a.is_admin ? 'Không xóa được tài khoản quản trị viên' : 'Xóa'}
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none ${
+                  a.is_admin ? 'cursor-not-allowed text-white/20' : 'text-subdued hover:bg-red-500/15 hover:text-red-300'
+                }`}
+              >
+                {deleting === a.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+              </button>
             </div>
           </div>
         ))}
@@ -556,6 +632,179 @@ function Accounts() {
           </button>
         )
       )}
+
+      {editing && (
+        <AccountEditor
+          account={editing}
+          self={editing.id === me}
+          onClose={() => setEditing(null)}
+          onSaved={(patch) => {
+            setRows((r) => r.map((x) => (x.id === editing.id ? { ...x, ...patch } : x)))
+            setEditing(null)
+          }}
+        />
+      )}
     </section>
+  )
+}
+
+const fieldCls =
+  'h-11 w-full rounded-xl bg-white/[0.04] px-4 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-white/30 hover:bg-white/[0.06] focus:bg-white/[0.06] focus:ring-2 focus:ring-accent/80 disabled:cursor-not-allowed disabled:opacity-50'
+
+/** "Sửa tài khoản": name for everyone; email and a new password for accounts that sign in with email. */
+function AccountEditor({
+  account,
+  self,
+  onClose,
+  onSaved,
+}: {
+  account: Account
+  self: boolean
+  onClose: () => void
+  onSaved: (patch: Partial<Account>) => void
+}) {
+  const canLogin = emailOnly(account)
+  const [name, setName] = useState(account.name ?? '')
+  const [email, setEmail] = useState(account.email ?? '')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, onClose])
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    const newName = name.trim()
+    const newEmail = email.trim().toLowerCase()
+    const nameChanged = newName !== (account.name ?? '')
+    const emailChanged = canLogin && newEmail !== (account.email ?? '').toLowerCase()
+    if (!nameChanged && !emailChanged && !password) {
+      onClose()
+      return
+    }
+    if (password && password.length < 6) {
+      setError('Mật khẩu cần ít nhất 6 ký tự.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    const { error } = await supabase!.rpc('admin_update_account', {
+      target: account.id,
+      new_name: nameChanged ? newName : null,
+      new_email: emailChanged ? newEmail : null,
+      new_password: password || null,
+    })
+    setBusy(false)
+    if (error) {
+      setError(accountError(error.message))
+      return
+    }
+    toast(password ? 'Đã lưu, kể cả mật khẩu mới' : 'Đã lưu thay đổi')
+    onSaved({ name: newName || null, ...(emailChanged ? { email: newEmail } : {}) })
+  }
+
+  return createPortal(
+    <div
+      className="backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="account-editor-title"
+        className="dialog-in scroll-area max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-[0_30px_80px_-10px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:rounded-3xl sm:p-7"
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 id="account-editor-title" className="text-xl leading-[1.3] font-black tracking-[-0.01em]">
+              Sửa tài khoản
+            </h2>
+            <p className="mt-0.5 truncate text-sm text-subdued">
+              {account.email ?? accountName(account)}
+              {account.is_admin && ' · quản trị viên'}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Đóng"
+            onClick={onClose}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-subdued hover:bg-white/10 hover:text-white"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <form onSubmit={save} className="space-y-4">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Tên hiển thị</span>
+            <input
+              autoFocus
+              value={name}
+              maxLength={60}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={account.email?.split('@')[0]}
+              className={fieldCls}
+            />
+            <span className="mt-1 block text-xs text-subdued">Để trống thì dùng tên Google hoặc phần đầu email.</span>
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Email</span>
+            <input
+              type="email"
+              required={canLogin}
+              disabled={!canLogin}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="off"
+              className={fieldCls}
+            />
+            {!canLogin && <span className="mt-1 block text-xs text-subdued">Tài khoản Google: email do Google quản lý.</span>}
+          </label>
+
+          {canLogin && (
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold">Mật khẩu mới</span>
+              <input
+                type="text"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                spellCheck={false}
+                placeholder="Để trống nếu không đổi"
+                className={fieldCls}
+              />
+              <span className="mt-1 block text-xs text-subdued">
+                {self
+                  ? 'Đây là tài khoản của bạn: lần sau đăng nhập bằng mật khẩu mới.'
+                  : 'Dùng khi người nghe quên mật khẩu. Ít nhất 6 ký tự; tự báo cho họ qua kênh riêng.'}
+              </span>
+            </label>
+          )}
+
+          {error && (
+            <p role="alert" className="text-sm text-red-300">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-3 pt-2">
+            <button type="button" onClick={onClose} className="rounded-full px-5 py-3 font-bold text-subdued hover:text-white">
+              Hủy
+            </button>
+            <button
+              disabled={busy}
+              className="bg-brand flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold text-on-accent transition enabled:hover:brightness-110 enabled:active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Lưu thay đổi
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
   )
 }
