@@ -174,8 +174,19 @@ export function BulkImport({
 
   // Existing artists by folded name, so "thang" or "NGỌT" become "Thắng" and "Ngọt".
   const known = useMemo(() => new Map(artists.map((a) => [fold(a.name), a.name])), [artists])
-  const canon = useCallback((names: string[]) => names.map((n) => known.get(fold(n)) ?? n), [known])
-  const isKnown = (s: string) => splitArtists(s).some((n) => known.has(fold(n)))
+  /** "MCK" is "RPT MCK": a name that is the whole, or a whole part, of exactly one artist on Spotifree. */
+  const knownAs = useCallback(
+    (n: string) => {
+      const f = fold(n)
+      if (known.has(f)) return known.get(f)
+      if (f.length < 3) return undefined
+      const hits = [...known].filter(([k]) => ` ${k} `.includes(` ${f} `))
+      return hits.length === 1 ? hits[0][1] : undefined
+    },
+    [known],
+  )
+  const canon = useCallback((names: string[]) => names.map((n) => knownAs(n) ?? n), [knownAs])
+  const isKnown = (s: string) => splitArtists(splitFeat(s).base).some((n) => !!knownAs(n))
 
   const isDup = useCallback(
     (title: string, main: string) => {
@@ -286,6 +297,15 @@ export function BulkImport({
     if (!audio.length) return toast(images.length ? 'Thả kèm file nhạc (MP3) cùng với ảnh' : 'Chưa có file nhạc nào')
     setCountdown(null)
     setReading(true)
+    // "Tên bài - Nghệ sĩ" or "Nghệ sĩ - Tên bài"? The side that's an artist on Spotifree, or that comes back
+    // in several of the files dropped together (the same singer), is the artist.
+    const sides = new Map<string, number>()
+    for (const f of audio) {
+      const p = cleanTitle(f.name).split(/\s+[-–—]\s+/)
+      if (p.length < 2) continue
+      for (const side of new Set([p[0], p[p.length - 1]].map((x) => fold(splitFeat(x).base)))) sides.set(side, (sides.get(side) ?? 0) + 1)
+    }
+    const artistness = (side: string) => (isKnown(side) ? 2 : 0) + ((sides.get(fold(splitFeat(side).base)) ?? 0) > 1 ? 1 : 0)
     const made: Row[] = []
     for (const file of audio) {
       if (rowsRef.current.some((r) => r.file.name === file.name && r.file.size === file.size)) continue
@@ -299,7 +319,7 @@ export function BulkImport({
       const fromName = cleanTitle(title.includes(' - ') ? title : file.name)
       const parts = fromName.split(/\s+[-–—]\s+/)
       if ((!title || title.includes(' - ') || !artist) && parts.length >= 2) {
-        const artistFirst = isKnown(parts[0]) || !isKnown(parts[parts.length - 1])
+        const artistFirst = artistness(parts[0]) >= artistness(parts[parts.length - 1])
         const a = artistFirst ? parts[0] : parts[parts.length - 1]
         const t = artistFirst ? parts.slice(1).join(' - ') : parts.slice(0, -1).join(' - ')
         if (!artist || title.includes(' - ') || !title) title = t
@@ -776,7 +796,9 @@ function LookBadge({
       )}
       {r.look === 'sure' && !best && <span className={`${pill} bg-white/[0.06] text-subdued`}>Bạn đã tự điền</span>}
       {r.look === 'none' && (
-        <span className={`${pill} bg-white/[0.06] text-subdued`}>Không tìm thấy bài này • kiểm tra tên bài và nghệ sĩ</span>
+        <span className={`${pill} bg-white/[0.06] text-subdued`}>
+          Không có trên Apple Music • đã điền theo tên file, xem lại rồi bấm Thêm
+        </span>
       )}
       {r.look === 'error' && <span className={`${pill} bg-red-500/15 text-red-300`}>Không tra được (mạng)</span>}
       {others && r.state === 'ready' && (

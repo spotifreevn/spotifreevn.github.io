@@ -69,32 +69,47 @@ export interface Clues {
   duration: number | null
 }
 
-// iTunes Search allows about 20 lookups a minute: one at a time, a little apart.
+// iTunes Search allows only a few lookups in a row, then answers 502 for a while: one at a time, a few
+// seconds apart, slower after being turned away, and never the same question twice.
 let queue: Promise<unknown> = Promise.resolve()
 let last = 0
-const GAP = 3100
+let gap = 3100
+const asked = new Map<string, Promise<Entry[]>>()
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-function lookup(term: string): Promise<Entry[]> {
+function lookup(term: string, extra = '&entity=song&limit=12'): Promise<Entry[]> {
+  const url = `${API}?term=${encodeURIComponent(term)}&country=VN${extra}`
+  const cached = asked.get(url)
+  if (cached) return cached
   const run = async (): Promise<Entry[]> => {
-    const wait = last + GAP - Date.now()
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
-    last = Date.now()
-    const url = `${API}?term=${encodeURIComponent(term)}&entity=song&country=VN&limit=12`
-    let res = await fetch(url)
-    // Too many lookups: wait a little and try once more.
-    if (res.status === 403 || res.status === 429) {
-      await new Promise((r) => setTimeout(r, 30_000))
+    for (let k = 0; ; k++) {
+      const wait = last + gap - Date.now()
+      if (wait > 0) await pause(wait)
       last = Date.now()
-      res = await fetch(url)
+      const res = await fetch(url).catch(() => null)
+      if (res?.ok) {
+        try {
+          const data = (await res.json()) as { results?: Entry[] }
+          return (data.results ?? []).filter((r) => r.kind === 'song' && r.trackName)
+        } catch {
+          /* an error page instead of the answer: as if turned away */
+        }
+      }
+      // Turned away (502, 403, 429…) or no network: wait longer each time, and go slower from now on.
+      if (k >= 4) throw new Error(`iTunes ${res?.status ?? 'offline'}`)
+      gap = Math.min(gap * 1.5, 9000)
+      await pause([8000, 20_000, 40_000, 60_000][k])
     }
-    if (!res.ok) throw new Error(`iTunes ${res.status}`)
-    const data = (await res.json()) as { results?: Entry[] }
-    return (data.results ?? []).filter((r) => r.kind === 'song' && r.trackName)
   }
   const next = queue.then(run, run)
   queue = next.catch(() => {})
+  asked.set(url, next)
+  next.catch(() => asked.delete(url))
   return next
 }
+
+/** Every song of an artist (up to 200) in one lookup: several files by the same singer cost one question. */
+const catalogue = (artist: string) => lookup(artist, '&entity=song&attribute=artistTerm&limit=200')
 
 /** "VSTRA & Tyronee" / "Obito, Shiki & VSTRA" → names. */
 export const splitCredit = (s: string) =>
@@ -129,7 +144,9 @@ function score(e: Entry, c: Clues): number {
   // Artists: one of theirs is named somewhere in what we have.
   const knownArtist = c.artists.length > 0 || /\s[-–—|]\s/.test(c.text)
   // "MCK" is "RPT MCK"; "Sơn Tùng" is "Sơn Tùng M-TP".
-  const ours = c.artists.map(fold).filter(Boolean)
+  // Every name the file gives, whichever side of "-" it's on ("Tên bài - MCK (ft. Tage)").
+  const named0 = c.text.split(/\s+[-–—|｜]\s+|[(),&]|\b(?:ft|feat)\b\.?/i).map(fold)
+  const ours = [...c.artists.map(fold), ...named0].filter((x) => x.length >= 2)
   const named = credits.some((a) => has(hay, a)) || ours.some((o) => credits.some((a) => has(a, o) || has(o, a)))
   const artist = named ? 1 : knownArtist ? 0 : 0.5
   // Same letters, other accents ("Chim Sâu" for "Chìm Sâu"): a hair less.
@@ -189,11 +206,16 @@ export async function identify(c: Clues): Promise<Found[]> {
   ].filter((t, i, all) => t.trim().length > 1 && all.findIndex((x) => fold(x) === fold(t)) === i)
 
   const seen = new Map<string, Found>()
-  for (const term of terms) {
-    for (const e of await lookup(term)) {
+  const add = (list: Entry[]) => {
+    for (const e of list) {
       const key = `${fold(e.trackName)}|${fold(e.artistName)}|${fold(e.collectionName ?? '')}`
       if (!seen.has(key)) seen.set(key, toFound(e, score(e, c)))
     }
+  }
+  // First the singer's whole list (shared by every file of theirs), then the song itself.
+  if (main) add(await catalogue(main).catch(() => []))
+  for (const term of [...seen.values()].some((f) => f.score >= SURE) ? [] : terms) {
+    add(await lookup(term))
     // Sure enough already: no need to ask again.
     if ([...seen.values()].some((f) => f.score >= SURE)) break
   }
