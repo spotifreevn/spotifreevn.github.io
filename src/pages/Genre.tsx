@@ -27,7 +27,11 @@ export default function GenrePage() {
   const albumItems = genreAlbums.map((a) => resolve({ type: 'album', id: a.id, name: a.title })).filter((x): x is ResolvedContext => !!x)
   const genreArtists = artistsByGenre(id)
   // Everyone, verified artists first.
-  const artistItems = genreArtists.map((a) => resolve({ type: 'artist', id: a.id, name: a.name })).filter((x): x is ResolvedContext => !!x)
+  const artistItems = genreArtists
+    .map((a) => resolve({ type: 'artist', id: a.id, name: a.name }))
+    .filter((x): x is ResolvedContext => !!x)
+    // Here they're listed for this genre, even when most of their songs are in another one.
+    .map((x) => ({ ...x, subtitle: t('Nghệ sĩ • {0}', genre.name) }))
 
   return (
     <div className="pb-10">

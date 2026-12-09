@@ -61,7 +61,10 @@ export interface Album {
 export interface Artist {
   id: string
   name: string
+  /** Their main genre (the one most of their songs are in). */
   genre: string
+  /** Every genre they have songs in, most songs first: they're listed on each of those genre pages. */
+  genres?: string[]
   cover: CoverSpec
   sourceUrl?: string
   /** Wide photo for the top of the artist page. */

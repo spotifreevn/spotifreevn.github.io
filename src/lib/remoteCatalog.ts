@@ -153,10 +153,16 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       const own = visibleAlbums.filter((al) => al.artistId === id && !al.artistIds)
       const shared = visibleAlbums.filter((al) => al.artistIds?.includes(id))
       const image = x.image_url ?? [...own, ...shared].find((al) => al.cover.image)?.cover.image
+      // Songs per genre across their releases: an artist with Indie and V-Pop songs belongs to both genres.
+      const songsIn = new Map<string, number>()
+      for (const al of [...own, ...shared]) songsIn.set(al.genre, (songsIn.get(al.genre) ?? 0) + al.trackIds.length)
+      // Most songs first; on a tie, the genre of their newest release.
+      const genres = [...songsIn.keys()].sort((a, b) => songsIn.get(b)! - songsIn.get(a)!)
       return {
         id,
         name: x.name,
-        genre: (own[0] ?? shared[0])?.genre ?? 'vn',
+        genre: genres[0] ?? 'vn',
+        genres,
         cover: { ...coverFromString(x.id), image },
         banner: x.banner_url ?? undefined,
         photo: x.image_url ?? undefined,

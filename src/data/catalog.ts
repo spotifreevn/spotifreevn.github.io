@@ -172,7 +172,8 @@ export function isMainArtist(a: Artist | undefined) {
   if (!a) return false
   if (a.verified) return true
   if (mainFor !== albums.length) {
-    mainIds = new Set(albums.map((al) => al.artistId))
+    // Everyone credited as a main artist, shared releases included ("Wala, Thắng, Kế Phúc").
+    mainIds = new Set(albums.flatMap(albumArtistIds))
     mainFor = albums.length
   }
   return mainIds.has(a.id)
@@ -211,10 +212,10 @@ export const albumsByGenre = (genreId: string) =>
     genreId,
   )
 
-/** A genre's artists: well-known first, shuffled. */
+/** A genre's artists (everyone with songs in it): well-known first, shuffled. */
 export const artistsByGenre = (genreId: string) =>
   knownFirst(
-    artists.filter((a) => a.genre === genreId && isMainArtist(a)),
+    artists.filter((a) => (a.genres?.length ? a.genres.includes(genreId) : a.genre === genreId) && isMainArtist(a)),
     isWellKnown,
     genreId,
   )
