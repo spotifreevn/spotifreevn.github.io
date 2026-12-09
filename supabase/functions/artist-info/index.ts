@@ -1,0 +1,255 @@
+// Spotifree Studio → Nghệ sĩ: who an artist is, from Spotify and YouTube's official APIs.
+//
+// Supabase → Edge Functions → Deploy a new function → name it "artist-info", paste this file, Deploy.
+// Then Edge Functions → Secrets: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET (developer.spotify.com → your
+// app → Settings) and YOUTUBE_API_KEY (Google Cloud → APIs & Services → YouTube Data API v3 → API key).
+// The keys stay in Supabase: the app and the browser never see them.
+//
+// Only Studio admins may call it. Asked: { name, titles: their songs on Spotifree, spotifyId?: the one
+// picked }. Answers:
+// - spotify: the artist, `sure` when one of `titles` is theirs on Spotify (featured artists included);
+//   otherwise `candidates` to choose from, nothing filled in.
+// - youtube: their channel, only when a video of one of their songs is on it (or, for a name with no
+//   songs yet, a channel with exactly that name): picture, wide banner, and its description as the "about".
+// Information only: no music is fetched.
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
+
+const env = (k: string) => Deno.env.get(k) ?? ''
+const enc = encodeURIComponent
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+const has = (hay: string, needle: string) => !!needle && ` ${hay} `.includes(` ${needle} `)
+/** "Baby (feat. marzuz)" → "Baby", "Trả Cho Anh - Remix" → "Trả Cho Anh". */
+const bare = (s: string) =>
+  s
+    .replace(/\s*[([].*$/, '')
+    .replace(/\s+[-–—]\s.*$/, '')
+    .replace(/\s+(ft|feat)\.?\s.*$/i, '')
+    .trim()
+const core = (s: string) => fold(bare(s))
+
+interface Artist {
+  id: string
+  name: string
+  picture: string | null
+  fans: number
+  genres: string[]
+  url: string
+}
+interface Channel {
+  id: string
+  title: string
+  picture: string | null
+  banner: string | null
+  bio: string | null
+  fans: number
+  url: string
+}
+
+// ---------- Spotify ----------
+
+let token: { value: string; until: number } | null = null
+async function spotifyToken() {
+  if (token && token.until > Date.now() + 60_000) return token.value
+  const res = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${btoa(`${env('SPOTIFY_CLIENT_ID')}:${env('SPOTIFY_CLIENT_SECRET')}`)}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: 'grant_type=client_credentials',
+  })
+  if (!res.ok) throw new Error(`spotify_login ${res.status}`)
+  const data = await res.json()
+  token = { value: data.access_token, until: Date.now() + data.expires_in * 1000 }
+  return token.value
+}
+
+async function spotify(path: string): Promise<any> {
+  for (let k = 0; k < 2; k++) {
+    const res = await fetch(`https://api.spotify.com/v1/${path}`, { headers: { Authorization: `Bearer ${await spotifyToken()}` } })
+    if (res.status === 429 && k === 0) {
+      await new Promise((r) => setTimeout(r, Math.min(5, Number(res.headers.get('Retry-After')) || 2) * 1000))
+      continue
+    }
+    return res.ok ? res.json() : null
+  }
+  return null
+}
+
+const toArtist = (a: any): Artist => ({
+  id: a.id,
+  name: a.name,
+  picture: a.images?.[0]?.url ?? null,
+  fans: a.followers?.total ?? 0,
+  genres: a.genres ?? [],
+  url: a.external_urls?.spotify ?? `https://open.spotify.com/artist/${a.id}`,
+})
+
+async function findOnSpotify(name: string, titles: string[]) {
+  const f = fold(name)
+  const fits = (n: string) => {
+    const g = fold(n)
+    return g === f || (f.length >= 3 && g.length >= 3 && (has(g, f) || has(f, g)))
+  }
+  // Their songs decide: a track with the same name that credits this artist (main or featured).
+  const hits = new Map<string, number>()
+  for (const t of titles.slice(0, 3)) {
+    const res = await spotify(`search?type=track&market=VN&limit=10&q=${enc(`${bare(t)} ${name}`)}`)
+    for (const tr of res?.tracks?.items ?? []) {
+      if (!core(t) || core(tr.name) !== core(t)) continue
+      for (const a of tr.artists ?? []) if (fits(a.name)) hits.set(a.id, (hits.get(a.id) ?? 0) + 1)
+    }
+    if (hits.size) break
+  }
+  if (hits.size) {
+    const id = [...hits].sort((a, b) => b[1] - a[1])[0][0]
+    const a = await spotify(`artists/${id}`)
+    if (a) return { sure: toArtist(a), candidates: [] as Artist[] }
+  }
+  const res = await spotify(`search?type=artist&market=VN&limit=8&q=${enc(name)}`)
+  const candidates = ((res?.artists?.items ?? []) as any[])
+    .filter((a) => fits(a.name))
+    .map(toArtist)
+    .sort((a, b) => Number(fold(b.name) === f) - Number(fold(a.name) === f) || b.fans - a.fans)
+    .slice(0, 4)
+  return { sure: null, candidates }
+}
+
+// ---------- YouTube ----------
+
+async function youtube(path: string): Promise<any> {
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${env('YOUTUBE_API_KEY')}`)
+  return res.ok ? res.json() : null
+}
+
+/** "RPT MCK Official", "MCK - Topic" → "rpt mck", "mck". */
+const channelName = (s: string) => fold(s.replace(/\s*-\s*topic$/i, '').replace(/\b(official|music|channel|tv|vevo|offical)\b/gi, ' '))
+const isTopic = (s: string) => /\s-\s*topic$/i.test(s)
+
+/** The channel description without contacts and links: what's left is about the artist. */
+function aboutText(s: string) {
+  const lines = s
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        !/@|https?:\/\/|www\.|\.com\b|booking|contact|liên hệ|lien he|email|e-mail|hotline|sđt|\bsdt\b|zalo|business|management|\+?\d[\d .-]{7,}/i.test(
+          l,
+        ),
+    )
+  const text = lines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return text.length >= 30 ? text.slice(0, 2000) : null
+}
+
+async function findOnYouTube(names: string[], titles: string[]): Promise<Channel | null> {
+  const wanted = new Set(names.map(fold).filter(Boolean))
+  const fits = (title: string) => {
+    const g = channelName(title)
+    return [...wanted].some((w) => g === w || (w.length >= 3 && has(g, w)))
+  }
+  let id: string | null = null
+  // A video of one of their songs, on a channel named like them.
+  for (const t of titles.slice(0, 2)) {
+    const res = await youtube(`search?part=snippet&type=video&maxResults=8&regionCode=VN&q=${enc(`${bare(t)} ${names[0]}`)}`)
+    const item = ((res?.items ?? []) as any[]).find(
+      (v) => has(fold(v.snippet?.title ?? ''), core(t)) && !isTopic(v.snippet?.channelTitle ?? '') && fits(v.snippet?.channelTitle ?? ''),
+    )
+    if (item) {
+      id = item.snippet.channelId
+      break
+    }
+  }
+  // No songs to go by (adding a new artist): a channel with exactly their name, to be checked by hand.
+  if (!id && !titles.length) {
+    const res = await youtube(`search?part=snippet&type=channel&maxResults=5&q=${enc(names[0])}`)
+    const item = ((res?.items ?? []) as any[]).find(
+      (c) => !isTopic(c.snippet?.title ?? '') && wanted.has(channelName(c.snippet?.title ?? '')),
+    )
+    id = item?.snippet?.channelId ?? item?.id?.channelId ?? null
+  }
+  if (!id) return null
+  const res = await youtube(`channels?part=snippet,brandingSettings,statistics&id=${enc(id)}`)
+  const c = res?.items?.[0]
+  if (!c) return null
+  const thumbs = c.snippet?.thumbnails ?? {}
+  const pic: string | null = (thumbs.high ?? thumbs.medium ?? thumbs.default)?.url ?? null
+  const banner: string | null = c.brandingSettings?.image?.bannerExternalUrl ?? null
+  return {
+    id,
+    title: c.snippet?.title ?? '',
+    picture: pic ? pic.replace(/=s\d+-/, '=s800-') : null,
+    banner: banner ? `${banner}=w2560` : null,
+    bio: aboutText(c.snippet?.description ?? ''),
+    fans: Number(c.statistics?.subscriberCount) || 0,
+    url: c.snippet?.customUrl ? `https://www.youtube.com/${c.snippet.customUrl}` : `https://www.youtube.com/channel/${id}`,
+  }
+}
+
+// ---------- the request ----------
+
+export async function handle(req: Request): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (req.method !== 'POST') return json({ error: 'method' }, 405)
+
+  // Studio admins only (the same check the database uses).
+  const auth = req.headers.get('Authorization') ?? ''
+  const apikey = env('SUPABASE_ANON_KEY') || req.headers.get('apikey') || ''
+  const admin = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/is_admin`, {
+    method: 'POST',
+    headers: { apikey, Authorization: auth, 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+    .then((r) => (r.ok ? r.json() : false))
+    .catch(() => false)
+  if (admin !== true) return json({ error: 'not_admin' }, 403)
+
+  const missing = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'YOUTUBE_API_KEY'].filter((k) => !env(k))
+  if (missing.length) return json({ error: 'missing_keys', missing })
+
+  const body = await req.json().catch(() => null)
+  const name = String(body?.name ?? '')
+    .trim()
+    .slice(0, 100)
+  const titles: string[] = (Array.isArray(body?.titles) ? body.titles : [])
+    .map((t: unknown) => String(t).trim().slice(0, 150))
+    .filter(Boolean)
+    .slice(0, 5)
+  const picked = typeof body?.spotifyId === 'string' && /^[A-Za-z0-9]{10,40}$/.test(body.spotifyId) ? body.spotifyId : null
+  if (!name) return json({ error: 'no_name' }, 400)
+
+  try {
+    let sure: Artist | null = null
+    let candidates: Artist[] = []
+    if (picked) {
+      const a = await spotify(`artists/${picked}`)
+      sure = a ? toArtist(a) : null
+    } else ({ sure, candidates } = await findOnSpotify(name, titles))
+    // YouTube only for who it is: the artist found, or the one picked.
+    const channel = sure ? await findOnYouTube([name, sure.name], titles).catch(() => null) : null
+    return json({ sure, candidates, youtube: channel })
+  } catch (err) {
+    const msg = String((err as Error)?.message ?? err)
+    return json({ error: msg.startsWith('spotify_login') ? 'spotify_keys' : 'failed', detail: msg.slice(0, 200) }, 502)
+  }
+}
+
+Deno.serve(handle)

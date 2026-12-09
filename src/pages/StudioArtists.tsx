@@ -1,18 +1,21 @@
-import { Check, Loader2, Mic2, RotateCcw, ScanSearch, Sparkles, Undo2, Wand2 } from 'lucide-react'
+import { Check, Copy, ExternalLink, KeyRound, Loader2, Mic2, RotateCcw, ScanSearch, Sparkles, Undo2, Wand2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { artistDetails, fansLabel, imageFile, matchArtist, type Candidate } from '../lib/artistInfo'
+import functionCode from '../../supabase/functions/artist-info/index.ts?raw'
+import { fansLabel, imageFile, lookupArtist, NotReady, type Candidate, type Lookup } from '../lib/artistInfo'
 import { viError } from '../lib/errors'
 import { uploadFile } from '../lib/studio'
 import { supabase, type DbArtist } from '../lib/supabase'
+import { toast } from '../store/ui'
 
 /**
- * Studio → Nghệ sĩ, filled in by itself: each artist is recognised (src/lib/artistInfo.ts) and gets a photo,
- * a wide photo for the top of their page, an "about" text and the verified tick. Only what's still empty is
- * filled: nothing typed or picked in Studio is replaced, and every change can be undone.
+ * Studio → Nghệ sĩ, filled in by itself: each artist is recognised on Spotify by one of their songs on Spotifree
+ * (src/lib/artistInfo.ts) and gets their Spotify photo, and from their YouTube channel the wide banner and the
+ * "about" text, plus the verified tick. Artists it isn't sure about are only offered, never filled. Only what's
+ * still empty is filled: nothing typed or picked in Studio is replaced, and every change can be undone.
  */
 
 const AUTO_KEY = 'spotifree-studio-auto'
-const TRIED_KEY = 'spotifree-artist-tried'
+const TRIED_KEY = 'spotifree-artist-tried-2'
 /** Artists nothing was found for are looked up again after two weeks (or with "Tìm lại"). */
 const AGAIN_AFTER = 14 * 864e5
 
@@ -26,8 +29,6 @@ function triedAt(): Record<string, number> {
 function markTried(id: string) {
   localStorage.setItem(TRIED_KEY, JSON.stringify({ ...triedAt(), [id]: Date.now() }))
 }
-
-const NAMESAKES = 'Có nhiều người cùng tên nên chưa điền để tránh nhầm. Bấm Sửa để tự chọn ảnh.'
 
 /** No photo of their own, or nothing about them yet. */
 export const incomplete = (a: DbArtist) => !a.image_url || !a.bio?.trim()
@@ -49,40 +50,45 @@ interface Row {
   undo?: Undo
 }
 
-/** Fills what this artist is missing from who they are on Deezer (`c`), Wikipedia and TheAudioDB. */
-async function fillArtist(a: DbArtist, c: Candidate, titles: string[]) {
-  const info = await artistDetails(a.name, c, titles)
+/** Fills what this artist is missing from who they are (`look.sure`) on Spotify and YouTube. */
+async function fillArtist(a: DbArtist, look: Lookup) {
+  const who = look.sure!
+  const yt = look.youtube
   const fields: Partial<DbArtist> = {}
   const paths: string[] = []
   const got: string[] = []
+  const put = async (url: string, label: string) => {
+    const file = await imageFile(url, label)
+    if (!file) return null
+    const up = await uploadFile('images', file)
+    paths.push(up.path)
+    return up
+  }
   try {
-    if (!a.image_url && info.picture) {
-      const file = await imageFile(info.picture, a.name)
-      if (file) {
-        const up = await uploadFile('images', file)
-        paths.push(up.path)
+    if (!a.image_url) {
+      const from = who.picture ? 'Spotify' : yt?.picture ? 'YouTube' : ''
+      const up = from ? await put((who.picture ?? yt?.picture)!, a.name) : null
+      if (up) {
         Object.assign(fields, { image_url: up.url, image_path: up.path })
-        got.push('Ảnh đại diện')
+        got.push(`Ảnh từ ${from}`)
       }
     }
-    if (!a.banner_url && info.banner) {
-      const file = info.banner.copy ? await imageFile(info.banner.url, `${a.name} bia`) : null
-      if (file) {
-        const up = await uploadFile('images', file)
-        paths.push(up.path)
+    if (!a.banner_url && yt?.banner) {
+      const up = await put(yt.banner, `${a.name} bia`)
+      if (up) {
         Object.assign(fields, { banner_url: up.url, banner_path: up.path })
-      } else if (!info.banner.copy) Object.assign(fields, { banner_url: info.banner.url, banner_path: null })
-      if (fields.banner_url) got.push('Ảnh bìa')
+        got.push('Ảnh bìa từ YouTube')
+      }
     }
-    if (!a.bio?.trim() && info.bio) {
-      fields.bio = info.bio
-      got.push(info.bioFrom === 'wikipedia' ? 'Giới thiệu từ Wikipedia' : 'Giới thiệu')
+    if (!a.bio?.trim() && yt?.bio) {
+      fields.bio = yt.bio
+      got.push('Giới thiệu từ YouTube')
     }
-    if (!a.verified && got.length) {
+    if (!a.verified) {
       fields.verified = true
       got.push('Dấu xác minh')
     }
-    if (got.length) {
+    if (Object.keys(fields).length) {
       const { error } = await supabase!.from('artists').update(fields).eq('id', a.id)
       if (error) throw new Error(error.message)
     }
@@ -92,8 +98,7 @@ async function fillArtist(a: DbArtist, c: Candidate, titles: string[]) {
   }
   return {
     got,
-    mixed: info.mixed,
-    pic: (fields.image_url as string | undefined) ?? a.image_url ?? (info.mixed ? null : c.picture),
+    pic: (fields.image_url as string | undefined) ?? a.image_url ?? who.picture,
     undo: { fields: Object.keys(fields) as Undo['fields'], paths },
   }
 }
@@ -110,6 +115,7 @@ export function ArtistAutoFill({
 }) {
   const [rows, setRows] = useState<Row[]>([])
   const [running, setRunning] = useState(false)
+  const [setup, setSetup] = useState<string[] | null>(null)
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== 'off')
   const stop = useRef(false)
   const latest = useRef(artists)
@@ -134,24 +140,24 @@ export function ArtistAutoFill({
         const a = latest.current.find((x) => x.id === first.id) ?? first
         update(a.id, { step: 'busy' })
         try {
-          const m = await matchArtist(a.name, titlesOf(a.id))
+          const look = await lookupArtist(a.name, titlesOf(a.id))
+          setSetup(null)
           markTried(a.id)
-          if (m.sure) {
-            const r = await fillArtist(a, m.sure, titlesOf(a.id))
+          if (look.sure) {
+            const r = await fillArtist(a, look)
             changed ||= r.got.length > 0
-            update(
-              a.id,
-              r.got.length
-                ? { step: 'done', ...r }
-                : { step: 'none', pic: r.pic, msg: r.mixed ? NAMESAKES : 'Đã nhận ra, nhưng chưa có thêm gì để điền' },
-            )
-          } else if (m.candidates.length) update(a.id, { step: 'pick', cands: m.candidates })
-          else update(a.id, { step: 'none', msg: 'Không tìm thấy nghệ sĩ này' })
+            update(a.id, r.got.length ? { step: 'done', ...r } : { step: 'none', pic: r.pic, msg: 'Đã nhận ra, không có gì mới để điền' })
+          } else if (look.candidates.length) update(a.id, { step: 'pick', cands: look.candidates })
+          else update(a.id, { step: 'none', msg: 'Không tìm thấy trên Spotify' })
         } catch (err) {
+          if (err instanceof NotReady) {
+            setSetup(err.missing)
+            break
+          }
           update(a.id, { step: 'error', msg: viError(err) })
         }
       }
-      setRows((rs) => rs.filter((r) => r.step !== 'wait'))
+      setRows((rs) => rs.filter((r) => r.step !== 'wait' && r.step !== 'busy'))
       setRunning(false)
       if (changed) await onSaved()
     },
@@ -178,13 +184,10 @@ export function ArtistAutoFill({
     if (!a) return
     update(row.id, { step: 'busy' })
     try {
-      const r = await fillArtist(a, c, titlesOf(a.id))
-      update(
-        row.id,
-        r.got.length
-          ? { step: 'done', ...r }
-          : { step: 'none', pic: r.pic, msg: r.mixed ? NAMESAKES : 'Nghệ sĩ đã có đủ, không có gì mới để điền' },
-      )
+      const look = await lookupArtist(a.name, titlesOf(a.id), c.id)
+      if (!look.sure) return update(row.id, { step: 'error', msg: 'Không lấy được thông tin nghệ sĩ này, thử lại sau.' })
+      const r = await fillArtist(a, look)
+      update(row.id, r.got.length ? { step: 'done', ...r } : { step: 'none', pic: r.pic, msg: 'Nghệ sĩ đã có đủ, không có gì mới để điền' })
       if (r.got.length) await onSaved()
     } catch (err) {
       update(row.id, { step: 'error', msg: viError(err) })
@@ -215,8 +218,9 @@ export function ArtistAutoFill({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold tracking-[-0.01em]">Tự động hoàn thiện nghệ sĩ</h2>
           <p className="mt-0.5 text-sm leading-relaxed text-subdued">
-            Studio tự nhận ra từng nghệ sĩ, Việt Nam hay quốc tế, từ gạo cội đến Gen Z và người mới, dựa vào tên và các bài hát của họ, rồi
-            điền ảnh đại diện, ảnh bìa, giới thiệu và dấu xác minh. Chỉ điền chỗ còn trống, không thay những gì bạn đã nhập.
+            Studio tìm từng nghệ sĩ trên Spotify qua chính bài hát của họ, nên không nhầm người trùng tên, rồi điền ảnh từ Spotify, ảnh bìa
+            và giới thiệu từ kênh YouTube của họ, và dấu xác minh. Chưa chắc là ai thì để bạn chọn. Chỉ điền chỗ còn trống, không thay những
+            gì bạn đã nhập.
           </p>
         </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/[0.04] py-2 pr-2 pl-3.5 ring-1 ring-white/[0.08]">
@@ -241,7 +245,9 @@ export function ArtistAutoFill({
         </label>
       </div>
 
-      {running ? (
+      {setup ? (
+        <SetupCard missing={setup} onRetry={() => void run(todo)} />
+      ) : running ? (
         <div className="mt-4 rounded-2xl bg-accent/[0.07] p-3.5 ring-1 ring-accent/20" role="status">
           <div className="flex items-center gap-2.5 text-sm">
             <ScanSearch size={17} className="shrink-0 text-accent" />
@@ -330,7 +336,7 @@ export function ArtistAutoFill({
                   )}
                 </div>
                 {r.step === 'wait' && <p className="text-xs text-subdued">Đang chờ</p>}
-                {r.step === 'busy' && <p className="text-xs text-subdued">Đang tìm ảnh và giới thiệu…</p>}
+                {r.step === 'busy' && <p className="text-xs text-subdued">Đang tìm trên Spotify và YouTube…</p>}
                 {r.step === 'done' && (
                   <div className="mt-1 flex flex-wrap gap-1">
                     {r.got?.map((g) => (
@@ -348,7 +354,9 @@ export function ArtistAutoFill({
                 )}
                 {r.step === 'pick' && (
                   <>
-                    <p className="text-xs text-subdued">Chưa chắc là ai. Chọn đúng người để điền:</p>
+                    <p className="text-xs text-subdued">
+                      Không thấy bài nào của họ trên Spotify nên chưa chắc là ai. Chọn đúng người để điền:
+                    </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {r.cands?.map((c) => (
                         <CandidateButton key={c.id} c={c} onClick={() => void pick(r, c)} />
@@ -372,6 +380,85 @@ export function ArtistAutoFill({
   )
 }
 
+/** What to do once: the keys and the Supabase function. */
+function SetupCard({ missing, onRetry }: { missing: string[]; onRetry: () => void }) {
+  const notDeployed = missing.includes('artist-info')
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(functionCode)
+      toast('Đã sao chép mã hàm artist-info')
+    } catch {
+      toast('Không sao chép được, mở file trên GitHub để chép')
+    }
+  }
+  const link = 'font-semibold text-accent underline-offset-2 hover:underline'
+  return (
+    <div className="mt-4 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.08]">
+      <p className="flex items-center gap-2 text-sm font-bold">
+        <KeyRound size={16} className="text-accent" /> Cần bật một lần: Spotify và YouTube
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-subdued">
+        {notDeployed
+          ? 'Studio hỏi Spotify và YouTube qua hàm artist-info trên Supabase. Hàm này chưa có.'
+          : `Hàm artist-info đã chạy nhưng còn thiếu khóa: ${missing.join(', ')}.`}{' '}
+        Khóa chỉ nằm trong Supabase, ứng dụng và người nghe không thấy được.
+      </p>
+      <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed">
+        <li>
+          <b>Spotify:</b> vào{' '}
+          <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer" className={link}>
+            developer.spotify.com/dashboard
+          </a>{' '}
+          → Create app (chọn Web API) → Settings → chép <b>Client ID</b> và <b>Client secret</b>.
+        </li>
+        <li>
+          <b>YouTube:</b> vào{' '}
+          <a
+            href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=spotifree-517101"
+            target="_blank"
+            rel="noreferrer"
+            className={link}
+          >
+            Google Cloud (dự án spotifree-517101)
+          </a>{' '}
+          → Enable <b>YouTube Data API v3</b> → Credentials → Create credentials → <b>API key</b>.
+        </li>
+        <li>
+          <b>Supabase</b> → Edge Functions → Secrets: thêm <code>SPOTIFY_CLIENT_ID</code>, <code>SPOTIFY_CLIENT_SECRET</code>,{' '}
+          <code>YOUTUBE_API_KEY</code> với các giá trị vừa chép.
+        </li>
+        <li>
+          <b>Supabase</b> → Edge Functions → Deploy a new function → Via Editor → đặt tên <code>artist-info</code>, dán mã hàm → Deploy.
+        </li>
+      </ol>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/10"
+        >
+          <Copy size={15} /> Sao chép mã hàm
+        </button>
+        <a
+          href="https://github.com/spotifreevn/spotifreevn.github.io/blob/main/supabase/functions/artist-info/index.ts"
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-subdued ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
+        >
+          <ExternalLink size={15} /> Xem trên GitHub
+        </a>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="bg-brand flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-on-accent transition hover:brightness-110"
+        >
+          <RotateCcw size={15} /> Đã làm xong, thử lại
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function CandidateButton({ c, onClick, label }: { c: Candidate; onClick: () => void; label?: string }) {
   return (
     <button
@@ -380,16 +467,12 @@ function CandidateButton({ c, onClick, label }: { c: Candidate; onClick: () => v
       className="flex max-w-full items-center gap-2 rounded-full bg-white/[0.05] py-1 pr-3 pl-1 text-left ring-1 ring-white/10 transition hover:bg-white/10 hover:ring-accent/50"
     >
       <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 text-subdued">
-        {c.picture ? (
-          <img src={c.picture.replace('1000x1000', '120x120')} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <Mic2 size={13} />
-        )}
+        {c.picture ? <img src={c.picture} alt="" className="h-full w-full object-cover" /> : <Mic2 size={13} />}
       </span>
       <span className="min-w-0 text-xs leading-tight">
         <b className="block truncate">{c.name}</b>
         <span className="text-subdued">
-          {fansLabel(c.fans)} người theo dõi{c.albums ? ` • ${c.albums} phát hành` : ''}
+          {fansLabel(c.fans)} người theo dõi{c.genres[0] ? ` • ${c.genres[0]}` : ''}
         </span>
       </span>
       {label && <span className="ml-1 shrink-0 text-xs font-bold text-accent">{label}</span>}
@@ -397,8 +480,9 @@ function CandidateButton({ c, onClick, label }: { c: Candidate; onClick: () => v
   )
 }
 
-/** What the forms get from "Tự tìm": files to upload like ones picked by hand. */
+/** What the forms get from "Tự tìm": files to upload like ones picked by hand, and the name on Spotify. */
 export interface Looked {
+  name: string
   image: File | null
   banner: File | null
   bio: string | null
@@ -420,44 +504,74 @@ export function ArtistLookup({
   live?: boolean
   onUse: (x: Looked) => string[]
 }) {
-  const [phase, setPhase] = useState<'idle' | 'looking' | 'pick' | 'filling' | 'done' | 'none'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'looking' | 'pick' | 'filling' | 'done' | 'none' | 'setup' | 'error'>('idle')
   const [cands, setCands] = useState<Candidate[]>([])
   const [msg, setMsg] = useState('')
   const asked = useRef(0)
+  /** The name the form just took from Spotify: not a new name to look up. */
+  const adopted = useRef('')
   const trimmed = name.trim()
+  const titleKey = titles.join('|')
 
-  const use = useCallback(
-    async (c: Candidate) => {
-      const n = ++asked.current
-      setPhase('filling')
-      const info = await artistDetails(trimmed, c, titles).catch(() => null)
+  const failed = (err: unknown) => {
+    if (err instanceof NotReady) return setPhase('setup')
+    setMsg(viError(err))
+    setPhase('error')
+  }
+
+  const apply = useCallback(
+    async (look: Lookup, n: number) => {
+      const who = look.sure!
+      const yt = look.youtube
       const [image, banner] = await Promise.all([
-        info?.picture ? imageFile(info.picture, trimmed) : null,
-        info?.banner?.copy ? imageFile(info.banner.url, `${trimmed} bia`) : null,
+        who.picture ? imageFile(who.picture, trimmed) : yt?.picture ? imageFile(yt.picture, trimmed) : null,
+        yt?.banner ? imageFile(yt.banner, `${trimmed} bia`) : null,
       ])
       if (n !== asked.current) return
-      const got = onUse({ image, banner, bio: info?.bio ?? null })
+      adopted.current = who.name
+      const got = onUse({ name: who.name, image, banner, bio: yt?.bio ?? null })
       setMsg(
-        got.length ? `Đã điền ${got.join(', ')} của ${trimmed}. Xem lại rồi lưu.` : `${trimmed} đã có đủ ảnh và giới thiệu, không thay gì.`,
+        got.length
+          ? `Đã điền ${got.join(', ')} của ${who.name} (Spotify${yt ? ' và YouTube' : ''}). Xem lại rồi lưu.`
+          : `${trimmed} đã có đủ ảnh và giới thiệu, không thay gì.`,
       )
       setPhase('done')
     },
-    [trimmed, onUse, titles],
+    [trimmed, onUse],
   )
+
+  const use = async (c: Candidate) => {
+    const n = ++asked.current
+    setPhase('filling')
+    try {
+      const look = await lookupArtist(trimmed, titles, c.id)
+      if (n !== asked.current) return
+      if (!look.sure) throw new Error('Không lấy được thông tin nghệ sĩ này, thử lại sau.')
+      await apply(look, n)
+    } catch (err) {
+      if (n === asked.current) failed(err)
+    }
+  }
 
   const look = useCallback(async () => {
     const n = ++asked.current
     setPhase('looking')
-    const m = await matchArtist(trimmed, titles).catch(() => null)
-    if (n !== asked.current) return
-    const list = m ? (m.sure ? [m.sure, ...m.candidates.filter((c) => c.id !== m.sure!.id)] : m.candidates).slice(0, 3) : []
-    if (!live && m?.sure) return void use(m.sure)
-    setCands(list)
-    setPhase(list.length ? 'pick' : 'none')
-  }, [trimmed, live, use, titles.join('|')])
+    try {
+      const res = await lookupArtist(trimmed, titles)
+      if (n !== asked.current) return
+      if (res.sure) {
+        // Their song says who it is: fill straight away when asked with the button, offer it while typing.
+        if (!live) return void (await apply(res, n))
+        setCands([res.sure])
+      } else setCands(res.candidates.slice(0, 3))
+      setPhase(res.sure || res.candidates.length ? 'pick' : 'none')
+    } catch (err) {
+      if (n === asked.current) failed(err)
+    }
+  }, [trimmed, live, apply, titleKey])
 
   useEffect(() => {
-    if (!live) return
+    if (!live || trimmed === adopted.current) return
     asked.current++
     if (trimmed.length < 2) return setPhase('idle')
     const t = setTimeout(() => void look(), 700)
@@ -467,7 +581,7 @@ export function ArtistLookup({
   if (live && phase === 'idle') return null
   return (
     <div className="rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]" aria-live="polite">
-      {!live && (phase === 'idle' || phase === 'none' || phase === 'done') && (
+      {!live && ['idle', 'none', 'done', 'error'].includes(phase) && (
         <button
           type="button"
           disabled={!trimmed}
@@ -480,12 +594,14 @@ export function ArtistLookup({
       {(phase === 'looking' || phase === 'filling') && (
         <p className="flex items-center gap-2 text-sm text-subdued">
           <Loader2 size={15} className="animate-spin text-accent" />
-          {phase === 'looking' ? `Đang tìm "${trimmed}"…` : 'Đang lấy ảnh và giới thiệu…'}
+          {phase === 'looking' ? `Đang tìm "${trimmed}" trên Spotify…` : 'Đang lấy ảnh, ảnh bìa và giới thiệu…'}
         </p>
       )}
       {phase === 'pick' && (
         <>
-          <p className="mb-2 text-xs font-semibold text-subdued">Có phải nghệ sĩ này? Bấm để điền ảnh, ảnh bìa và giới thiệu:</p>
+          <p className="mb-2 text-xs font-semibold text-subdued">
+            Có phải nghệ sĩ này trên Spotify? Bấm để điền ảnh, ảnh bìa và giới thiệu:
+          </p>
           <div className="flex flex-wrap gap-1.5">
             {cands.map((c) => (
               <CandidateButton key={c.id} c={c} label="Dùng" onClick={() => void use(c)} />
@@ -495,9 +611,15 @@ export function ArtistLookup({
       )}
       {phase === 'none' && (
         <p className={`text-xs text-subdued ${live ? '' : 'mt-2'}`}>
-          Không tìm thấy "{trimmed}". Bạn vẫn có thể chọn ảnh và nhập giới thiệu như bình thường.
+          Không tìm thấy "{trimmed}" trên Spotify. Bạn vẫn có thể chọn ảnh và nhập giới thiệu như bình thường.
         </p>
       )}
+      {phase === 'setup' && (
+        <p className={`text-xs text-subdued ${live ? '' : 'mt-2'}`}>
+          Chưa bật tìm thông tin từ Spotify và YouTube: xem hướng dẫn ở khung "Tự động hoàn thiện nghệ sĩ" trong mục Nghệ sĩ.
+        </p>
+      )}
+      {phase === 'error' && <p className={`text-xs text-red-300 ${live ? '' : 'mt-2'}`}>{msg}</p>}
       {phase === 'done' && (
         <p className={`flex items-start gap-1.5 text-xs text-accent ${live ? '' : 'mt-2'}`}>
           <Check size={14} className="mt-px shrink-0" /> {msg}

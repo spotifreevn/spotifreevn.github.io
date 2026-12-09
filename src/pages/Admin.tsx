@@ -889,6 +889,11 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
   // "Có phải nghệ sĩ này?": fills what's still empty (for an artist already added, what they don't have yet).
   const fillIn = (x: Looked) => {
     const got: string[] = []
+    // A new artist takes their name as written on Spotify ("mck" → "RPT MCK").
+    if (!existing && x.name && x.name !== name.trim()) {
+      setName(x.name)
+      got.push('tên')
+    }
     if (x.image && !image && !existing?.image_url) {
       setImage(x.image)
       got.push('ảnh đại diện')

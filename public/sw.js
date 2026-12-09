@@ -24,8 +24,6 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return
   if (req.headers.has('range') || req.destination === 'audio') return
-  // Frames (Studio's Deezer bridge) are pages too, but must never be kept as the app shell.
-  if (req.destination === 'iframe') return
   // "Is there a newer version?" checks must reach the network, and aren't worth keeping.
   if (req.cache === 'no-store') return
 
