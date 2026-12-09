@@ -1766,96 +1766,160 @@ html[data-motion='reduce']
 }
 
 /* ---- Synced lyrics ----
-   Clean and calm: the line being sung is plain white and full size; the others are smaller, fainter and
-   a little soft, more so the further away they are, like a lens focused on the singer. When the song moves
-   on, the lines glide up one after another (see SyncedLyrics: --lyr-delay, translate) rather than as one
-   block. Only opacity, scale, blur and translate change, all handled by the graphics card. Reading by hand
+   Clean and quiet: the line being sung is plain white; the others fade with distance, the lines already
+   sung the most. When the song moves on, the lines glide up one after another (see SyncedLyrics) rather
+   than as one block. Only opacity and transform change, both handled by the graphics card, so nothing
+   has to be redrawn (no blur or size change: they made the text shimmer and stutter). Reading by hand
    (or hovering) brings every line into focus. */
-.lyr-line,
-.lyr-gap {
-  transition:
-    opacity 0.6s ease,
-    scale 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.7s ease,
-    translate 0.95s cubic-bezier(0.22, 1, 0.36, 1) var(--lyr-delay, 0ms);
-}
 .lyr-line {
   color: #fff;
-  opacity: 0.22;
-  scale: 0.94;
-  transform-origin: left center;
-  filter: blur(1.6px);
-}
-.lyr-line[data-dist='0'] {
-  opacity: 1;
-  scale: 1;
-  filter: none;
-}
-.lyr-line[data-dist='-1'],
-.lyr-line[data-dist='1'] {
-  opacity: 0.42;
-  scale: 0.96;
-  filter: blur(0.4px);
-}
-.lyr-line[data-dist='-2'],
-.lyr-line[data-dist='2'] {
   opacity: 0.3;
-  scale: 0.95;
-  filter: blur(1px);
+  transition: opacity 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.lyr-line[data-dist^='-'] {
+  opacity: 0.2;
+}
+.lyr-line[data-dist='1'] {
+  opacity: 0.5;
+}
+.lyr-line[data-dist='2'] {
+  opacity: 0.36;
 }
 .lyr .lyr-line:hover,
 .lyr .lyr-line:focus-visible {
   opacity: 0.85;
-  scale: 1;
-  filter: none;
-}
-/* Reading by hand: every line plain white, the one being sung included (its fill comes back with the song). */
-.lyr[data-browsing] .lyr-line {
-  opacity: 1;
-  scale: 1;
-  filter: none;
-}
-.lyr[data-browsing] .lyr-word {
-  color: #fff;
-  background-image: none !important;
-}
-.lyr[data-browsing] .lyr-gap {
-  opacity: 1;
 }
 .lyr .lyr-line[data-dist='0'] {
   opacity: 1;
 }
-/* The new line's words brighten one after another, quickly: an entrance, not a guess at when each word is
-   sung (only lyrics timed word by word fill as they're sung, see .lyr-word). */
-.lyr-in {
-  animation: lyr-in 0.5s ease-out backwards;
+/* Reading by hand: every line plain white, the one being sung included (its fill comes back with the song). */
+.lyr[data-browsing] .lyr-line,
+.lyr[data-browsing] .lyr-gap {
+  opacity: 1;
 }
-@keyframes lyr-in {
+.lyr[data-browsing] :is(.lyr-word, .lyr-sheen) {
+  color: #fff;
+  background-image: none !important;
+}
+.lyr[data-browsing] .lyr-thread {
+  opacity: 0;
+}
+/* A line that lights up whole does it in one sweep from left to right: a soft bright edge runs across it. */
+.lyr-sheen {
+  background: linear-gradient(90deg, #fff 42%, rgba(255, 255, 255, 0.42) 58%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lyr-sheen 0.85s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+@keyframes lyr-sheen {
   from {
-    opacity: 0.25;
+    background-position: 100% 0;
   }
 }
 .lyr-word {
   display: inline-block;
-  transition: translate 0.25s ease;
+  transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .lyr-word[data-singing] {
   translate: 0 -0.05em;
 }
-html[data-motion='reduce'] :is(.lyr-line, .lyr-gap, .lyr-in, .lyr-word) {
+/* The thin bar under the line being sung, filling for as long as the line lasts (see Thread). */
+.lyr-thread {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.12);
+  animation: lyr-thread-in 0.5s 0.15s ease backwards;
+  transition: opacity 0.3s ease;
+}
+.lyr-thread-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-accent-2));
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+@keyframes lyr-thread-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Intro, dạo nhạc, outro: three dots, each filling from its middle in turn. The dots breathe while they
+   wait, growing from their left edge so the first never pokes out of the column. */
+.lyr-gap {
+  opacity: 0.35;
+  transition: opacity 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.lyr-gap[data-on] {
+  opacity: 1;
+}
+.lyr-dots {
+  transform-origin: left center;
+}
+.lyr-gap[data-on] .lyr-dots {
+  animation: lyr-breathe 2.6s ease-in-out infinite;
+}
+@keyframes lyr-breathe {
+  50% {
+    transform: scale(1.12);
+  }
+}
+.lyr-dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.22);
+}
+@media (min-width: 768px) {
+  .lyr-dot {
+    width: 16px;
+    height: 16px;
+  }
+}
+.lyr-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  transform: scale(var(--fill, 0));
+}
+.lyr-gap:not([data-on]) .lyr-dot::after {
+  transition: transform 0.4s ease;
+}
+.lyr-gap-label {
+  color: rgb(255 255 255 / 0.6);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.lyr-gap[data-on] .lyr-gap-label {
+  opacity: 1;
+}
+html[data-motion='reduce'] :is(.lyr-line, .lyr-gap, .lyr-sheen, .lyr-word, .lyr-dots, .lyr-thread),
+html[data-motion='reduce'] .lyr-dot::after {
   animation: none !important;
   transition: opacity 0.2s ease !important;
-  scale: none !important;
   translate: none !important;
-  filter: none !important;
+}
+html[data-motion='reduce'] .lyr-thread {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.lyr-line, .lyr-gap, .lyr-in, .lyr-word) {
+  :is(.lyr-line, .lyr-gap, .lyr-sheen, .lyr-word, .lyr-dots, .lyr-thread),
+  .lyr-dot::after {
     animation: none !important;
     transition: opacity 0.2s ease !important;
-    scale: none !important;
     translate: none !important;
-    filter: none !important;
+  }
+  .lyr-thread {
+    display: none;
   }
 }
 /* The lyrics fade out at the top and bottom of their column, without a scrollbar. */
