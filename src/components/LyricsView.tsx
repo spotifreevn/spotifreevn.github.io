@@ -4,6 +4,9 @@ import { currentTime, usePlayer, useProgress } from '../store/player'
 import type { Track } from '../types'
 import { t } from '../lib/i18n'
 
+/** How long after the last scroll by hand the lyrics go back to the line being sung. */
+const BACK_AFTER = 3000
+
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type LoadedLyrics = { id: string; lyrics: Lyrics | null; error?: boolean }
@@ -45,30 +48,38 @@ export function SyncedLyrics({
   // A touch ahead, so a line lights up as it's sung rather than just after.
   const active = activeBlock(blocks, time + 0.1)
   const listRef = useRef<HTMLDivElement>(null)
-  /** Scrolled by hand recently: don't pull the view back to the song for a moment. */
-  const userScrolled = useRef(0)
-  /** Reading by hand: every line comes into focus until the view follows the song again. */
+  /**
+   * Reading by hand (wheel, finger, Page Up/Down…): every line comes into full focus and the view stays
+   * where it's put. A moment after the last scroll it glides back to the line being sung.
+   */
   const [browsing, setBrowsing] = useState(false)
 
   useEffect(() => {
     let timer = 0
     const mark = () => {
-      userScrolled.current = Date.now()
       setBrowsing(true)
       clearTimeout(timer)
-      timer = window.setTimeout(() => setBrowsing(false), 4000)
+      timer = window.setTimeout(() => setBrowsing(false), BACK_AFTER)
+    }
+    const keys = new Set(['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'])
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (keys.has(e.key) && !e.ctrlKey && !e.metaKey && !el?.closest('input, textarea, select, [contenteditable]')) mark()
     }
     window.addEventListener('wheel', mark, { passive: true })
     window.addEventListener('touchmove', mark, { passive: true })
+    window.addEventListener('keydown', onKey)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('wheel', mark)
       window.removeEventListener('touchmove', mark)
+      window.removeEventListener('keydown', onKey)
     }
   }, [])
 
+  // Follow the song: when the line changes, and when reading by hand stops (no waiting for the next line).
   useEffect(() => {
-    if (active < 0 || Date.now() - userScrolled.current < 4000) return
+    if (active < 0 || browsing) return
     const list = listRef.current
     const el = list?.querySelector<HTMLElement>(`[data-line="${active}"]`)
     const box = scroller?.current
@@ -98,10 +109,9 @@ export function SyncedLyrics({
       x.style.transition = ''
       x.style.translate = ''
     })
-  }, [active, scroller])
+  }, [active, scroller, browsing])
 
   const jump = (tk: number) => {
-    userScrolled.current = 0
     setBrowsing(false)
     seek(tk)
   }
