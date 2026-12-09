@@ -1930,6 +1930,65 @@ html[data-motion='reduce'] .lyr-thread {
 .fs-lyrics::-webkit-scrollbar {
   display: none;
 }
+/* The drum (full-screen player): the lyrics sit on a turning drum. The line being sung faces you flat in
+   the middle; the lines above and below tilt away and sink back, more the further they are, and the drum
+   turns as the song goes on. Each line's tilt follows where it is in the box (a scroll-driven animation,
+   run by the graphics card), so the turn is as smooth as the scrolling. Reading by hand flattens it. */
+@property --bend {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@supports (animation-timeline: view()) {
+  .lyr-drum {
+    perspective: 1100px;
+    perspective-origin: 35% 50%;
+  }
+  .lyr-drum > div,
+  .lyr-drum .lyr {
+    transform-style: preserve-3d;
+  }
+  .lyr-drum .lyr {
+    transition: --bend 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .lyr-drum .lyr[data-browsing] {
+    --bend: 0;
+  }
+  .lyr-drum :is(.lyr-line, .lyr-gap) {
+    animation: lyr-drum linear both;
+    animation-timeline: view();
+    animation-range: cover;
+  }
+}
+@keyframes lyr-drum {
+  0% {
+    transform: translateZ(calc(var(--bend) * -150px)) rotateX(calc(var(--bend) * 60deg));
+  }
+  12.5% {
+    transform: translateZ(calc(var(--bend) * -88px)) rotateX(calc(var(--bend) * 45deg));
+  }
+  25% {
+    transform: translateZ(calc(var(--bend) * -40px)) rotateX(calc(var(--bend) * 30deg));
+  }
+  37.5% {
+    transform: translateZ(calc(var(--bend) * -10px)) rotateX(calc(var(--bend) * 15deg));
+  }
+  50% {
+    transform: none;
+  }
+  62.5% {
+    transform: translateZ(calc(var(--bend) * -10px)) rotateX(calc(var(--bend) * -15deg));
+  }
+  75% {
+    transform: translateZ(calc(var(--bend) * -40px)) rotateX(calc(var(--bend) * -30deg));
+  }
+  87.5% {
+    transform: translateZ(calc(var(--bend) * -88px)) rotateX(calc(var(--bend) * -45deg));
+  }
+  100% {
+    transform: translateZ(calc(var(--bend) * -150px)) rotateX(calc(var(--bend) * -60deg));
+  }
+}
 
 /* Bộ chỉnh âm: the band being dragged or focused stands out. */
 .eq-dot circle {

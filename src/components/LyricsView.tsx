@@ -18,6 +18,9 @@ import { t } from '../lib/i18n'
 /** How long after the last scroll by hand the lyrics go back to the line being sung. */
 const BACK_AFTER = 3000
 
+/** Lines that tilt by where they are in the box (scroll-driven animations): the drum of the full-screen lyrics. */
+export const drumSupported = typeof CSS !== 'undefined' && CSS.supports('animation-timeline', 'view()')
+
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type LoadedLyrics = { id: string; lyrics: Lyrics | null; error?: boolean }
@@ -65,6 +68,7 @@ export function SyncedLyrics({
    */
   const [browsing, setBrowsing] = useState(false)
   const shown = useRef(false)
+  const drum = big && !!scroller && drumSupported
 
   useEffect(() => {
     let timer = 0
@@ -102,6 +106,14 @@ export function SyncedLyrics({
     const first = !shown.current
     shown.current = true
     const calm = reducedMotion()
+    // The drum (full-screen player): the view rolls smoothly to the line and the drum turns with it (each
+    // line's tilt follows its place in the box, see .lyr-drum). Measured without the tilt, which moves lines.
+    if (drum && box) {
+      let y = el.offsetHeight / 2
+      for (let n: HTMLElement | null = el; n && n !== box; n = n.offsetParent as HTMLElement | null) y += n.offsetTop
+      box.scrollTo({ top: y - box.clientHeight / 2, behavior: first || calm ? 'auto' : 'smooth' })
+      return
+    }
     // How far the view has to move to put the line in the middle.
     const line = el.getBoundingClientRect()
     const top = box ? box.getBoundingClientRect().top : 0
@@ -134,7 +146,7 @@ export function SyncedLyrics({
       })
       glide.id = GLIDE
     })
-  }, [active, scroller, browsing])
+  }, [active, scroller, browsing, drum])
 
   const jump = useCallback((tk: number) => {
     setBrowsing(false)

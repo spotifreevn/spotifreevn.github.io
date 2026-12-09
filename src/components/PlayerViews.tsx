@@ -242,7 +242,7 @@ export function FullscreenView() {
           </div>
           <div
             ref={scroller}
-            className={`fs-lyrics relative min-h-0 min-w-0 flex-1 overflow-y-auto ${rise(180).className}`}
+            className={`fs-lyrics lyr-drum relative min-h-0 min-w-0 flex-1 overflow-y-auto ${rise(180).className}`}
             style={rise(180).style}
             aria-label={t('Lời bài hát')}
           >
