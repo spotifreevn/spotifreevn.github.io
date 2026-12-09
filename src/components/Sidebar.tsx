@@ -14,7 +14,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type SyntheticEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { albumArtistName, albumById, artistById } from '../data/catalog'
 import { DRAG_PLAYLIST, DRAG_TRACK } from '../lib/drag'
@@ -24,7 +25,7 @@ import { useAuth } from '../store/auth'
 import { blendName, createBlend, useBlends } from '../store/blends'
 import { resizeSidebar, SIDEBAR, toggleSidebar, useLargeScreen, useLayout, useSidebarWide } from '../store/layout'
 import { useLibrary } from '../store/library'
-import { useContextState } from '../store/player'
+import { useContextState, useProgress } from '../store/player'
 import { asPlaylist, sharedPath, useSocial } from '../store/social'
 import { getTrack, useTrackStore } from '../store/tracks'
 import { toast } from '../store/ui'
@@ -39,6 +40,7 @@ import { t } from '../lib/i18n'
 
 type Filter = 'all' | 'playlist' | 'album' | 'artist'
 type Sort = 'recent' | 'added' | 'alpha'
+type Tip = { title: string; sub?: string; left: number; top: number }
 
 const sorts = (): [Sort, string][] => [
   ['recent', t('Gần đây')],
@@ -52,32 +54,72 @@ export function Sidebar() {
   const wide = useSidebarWide()
   const width = useLayout((s) => s.sidebarWidth)
   const navIndex = ['/', '/search'].indexOf(useLocation().pathname)
+  const live = useProgress((s) => s.isPlaying)
+  const [tip, setTip] = useState<Tip | null>(null)
+  // Icons only: a glass label slides out beside whatever the pointer (or the keyboard) is on.
+  const showTip = (e: SyntheticEvent<HTMLElement>) => {
+    if (wide) return
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')
+    if (!el || el.getAttribute('aria-expanded') === 'true') return setTip(null)
+    const r = el.getBoundingClientRect()
+    const a = e.currentTarget.getBoundingClientRect()
+    // Screen positions are zoomed by the text size setting; the label's own CSS pixels are zoomed again.
+    const zoom = a.width / (e.currentTarget.offsetWidth || a.width) || 1
+    setTip({ title: el.dataset.tip ?? '', sub: el.dataset.tipSub, left: a.right / zoom + 10, top: (r.top + r.height / 2) / zoom })
+  }
+  const hideTip = () => setTip(null)
   return (
     <div className="relative hidden shrink-0 md:flex" style={{ width: wide ? width : SIDEBAR.collapsed }}>
       <aside
         aria-label={t('Điều hướng và thư viện')}
-        className="glass panel relative flex w-full min-w-0 flex-col rounded-[var(--radius-panel)]"
+        className={`glass panel relative flex w-full min-w-0 flex-col rounded-[var(--radius-panel)] ${wide ? '' : 'rail'}`}
+        onPointerOver={showTip}
+        onPointerLeave={hideTip}
+        onFocus={(e) => e.target.matches(':focus-visible') && showTip(e)}
+        onBlur={hideTip}
+        onPointerDown={hideTip}
+        onScrollCapture={hideTip}
       >
-        <Link to="/" aria-label={t('Spotifree — Trang chủ')} className={`mt-5 mb-6 block w-fit ${wide ? 'mx-5' : 'mx-4'}`}>
-          <Logo withText={wide} />
+        <Link
+          to="/"
+          aria-label={t('Spotifree — Trang chủ')}
+          data-tip={wide ? undefined : 'Spotifree'}
+          data-tip-sub={wide ? undefined : live ? t('Đang phát nhạc') : t('Trang chủ')}
+          className={`mt-5 mb-6 block w-fit ${wide ? 'mx-5' : 'mx-auto'}`}
+        >
+          <Logo withText={wide} live={live} />
         </Link>
 
         <nav
           className={
             wide
               ? 'nav-seg relative mx-3 grid grid-cols-2 gap-1 rounded-[20px] bg-white/[0.04] p-1 ring-1 ring-white/[0.05]'
-              : 'space-y-1 px-3'
+              : 'nav-rail relative mx-auto grid w-11 gap-1.5'
           }
         >
+          {!wide && navIndex >= 0 && <span className="rail-drop" style={{ '--i': navIndex } as CSSProperties} aria-hidden />}
           {/* Kính lỏng: a drop of amber that slides to the page you are on. */}
           {wide && navIndex >= 0 && <span className="nav-drop" style={{ '--i': navIndex } as CSSProperties} aria-hidden />}
           <NavItem to="/" icon={<House size={19} />} label={t('Trang chủ')} wide={wide} />
           <NavItem to="/search" icon={<Compass size={19} />} label={t('Khám phá')} wide={wide} />
         </nav>
 
-        <div className="mx-5 my-4 h-px bg-white/[0.07]" />
+        <div className="mx-5 my-4 h-px bg-gradient-to-r from-transparent via-white/[0.14] to-transparent" />
         <LibraryList />
       </aside>
+      {tip &&
+        createPortal(
+          <div
+            key={tip.title + tip.top}
+            role="tooltip"
+            className="rail-tip pointer-events-none fixed z-[60] max-w-[260px] rounded-2xl bg-popover/90 px-3.5 py-2 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.8)] ring-1 ring-white/10 backdrop-blur-xl"
+            style={{ left: tip.left, top: tip.top }}
+          >
+            <div className="truncate text-[13.5px] leading-[1.3] font-bold">{tip.title}</div>
+            {tip.sub && <div className="truncate text-[12px] leading-[1.3] text-subdued">{tip.sub}</div>}
+          </div>,
+          document.body,
+        )}
       {large && (
         <ResizeHandle
           edge="right"
@@ -103,14 +145,15 @@ function NavItem({ to, icon, label, wide }: { to: string; icon: ReactNode; label
     <NavLink
       to={to}
       end
-      title={label}
+      aria-label={wide ? undefined : label}
+      data-tip={wide ? undefined : label}
       className={({ isActive }) =>
-        `group relative flex items-center rounded-2xl py-2.5 text-[14.5px] font-bold transition ${wide ? 'justify-center gap-2 px-2' : 'justify-center px-3'} ${
+        `group relative flex items-center rounded-2xl text-[14.5px] font-bold transition ${wide ? 'justify-center gap-2 px-2 py-2.5' : 'h-11 w-11 justify-center'} ${
           isActive ? 'bg-brand text-on-accent shadow-glow' : 'text-subdued hover:bg-white/[0.06] hover:text-white'
         }`
       }
     >
-      <span>{icon}</span>
+      <span className={wide ? '' : 'rail-icon'}>{icon}</span>
       {wide && <span>{label}</span>}
     </NavLink>
   )
@@ -158,13 +201,15 @@ function CreateButton({ compact }: { compact: boolean }) {
         aria-label={t('Tạo')}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={t('Tạo danh sách phát hoặc thư mục')}
+        title={compact ? undefined : t('Tạo danh sách phát hoặc thư mục')}
+        data-tip={compact ? t('Tạo') : undefined}
+        data-tip-sub={compact ? t('Danh sách phát, Giai điệu chung, thư mục') : undefined}
         onClick={() => setOpen(!open)}
-        className={`flex items-center gap-1.5 rounded-full font-bold transition ${
-          open ? 'bg-white text-black' : 'bg-white/[0.08] text-white hover:bg-white/15'
-        } ${compact ? 'h-9 w-9 justify-center' : 'h-9 px-3.5 text-[13px]'}`}
+        className={`flex items-center gap-1.5 font-bold transition ${
+          open ? 'bg-white text-black' : compact ? 'rail-create text-white' : 'bg-white/[0.08] text-white hover:bg-white/15'
+        } ${compact ? 'h-11 w-11 justify-center rounded-2xl' : 'h-9 rounded-full px-3.5 text-[13px]'}`}
       >
-        {open ? <X size={17} /> : <Plus size={17} />}
+        {open ? <X size={17} /> : <Plus size={compact ? 19 : 17} className={compact ? 'rail-plus' : ''} />}
         {!compact && t('Tạo')}
       </button>
       {open && (
@@ -431,14 +476,20 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
 
   return (
     <>
-      <div className={`flex items-center justify-between gap-2 pb-1 ${wide ? 'px-5' : 'flex-col px-4'}`}>
+      <div className={`flex items-center justify-between gap-2 pb-1 ${wide ? 'px-5' : 'flex-col gap-1.5 px-4'}`}>
         {!expanded && large ? (
           // Like Spotify: the library title folds the column to icons, or opens it again.
           <button
             onClick={toggleSidebar}
-            title={wide ? t('Thu gọn Thư viện') : t('Mở rộng Thư viện')}
+            title={wide ? t('Thu gọn Thư viện') : undefined}
             aria-label={wide ? t('Thu gọn Thư viện') : t('Mở rộng Thư viện')}
-            className="-ml-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1 text-[15px] font-bold text-white/90 transition hover:text-white"
+            data-tip={wide ? undefined : t('Thư viện')}
+            data-tip-sub={wide ? undefined : t('Bấm để mở rộng')}
+            className={
+              wide
+                ? '-ml-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1 text-[15px] font-bold text-white/90 transition hover:text-white'
+                : 'flex h-11 w-11 items-center justify-center rounded-2xl text-white/80 transition hover:bg-white/[0.07] hover:text-white'
+            }
           >
             <Library size={20} className={wide ? 'hidden' : ''} />
             <span className={textCls}>{t('Thư viện')}</span>
@@ -547,7 +598,7 @@ export function LibraryList({ expanded = false }: { expanded?: boolean }) {
 
       <div className="scroll-area min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {shown.map((r) => (
-          <Item key={r.key} row={r} pinned={pinned.includes(r.key)} textCls={textCls} onMenu={openMenu} />
+          <Item key={r.key} row={r} pinned={pinned.includes(r.key)} textCls={textCls} rail={!wide} onMenu={openMenu} />
         ))}
         {needle && shown.length === 0 && (
           <p className={`px-3 py-4 text-[13px] text-subdued ${textCls}`}>{t('Không tìm thấy “{0}” trong Thư viện.', query.trim())}</p>
@@ -587,11 +638,13 @@ function Item({
   row,
   pinned,
   textCls,
+  rail,
   onMenu,
 }: {
   row: Row
   pinned: boolean
   textCls: string
+  rail: boolean
   onMenu: (x: number, y: number, key: LibraryKey) => void
 }) {
   const playType = row.type === 'folder' || row.type === 'blend' ? 'playlist' : row.type
@@ -628,7 +681,10 @@ function Item({
   return (
     <NavLink
       to={row.to}
-      title={row.title}
+      title={rail ? undefined : row.title}
+      aria-label={rail ? row.title : undefined}
+      data-tip={rail ? row.title : undefined}
+      data-tip-sub={rail ? (playing ? t('Đang phát') : row.subtitle) : undefined}
       draggable={row.type === 'playlist'}
       onDragStart={(e) => {
         if (row.type !== 'playlist') return
@@ -649,12 +705,30 @@ function Item({
         onMenu(e.clientX, e.clientY, row.key)
       }}
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-xl p-2 transition ${
-          dropping ? 'bg-accent/15 ring-2 ring-accent' : isActive ? 'bg-white/[0.09]' : 'hover:bg-white/[0.05]'
-        }`
+        rail
+          ? `rail-item relative mx-auto flex w-fit items-center rounded-2xl p-1 transition ${dropping ? 'bg-accent/15 ring-2 ring-accent' : ''}`
+          : `flex items-center gap-3 rounded-xl p-2 transition ${
+              dropping ? 'bg-accent/15 ring-2 ring-accent' : isActive ? 'bg-white/[0.09]' : 'hover:bg-white/[0.05]'
+            }`
       }
     >
-      <span className={`shrink-0 overflow-hidden shadow-md ${row.type === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>{row.cover}</span>
+      <span
+        className={`relative shrink-0 overflow-hidden shadow-md ${rail ? 'rail-cover' : ''} ${row.type === 'artist' ? 'rounded-full' : 'rounded-lg'}`}
+      >
+        {row.cover}
+        {rail && active && (
+          // What is playing: an equalizer over the cover (still while paused).
+          <span
+            className={`rail-eq absolute inset-0 flex items-center justify-center gap-[3px] bg-black/50 ${playing ? 'is-on' : ''}`}
+            aria-hidden
+          >
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+      </span>
       <div className={`min-w-0 flex-1 ${textCls}`}>
         <div className={`truncate text-[14px] font-medium ${active ? 'text-accent' : ''}`}>{row.title}</div>
         <div className="flex items-center gap-1 truncate text-[12px] text-subdued">

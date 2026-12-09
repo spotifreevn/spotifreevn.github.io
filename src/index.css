@@ -1019,6 +1019,184 @@ html[data-theme='liquid'] .nav-seg a[aria-current='page'] {
   background: none;
   box-shadow: none;
 }
+
+/* ---- The icons-only column (Thư viện thu gọn) ---- */
+/* Trang chủ / Khám phá: in Kính lỏng the amber drop slides between them, as in the wide column. */
+.rail-drop {
+  display: none;
+}
+html[data-theme='liquid'] .rail-drop {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 44px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -4px 10px rgb(120 40 0 / 0.3),
+    var(--shadow-glow);
+  transform: translateY(calc(var(--i) * 50px));
+  transition: transform 0.6s cubic-bezier(0.3, 1.45, 0.45, 1);
+}
+html[data-theme='liquid'] .nav-rail a[aria-current='page'] {
+  background: none;
+  box-shadow: none;
+}
+.rail-icon {
+  transition: scale 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.nav-rail a:hover .rail-icon {
+  scale: 1.14;
+}
+/* "+": glass that turns to amber, the plus turning a quarter. */
+.rail-create {
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+}
+.rail-create:hover {
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-glow);
+}
+.rail-plus {
+  transition: rotate 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.rail-create:hover .rail-plus {
+  rotate: 90deg;
+}
+/* Library covers: lift on hover; the page you are on gets an amber rim and a light on the column's edge. */
+.rail-item::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -7px;
+  width: 4px;
+  height: 0;
+  border-radius: 4px;
+  background: linear-gradient(var(--color-accent), var(--color-accent-2));
+  translate: 0 -50%;
+  transition: height 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.rail-item:hover::before {
+  height: 12px;
+}
+.rail-item[aria-current='page']::before {
+  height: 34px;
+  box-shadow: 0 0 12px rgb(255 140 60 / 0.65);
+}
+.rail-cover {
+  display: block;
+  transition:
+    transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1),
+    box-shadow 0.3s;
+}
+.rail-item:hover .rail-cover {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 12px 22px -8px rgb(0 0 0 / 0.75);
+}
+.rail-item[aria-current='page'] .rail-cover {
+  box-shadow:
+    0 0 0 2px var(--color-accent),
+    0 10px 24px -8px rgb(255 120 60 / 0.55);
+}
+/* What is playing: an amber equalizer over its cover, dancing while the music plays. */
+.rail-eq i {
+  display: block;
+  width: 3px;
+  height: 52%;
+  border-radius: 2px;
+  background: var(--color-accent);
+  box-shadow: 0 0 6px rgb(255 140 60 / 0.6);
+  scale: 1 0.35;
+}
+.rail-eq i:nth-child(2) {
+  scale: 1 0.8;
+}
+.rail-eq i:nth-child(3) {
+  scale: 1 0.55;
+}
+.rail-eq i:nth-child(4) {
+  scale: 1 0.25;
+}
+@keyframes rail-eq {
+  from {
+    scale: 1 0.22;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+html:not([data-motion='reduce']) .rail-eq.is-on i {
+  animation: rail-eq 0.8s ease-in-out infinite alternate;
+}
+html:not([data-motion='reduce']) .rail-eq.is-on i:nth-child(2) {
+  animation-duration: 0.55s;
+  animation-delay: -0.3s;
+}
+html:not([data-motion='reduce']) .rail-eq.is-on i:nth-child(3) {
+  animation-duration: 0.95s;
+  animation-delay: -0.5s;
+}
+html:not([data-motion='reduce']) .rail-eq.is-on i:nth-child(4) {
+  animation-duration: 0.7s;
+  animation-delay: -0.15s;
+}
+/* The label beside an icon: glass that springs out of the column. */
+.rail-tip {
+  translate: 0 -50%;
+  transform-origin: left center;
+}
+@keyframes rail-tip {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.92);
+  }
+}
+html:not([data-motion='reduce']) .rail-tip {
+  animation: rail-tip 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+/* The logo while music plays: light runs along the S (a sound wave) and the tile breathes. */
+.logo-wave {
+  opacity: 0;
+}
+/* One dash, longer gap than the path: it comes in at the head of the S and leaves at the tail, never split. */
+@keyframes logo-wave {
+  from {
+    stroke-dashoffset: 18;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes logo-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 6px 16px rgb(255 120 60 / 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 6px 22px rgb(255 120 60 / 0.75));
+  }
+}
+html:not([data-motion='reduce']) .logo-wave {
+  opacity: 0.75;
+  stroke-dasharray: 18 130;
+  animation: logo-wave 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+html:not([data-motion='reduce']) .logo-live {
+  animation: logo-glow 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-wave,
+  .logo-live,
+  .rail-tip,
+  .rail-eq i {
+    animation: none !important;
+  }
+  .logo-wave {
+    opacity: 0;
+  }
+}
 /* Phones: the tab bar floats over the page as a capsule of glass. */
 html[data-theme='liquid'] .mobile-dock {
   position: absolute;
