@@ -22,16 +22,15 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'playlist', label: 'Danh sách phát' },
 ]
 
-/** Results from the Spotify catalog under Spotifree's own results. */
-export function SpotifyResults({ q }: { q: string }) {
+/** Results from the Spotify catalog under Spotifree's own results (or alone when Spotifree has none). */
+export function SpotifyResults({ q, title }: { q: string; title: string }) {
   const query = useSettled(q.trim())
   const [tab, setTab] = useState<Tab>('all')
   if (query.length < 2) return null
   return (
     <section className="mt-4 mb-6">
       <div className="mb-1 px-4 md:px-7">
-        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Kho nhạc Spotify</div>
-        <h2 className="text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em] md:text-[26px]">Trên Spotify</h2>
+        <h2 className="text-[22px] leading-[1.25] font-extrabold tracking-[-0.01em] md:text-[26px]">{title}</h2>
       </div>
       <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto px-4 pt-2 md:px-7" role="tablist">
         {TABS.map((tb) => (
@@ -203,7 +202,7 @@ function KindCard({ kind, item }: { kind: SpKind; item: never }) {
 function Empty({ q }: { q: string }) {
   return (
     <div className="mx-4 rounded-2xl bg-white/[0.03] px-5 py-8 text-center ring-1 ring-white/[0.06] md:mx-7">
-      <div className="font-bold">Spotify không có kết quả cho "{q}"</div>
+      <div className="font-bold">Không có kết quả cho "{q}"</div>
       <div className="mt-1 text-sm text-subdued">Thử viết khác đi, ví dụ thêm dấu hoặc tên đầy đủ của nghệ sĩ.</div>
     </div>
   )

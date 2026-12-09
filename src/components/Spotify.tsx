@@ -77,7 +77,7 @@ export function SpotifyDock() {
         <SpotifyEmbed key={`${kind}:${id}`} kind={kind} id={id} height={80} title={title} />
         <button
           onClick={() => useSpotifyDock.setState({ kind: null, id: null, title: '' })}
-          aria-label="Đóng trình phát Spotify"
+          aria-label="Đóng trình phát"
           className="absolute -top-2.5 -right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#2b2a35] text-white/80 ring-1 ring-white/15 transition hover:bg-[#3a3946] hover:text-white"
         >
           <X size={15} />
@@ -124,11 +124,7 @@ export function OpenOnSpotify({ url, compact = false }: { url: string; compact?:
 
 /** Where the information comes from, under every Spotify section. */
 export function SpotifyCredit({ className = '' }: { className?: string }) {
-  return (
-    <p className={`text-xs leading-relaxed text-subdued ${className}`}>
-      Thông tin, ảnh bìa và trình phát do Spotify cung cấp. Nghe trọn bài cần đăng nhập tài khoản Spotify Premium.
-    </p>
-  )
+  return <p className={`text-xs leading-relaxed text-subdued ${className}`}>Nguồn: Spotify. Nghe trọn bài cần đăng nhập Spotify Premium.</p>
 }
 
 /** Artist names, each linking to their Spotify page here. */
@@ -180,7 +176,7 @@ export function SpCard({
         <div className={`pointer-events-none absolute inset-0 ring-1 ring-white/10 ring-inset ${shape}`} />
         {onPlay && (
           <button
-            aria-label={`Phát ${title} trên Spotify`}
+            aria-label={`Phát ${title}`}
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()

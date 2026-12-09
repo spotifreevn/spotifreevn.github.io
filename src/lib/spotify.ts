@@ -132,13 +132,13 @@ export const albumTypeName = (type: string) => TYPE_NAMES[type] ?? 'Album'
 export function spotifyErrorText(err: unknown): string {
   const reason = err instanceof SpotifyError ? err.reason : 'failed'
   if (reason === 'offline') return 'Không có mạng. Kết nối lại rồi thử lần nữa.'
-  if (reason === 'not_ready') return 'Kho nhạc Spotify chưa được bật trên Spotifree.'
+  if (reason === 'not_ready') return 'Kho nhạc chưa được bật.'
   if (reason === 'rate_limited') {
     const s = err instanceof SpotifyError && err.retryAfter > 0 ? Math.ceil(err.retryAfter) : 30
-    return `Spotify đang giới hạn số lần tìm. Thử lại sau khoảng ${s} giây.`
+    return `Đang có quá nhiều lượt tìm. Thử lại sau khoảng ${s} giây.`
   }
-  if (reason === 'not_found') return 'Không tìm thấy nội dung này trên Spotify.'
-  return 'Không tải được dữ liệu từ Spotify lúc này. Thử lại sau.'
+  if (reason === 'not_found') return 'Không tìm thấy nội dung này.'
+  return 'Không tải được dữ liệu lúc này. Thử lại sau.'
 }
 
 /** Loads once per `key` (and again on retry): { data, error, loading, retry }. */

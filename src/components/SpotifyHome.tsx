@@ -66,7 +66,7 @@ export function SpotifyHome() {
         </div>
       ) : (
         !!artists.data?.items.length && (
-          <Shelf title="Nghệ sĩ Việt trên Spotify" subtitle="Kho nhạc Spotify">
+          <Shelf title="Khám phá nghệ sĩ Việt" subtitle="Nổi bật">
             {artists.data.items.map((a) => (
               <SpCard
                 key={a.id}
@@ -86,7 +86,7 @@ export function SpotifyHome() {
         <CardsSkeleton />
       ) : (
         !!albums.data?.items.length && (
-          <Shelf title="Mới phát hành trên Spotify" subtitle={`Năm ${THIS_YEAR}`}>
+          <Shelf title="Mới ra mắt" subtitle={`Năm ${THIS_YEAR}`}>
             {albums.data.items.map((al) => (
               <SpCard
                 key={al.id}
@@ -105,7 +105,7 @@ export function SpotifyHome() {
         <CardsSkeleton />
       ) : (
         !!playlists.data?.items.length && (
-          <Shelf title="Danh sách phát nhạc Việt" subtitle="Kho nhạc Spotify">
+          <Shelf title="Danh sách phát nhạc Việt" subtitle="Tuyển chọn">
             {playlists.data.items.map((p) => (
               <SpCard
                 key={p.id}

@@ -42,7 +42,7 @@ function PlayInDock({ kind, id, title }: { kind: EmbedKind; id: string; title: s
   return (
     <button
       onClick={() => openInDock(kind, id, title)}
-      aria-label={`Phát ${title} trên Spotify`}
+      aria-label={`Phát ${title}`}
       className="bg-brand flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-on-accent shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95"
     >
       <Play size={26} fill="currentColor" className="ml-0.5" />
@@ -105,7 +105,7 @@ export function SpArtistPage() {
         color={color}
         hero={hero}
         backdrop={hero}
-        kind="Nghệ sĩ trên Spotify"
+        kind="Nghệ sĩ"
         title={artist.name}
         cover={<Cover spec={spCover(id, hero)} eager round className="h-full w-full" />}
         meta={
@@ -170,7 +170,7 @@ export function SpAlbumPage() {
         color={color}
         hero={hero}
         backdrop={hero}
-        kind={`${albumTypeName(album.album_type)} trên Spotify`}
+        kind={albumTypeName(album.album_type)}
         title={album.name}
         cover={<Cover spec={spCover(id, hero)} eager className="h-full w-full rounded-none" />}
         meta={
@@ -238,7 +238,7 @@ export function SpTrackPage() {
         color={color}
         hero={hero}
         backdrop={hero}
-        kind="Bài hát trên Spotify"
+        kind="Bài hát"
         title={track.name}
         cover={<Cover spec={spCover(id, hero)} eager className="h-full w-full rounded-none" />}
         meta={
@@ -265,7 +265,7 @@ export function SpTrackPage() {
       </ActionBar>
       <section className="mb-10 px-4 md:px-7">
         <SpotifyEmbed kind="track" id={id} height={152} title={track.name} />
-        {!track.playable && <p className="mt-2 text-sm text-subdued">Bài này hiện không phát được ở Việt Nam trên Spotify.</p>}
+        {!track.playable && <p className="mt-2 text-sm text-subdued">Bài này hiện không phát được ở Việt Nam.</p>}
       </section>
       {others.length > 0 && track.album && (
         <section>
@@ -294,7 +294,7 @@ export function SpPlaylistPage() {
     <div className="px-4 pt-24 pb-10 md:px-7">
       <div className="mb-5 flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Danh sách phát trên Spotify</div>
+          <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Danh sách phát</div>
           <h1 className="mt-1 line-clamp-2 text-3xl leading-[1.3] font-black tracking-[-0.01em] md:text-5xl">{name}</h1>
         </div>
         <OpenOnSpotify url={`https://open.spotify.com/playlist/${id}`} />
@@ -311,11 +311,10 @@ export function SpotifyBrowsePage() {
   return (
     <div className="pt-24 pb-10">
       <header className="mb-7 px-4 md:px-7">
-        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Kho nhạc Spotify</div>
-        <h1 className="mt-1 text-[34px] leading-[1.25] font-black tracking-[-0.01em] md:text-[46px]">Spotify trên Spotifree</h1>
+        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Khám phá</div>
+        <h1 className="mt-1 text-[34px] leading-[1.25] font-black tracking-[-0.01em] md:text-[46px]">Kho nhạc</h1>
         <p className="mt-2 max-w-2xl text-sm text-subdued">
-          Hàng triệu bài hát, nghệ sĩ và album từ Spotify. Gõ tên bất kỳ bài hát hay nghệ sĩ nào vào ô tìm kiếm ở trên, kết quả Spotify hiện
-          ở mục "Trên Spotify".
+          Hàng triệu bài hát, nghệ sĩ và album. Gõ tên bất kỳ bài hát hay nghệ sĩ nào vào ô tìm kiếm ở trên.
         </p>
       </header>
       <SpotifyHome />

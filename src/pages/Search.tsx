@@ -94,15 +94,7 @@ function Results({ q }: { q: string }) {
   const people = useFoundPeople(q)
 
   if (!foundTracks.length && !top && !people.length) {
-    return (
-      <>
-        <div className="mt-2 mb-6 px-3">
-          <h2 className="text-xl font-bold">{t('Spotifree chưa có bài nào cho "{0}"', q)}</h2>
-          <p className="mt-1 text-sm text-subdued">{t('Xem kết quả trong kho nhạc Spotify bên dưới.')}</p>
-        </div>
-        <SpotifyResults q={q} />
-      </>
-    )
+    return <SpotifyResults q={q} title={t('Kết quả cho "{0}"', q)} />
   }
 
   return (
@@ -158,7 +150,7 @@ function Results({ q }: { q: string }) {
           <TrackList rows={foundTracks.map((track) => ({ track }))} context={searchContext} />
         </section>
       )}
-      <SpotifyResults q={q} />
+      <SpotifyResults q={q} title={t('Thêm kết quả')} />
     </>
   )
 }

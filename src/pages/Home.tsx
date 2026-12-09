@@ -92,7 +92,7 @@ export default function Home() {
           <Chip to="/" active>
             {t('Tất cả')}
           </Chip>
-          <Chip to="/spotify">Spotify</Chip>
+          <Chip to="/kho-nhac">{t('Kho nhạc')}</Chip>
           {vnGenres.map((g) => (
             <Chip key={g.id} to={`/genre/${g.id}`}>
               {g.name}

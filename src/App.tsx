@@ -173,7 +173,7 @@ export default function App() {
                 <Route path="/jam/:id" element={<JamPage />} />
                 <Route path="/gift/:code" element={<GiftPage />} />
                 <Route path="/artist/:id" element={<ArtistPage />} />
-                <Route path="/spotify" element={<SpotifyBrowsePage />} />
+                <Route path="/kho-nhac" element={<SpotifyBrowsePage />} />
                 <Route path="/sp/artist/:id" element={<SpArtistPage />} />
                 <Route path="/sp/album/:id" element={<SpAlbumPage />} />
                 <Route path="/sp/track/:id" element={<SpTrackPage />} />
