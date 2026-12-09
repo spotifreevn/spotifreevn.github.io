@@ -5,13 +5,16 @@ import { supabase } from './supabase'
  * Studio → Nghệ sĩ: who an artist is and what they look like, from Spotify and YouTube's official APIs,
  * through the Supabase function supabase/functions/artist-info (it holds the keys; Studio admins only).
  * Information only, never music:
- * - Spotify: the artist, recognised by one of their songs on Spotifree (featured artists too), and their photo.
- * - YouTube: their channel (only when a video of their song is on it): wide banner and "about" text.
+ * - Spotify (when set up; it asks for Premium): the artist, recognised by one of their songs on Spotifree
+ *   (featured artists too), and their photo.
+ * - YouTube: their channel (only when a video of their song is on it): wide banner and "about" text, and
+ *   without Spotify, who they are and their photo too.
  */
 
 export interface Candidate {
-  /** Spotify artist id. */
+  /** Spotify artist id, or YouTube channel id ("UC…") when found without Spotify. */
   id: string
+  source: 'spotify' | 'youtube'
   name: string
   picture: string | null
   fans: number
