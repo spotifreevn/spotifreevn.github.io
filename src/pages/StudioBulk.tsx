@@ -70,7 +70,7 @@ type Look = 'wait' | 'busy' | 'sure' | 'likely' | 'none' | 'error'
 /** The fields "Nhận diện" fills in, kept to undo it. */
 type Filled = Pick<
   Row,
-  'title' | 'artists' | 'feat' | 'album' | 'albumArtist' | 'year' | 'genre' | 'track' | 'cover' | 'coverFrom' | 'coverUrl'
+  'title' | 'artists' | 'feat' | 'album' | 'albumType' | 'albumArtist' | 'year' | 'genre' | 'track' | 'cover' | 'coverFrom' | 'coverUrl'
 >
 
 interface Row {
@@ -81,6 +81,8 @@ interface Row {
   artists: string
   feat: string
   album: string
+  /** What Apple calls the album (Album or EP), when it was recognised. */
+  albumType?: 'Album' | 'EP'
   albumArtist: string
   year: string
   genre: string
@@ -244,6 +246,7 @@ export function BulkImport({
             artists: r.artists,
             feat: r.feat,
             album: r.album,
+            albumType: r.albumType,
             albumArtist: r.albumArtist,
             year: r.year,
             genre: r.genre,
@@ -261,6 +264,7 @@ export function BulkImport({
             artists: main.join(', '),
             feat: featured.join(', '),
             album: f.album,
+            albumType: f.albumType,
             albumArtist: f.album ? canon(f.albumArtist.split(/\s*(?:,|&)\s*/)).join(', ') : '',
             year: f.year || r.year,
             genre: genreFrom(f.genre) || r.genre,
@@ -439,7 +443,7 @@ export function BulkImport({
               ...r,
               touched: true,
               ...(all.artists.trim() ? { artists: canon(splitArtists(all.artists)).join(', ') } : {}),
-              ...(all.album.trim() ? { album: all.album.trim() } : {}),
+              ...(all.album.trim() ? { album: all.album.trim(), albumType: undefined } : {}),
               ...(all.year.trim() ? { year: all.year.trim() } : {}),
               ...(all.genre ? { genre: all.genre } : {}),
             },
@@ -496,6 +500,7 @@ export function BulkImport({
                   cover_path: cover?.path ?? null,
                   year: Number(r.year) || null,
                   genre: r.genre || null,
+                  ...(r.albumType ? { type: r.albumType } : {}),
                 })
                 .select('id')
                 .single()
@@ -962,7 +967,12 @@ function RowCard({
               <input disabled={locked} value={r.feat} onChange={(e) => onChange({ feat: e.target.value })} className={inputCls} />
             </Labeled>
             <Labeled label={r.album ? `Album${mark(true)}` : 'Album (trống = đĩa đơn)'}>
-              <input disabled={locked} value={r.album} onChange={(e) => onChange({ album: e.target.value })} className={inputCls} />
+              <input
+                disabled={locked}
+                value={r.album}
+                onChange={(e) => onChange({ album: e.target.value, albumType: undefined })}
+                className={inputCls}
+              />
             </Labeled>
             <Labeled label={`Năm${mark(!!r.year)}`}>
               <input

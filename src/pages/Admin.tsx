@@ -40,6 +40,7 @@ import { formatTime, LyricsPreview, LyricsSync, SmallButton } from './StudioLyri
 import { BulkImport } from './StudioBulk'
 import { Modal } from './StudioModal'
 import { BackupButton } from './StudioBackup'
+import { ReleaseTypeCheck } from './StudioReleaseTypes'
 import { ArtistAutoFill, ArtistLookup, type Looked } from './StudioArtists'
 import { LyricsLibraryPanel } from './StudioLyricsBulk'
 import { MfaChallenge, MfaReminder, SecurityPanel, useAssurance, type Assurance } from './StudioSecurity'
@@ -461,7 +462,10 @@ function Dashboard({ assurance }: { assurance: Assurance }) {
           <SongForm lists={lists} onSaved={refresh} />
         </>
       ) : tab === 'album' ? (
-        <AlbumForm lists={lists} onSaved={refresh} />
+        <>
+          <ReleaseTypeCheck albums={lists.albums} artists={lists.artists} onSaved={refresh} />
+          <AlbumForm lists={lists} onSaved={refresh} />
+        </>
       ) : (
         <>
           <ArtistAutoFill artists={realArtists(lists)} titlesOf={titlesOf} onSaved={refresh} />
@@ -1843,6 +1847,7 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
   const { songs, albums } = lists
   const [editing, setEditing] = useState<DbSong | null>(null)
   const albumTitle = new Map(albums.map((a) => [a.id, a.title]))
+  const albumKind = new Map(albums.map((a) => [a.id, a.type]))
   const albumCover = new Map(albums.map((a) => [a.id, a.cover_url]))
   const remove = async (s: DbSong) => {
     const ok = await confirmDialog({
@@ -1928,7 +1933,7 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
               <ul className="space-y-1 px-1.5 pb-1.5">
                 {byAlbum(g.songs, albums).map(([albumId, list]) => (
                   <li key={albumId ?? 'single'}>
-                    <GroupLabel>{albumId ? albumTitle.get(albumId) : 'Đĩa đơn'}</GroupLabel>
+                    <GroupLabel>{albumId ? `${albumTitle.get(albumId)} · ${asReleaseType(albumKind.get(albumId))}` : 'Đĩa đơn'}</GroupLabel>
                     <ul className="space-y-1">
                       {list.map((s) => (
                         <ItemRow
@@ -2158,9 +2163,9 @@ function RecentAlbums({ lists, onDeleted }: { lists: Lists; onDeleted: () => Pro
         title={a.title}
         subtitle={others.length ? `Phát hành chung với ${others.join(', ')}` : undefined}
         chips={[
-          asReleaseType(a.type) === 'EP' && (
+          asReleaseType(a.type) !== 'Album' && (
             <Chip key="t" tone="accent">
-              EP
+              {asReleaseType(a.type)}
             </Chip>
           ),
           a.year && (

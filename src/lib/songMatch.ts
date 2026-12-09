@@ -31,6 +31,8 @@ export interface Found {
   artists: string[]
   /** '' for a single. */
   album: string
+  /** What Apple calls the release ("… - EP" is an EP); undefined for a single. */
+  albumType?: 'Album' | 'EP'
   albumArtist: string
   year: string
   /** Apple Music's genre name ("Pop", "Hip-Hop/Rap"…). */
@@ -190,6 +192,7 @@ function toFound(e: Entry, s: number): Found {
     title: e.trackName.trim(),
     artists: splitCredit(e.artistName),
     album,
+    albumType: album ? (/ - EP$/i.test(rawAlbum) ? 'EP' : 'Album') : undefined,
     albumArtist: album ? (e.collectionArtistName ?? e.artistName).trim() : '',
     year: e.releaseDate?.slice(0, 4) ?? '',
     genre: e.primaryGenreName ?? '',
@@ -285,6 +288,24 @@ export async function itunesGenre(title: string, artists: string[]): Promise<str
       return sameName && !!e.primaryGenreName && splitCredit(e.artistName).some((a) => names.includes(fold(a)))
     })?.primaryGenreName ?? ''
   return pick(await catalogue(artists[0])) || pick(await lookup(`${artists[0]} ${title}`))
+}
+
+/**
+ * What Apple Music calls a release already on Spotifree: an album, an EP ("Suýt 1 - EP") or a single
+ * ("… - Single"). '' when Apple doesn't have it under that name and artist. One lookup per artist.
+ */
+export async function releaseType(title: string, artist: string): Promise<'Album' | 'EP' | 'Đĩa đơn' | ''> {
+  const want = fold(title)
+  const who = fold(artist)
+  if (!want || !who) return ''
+  const e = (await catalogue(artist)).find(
+    (e) =>
+      !!e.collectionName &&
+      fold(e.collectionName.replace(/ - (EP|Single)$/i, '')) === want &&
+      splitCredit(e.collectionArtistName ?? e.artistName).some((a) => fold(a) === who),
+  )
+  if (!e?.collectionName) return ''
+  return / - EP$/i.test(e.collectionName) ? 'EP' : / - Single$/i.test(e.collectionName) ? 'Đĩa đơn' : 'Album'
 }
 
 /** The cover as a file to upload; null if it can't be fetched. */
