@@ -33,8 +33,8 @@ import { toast } from '../store/ui'
 import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
-import { GenreAiPanel, GenresInput } from './StudioGenres'
-import { autoGenres, songGenres } from '../lib/genreAi'
+import { GenreAutoPanel, GenresInput } from './StudioGenres'
+import { autoGenres, songGenres } from '../lib/genreAuto'
 import { parseLyrics } from '../lib/lyrics'
 import { findLyrics, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
 import { formatTime, LyricsPreview, LyricsSync, SmallButton } from './StudioLyricsSync'
@@ -428,7 +428,7 @@ function Dashboard({ assurance }: { assurance: Assurance }) {
       {assurance.next !== 'aal2' && tab !== 'security' && <MfaReminder onOpen={() => setTab('security')} />}
       {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
       {loaded && <LyricsLibraryPanel songs={lists.songs} onDone={refresh} />}
-      {loaded && <GenreAiPanel songs={lists.songs} onDone={refresh} />}
+      {loaded && <GenreAutoPanel songs={lists.songs} onDone={refresh} />}
 
       <div role="tablist" className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:flex sm:w-fit">
         <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
@@ -1394,7 +1394,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
             />
           </Field>
           <Field label="Thể loại">
-            <GenresInput value={genres} onChange={setGenres} songId={song.id} aiReady={hasGenres} />
+            <GenresInput value={genres} onChange={setGenres} {...(hasGenres ? { songId: song.id } : {})} />
           </Field>
         </div>
         <FilePick

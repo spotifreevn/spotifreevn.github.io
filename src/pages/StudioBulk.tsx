@@ -23,7 +23,7 @@ import { audioDuration, ensureArtist, ensureReleaseOwner, uploadFile } from '../
 import { supabase, type DbAlbum, type DbArtist, type DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
 import { analyseAndStore } from './StudioAnalysis'
-import { autoGenres } from '../lib/genreAi'
+import { autoGenres } from '../lib/genreAuto'
 import { viError } from '../lib/errors'
 
 /**

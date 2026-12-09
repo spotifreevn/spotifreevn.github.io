@@ -266,6 +266,27 @@ export function genreFrom(name: string): string {
   return ''
 }
 
+const bare = (s: string) => fold(s.replace(/\s*[([](feat|ft|with)\.?[^)\]]*[)\]]/gi, ''))
+
+/**
+ * Apple Music's genre name for a song already on Spotifree ('' when Apple doesn't have it for sure: the
+ * name and one of the artists must both match). Looks through the artist's songs first (one lookup
+ * covers all of their songs), then searches the song itself. Throws only when iTunes keeps refusing.
+ */
+export async function itunesGenre(title: string, artists: string[]): Promise<string> {
+  const mine = bare(title)
+  const plain = fold(mine.replace(VERSION, ' '))
+  const names = artists.map(fold).filter(Boolean)
+  if (!mine || !names.length) return ''
+  const pick = (list: Entry[]) =>
+    list.find((e) => {
+      const name = bare(e.trackName)
+      const sameName = name === mine || fold(name.replace(VERSION, ' ')) === plain
+      return sameName && !!e.primaryGenreName && splitCredit(e.artistName).some((a) => names.includes(fold(a)))
+    })?.primaryGenreName ?? ''
+  return pick(await catalogue(artists[0])) || pick(await lookup(`${artists[0]} ${title}`))
+}
+
 /** The cover as a file to upload; null if it can't be fetched. */
 export async function fetchArtwork(url: string): Promise<Blob | null> {
   if (!url) return null

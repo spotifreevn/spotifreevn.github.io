@@ -1,8 +1,7 @@
-import { Check, Copy, KeyRound, Loader2, Sparkles, Tags, X } from 'lucide-react'
+import { Check, Copy, Loader2, Sparkles, Tags, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import functionCode from '../../supabase/functions/genre-ai/index.ts?raw'
 import { VN_GENRES } from '../data/catalog'
-import { GENRE_BATCH, GENRES_SQL, GenreAiNotReady, GenresColumnMissing, classifyAndSave, songGenres, suggestGenres } from '../lib/genreAi'
+import { GENRES_SQL, GenresColumnMissing, classifyAndSave, songGenres, suggestGenres } from '../lib/genreAuto'
 import type { DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
 
@@ -21,20 +20,10 @@ const SECTIONS = VN_GENRES.reduce<[string, typeof VN_GENRES][]>((acc, g) => {
 }, [])
 
 /**
- * A song's genres: several can be chosen, the first one is the main genre. With `songId`, "AI gợi ý"
- * adds the AI's picks (nothing is saved until the form is).
+ * A song's genres: several can be chosen, the first one is the main genre. With `songId`, "Gợi ý"
+ * adds the guessed genres (nothing is saved until the form is).
  */
-export function GenresInput({
-  value,
-  onChange,
-  songId,
-  aiReady = true,
-}: {
-  value: string[]
-  onChange: (v: string[]) => void
-  songId?: string
-  aiReady?: boolean
-}) {
+export function GenresInput({ value, onChange, songId }: { value: string[]; onChange: (v: string[]) => void; songId?: string }) {
   const [asking, setAsking] = useState(false)
   const [suggested, setSuggested] = useState<string[]>([])
   const remove = (id: string) => onChange(value.filter((g) => g !== id))
@@ -47,13 +36,9 @@ export function GenresInput({
       const added = picks.filter((g) => !value.includes(g))
       setSuggested(added)
       if (added.length) onChange([...value, ...added])
-      toast(added.length ? `AI thêm ${added.length} thể loại. Bấm Lưu để giữ.` : 'AI không thấy thêm thể loại nào phù hợp.')
+      toast(added.length ? `Đã gợi ý thêm ${added.length} thể loại. Bấm Lưu để giữ.` : 'Không tìm thấy thêm thể loại nào phù hợp.')
     } catch (err) {
-      toast(
-        err instanceof GenreAiNotReady ? 'AI thể loại chưa bật: xem mục "Thể loại bằng AI" ở đầu Studio.' : (err as Error).message,
-        undefined,
-        6000,
-      )
+      toast((err as Error).message, undefined, 6000)
     } finally {
       setAsking(false)
     }
@@ -77,7 +62,7 @@ export function GenresInput({
                 <span>{genreName.get(id) ?? id}</span>
               )}
               {i === 0 && <span className="text-[11px] font-bold text-accent">chính</span>}
-              {suggested.includes(id) && <Sparkles size={12} className="text-accent" aria-label="AI gợi ý" />}
+              {suggested.includes(id) && <Sparkles size={12} className="text-accent" aria-label="Được gợi ý" />}
               <button
                 type="button"
                 onClick={() => remove(id)}
@@ -110,14 +95,14 @@ export function GenresInput({
             </optgroup>
           ))}
         </select>
-        {songId && aiReady && (
+        {songId && (
           <button
             type="button"
             onClick={() => void suggest()}
             disabled={asking}
             className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-white/[0.06] px-3.5 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/10 disabled:opacity-60"
           >
-            {asking ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} className="text-accent" />} AI gợi ý
+            {asking ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} className="text-accent" />} Gợi ý
           </button>
         )}
       </div>
@@ -145,71 +130,13 @@ function CopyLine({ text }: { text: string }) {
   )
 }
 
-function SetupSteps({ missing }: { missing: string[] }) {
-  const notDeployed = missing.includes('genre-ai')
-  const link = 'font-semibold text-accent underline-offset-2 hover:underline'
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(functionCode)
-      toast('Đã sao chép mã hàm genre-ai')
-    } catch {
-      toast('Không sao chép được, mở file trên GitHub để chép')
-    }
-  }
-  return (
-    <div className="mt-4 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.08]">
-      <p className="flex items-center gap-2 text-sm font-bold">
-        <KeyRound size={16} className="text-accent" /> Cần bật một lần: AI Claude
-      </p>
-      <p className="mt-1 text-xs leading-relaxed text-subdued">
-        {notDeployed
-          ? 'Studio hỏi AI qua hàm genre-ai trên Supabase. Hàm này chưa có.'
-          : 'Hàm genre-ai đã chạy nhưng còn thiếu khóa ANTHROPIC_API_KEY.'}{' '}
-        Khóa chỉ nằm trong Supabase, ứng dụng và người nghe không thấy được.
-      </p>
-      <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed">
-        <li>
-          Vào{' '}
-          <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer" className={link}>
-            console.anthropic.com
-          </a>{' '}
-          → đăng nhập → <b>Billing</b>: nạp ít tiền (vài USD là đủ cho hàng nghìn bài) → <b>API Keys</b> → <b>Create Key</b> → chép khóa.
-        </li>
-        <li>
-          <b>Supabase</b> → Edge Functions → Secrets: thêm <code>ANTHROPIC_API_KEY</code> với khóa vừa chép.
-        </li>
-        <li>
-          <b>Supabase</b> → Edge Functions → Deploy a new function → Via Editor → đặt tên <code>genre-ai</code>, dán mã hàm → Deploy.
-        </li>
-      </ol>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2 text-sm font-bold ring-1 ring-white/10 transition hover:bg-white/10"
-        >
-          <Copy size={15} /> Sao chép mã hàm
-        </button>
-        <a
-          href="https://github.com/spotifreevn/spotifreevn.github.io/blob/main/supabase/functions/genre-ai/index.ts"
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/10"
-        >
-          Xem mã trên GitHub
-        </a>
-      </div>
-    </div>
-  )
-}
-
 /**
- * Studio → Thể loại bằng AI: every song sorted into its genres (several each). New uploads are sorted on
- * their own; this card catches up the rest. Genres an admin chose are kept.
+ * Studio → Tự xếp thể loại: every song sorted into its genres (several each), free (Apple Music's genre +
+ * rules, see genreRules.ts). New uploads are sorted on their own; this card catches up the rest. Genres an
+ * admin chose are kept.
  */
-export function GenreAiPanel({ songs, onDone }: { songs: DbSong[]; onDone: () => Promise<void> }) {
+export function GenreAutoPanel({ songs, onDone }: { songs: DbSong[]; onDone: () => Promise<void> }) {
   const [run, setRun] = useState<{ i: number; n: number } | null>(null)
-  const [missing, setMissing] = useState<string[] | null>(null)
   const [noColumn, setNoColumn] = useState(false)
   const [result, setResult] = useState<{ changed: number; error?: string } | null>(null)
   const stop = useRef(false)
@@ -223,16 +150,20 @@ export function GenreAiPanel({ songs, onDone }: { songs: DbSong[]; onDone: () =>
   const start = async () => {
     stop.current = false
     setResult(null)
-    setMissing(null)
     let changed = 0
     let error: string | undefined
-    for (let i = 0; i < todo.length && !stop.current; i += GENRE_BATCH) {
-      setRun({ i: Math.min(i + GENRE_BATCH, todo.length), n: todo.length })
+    let i = 0
+    setRun({ i, n: todo.length })
+    // 20 at a time: each group is read from the database in one go, then looked at song by song.
+    for (let from = 0; from < todo.length && !stop.current; from += 20) {
       try {
-        changed += await classifyAndSave(todo.slice(i, i + GENRE_BATCH).map((s) => s.id))
+        changed += await classifyAndSave(
+          todo.slice(from, from + 20).map((s) => s.id),
+          () => setRun({ i: ++i, n: todo.length }),
+          () => stop.current,
+        )
       } catch (err) {
-        if (err instanceof GenreAiNotReady) setMissing(err.missing)
-        else if (err instanceof GenresColumnMissing) setNoColumn(true)
+        if (err instanceof GenresColumnMissing) setNoColumn(true)
         else error = (err as Error).message
         break
       }
@@ -249,10 +180,10 @@ export function GenreAiPanel({ songs, onDone }: { songs: DbSong[]; onDone: () =>
           <Tags size={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-[1.3] font-extrabold tracking-[-0.01em]">Thể loại bằng AI</h2>
+          <h2 className="text-lg leading-[1.3] font-extrabold tracking-[-0.01em]">Tự xếp thể loại</h2>
           <p className="mt-0.5 text-sm leading-relaxed text-subdued">
-            AI Claude đọc tên bài, nghệ sĩ, album, lời bài hát và nhịp/năng lượng của bài rồi xếp mỗi bài vào một hay nhiều thể loại. Thể
-            loại bạn đã chọn được giữ nguyên, AI chỉ thêm. Bài mới tải lên được xếp tự động.
+            Miễn phí, không cần khóa: dựa vào thể loại Apple Music ghi cho bài, tên bài, lời bài hát, năm phát hành và nhịp/năng lượng của
+            bài để xếp mỗi bài vào một hay nhiều thể loại. Thể loại bạn đã chọn được giữ nguyên, chỉ thêm. Bài mới tải lên được xếp tự động.
           </p>
         </div>
         {hasColumn && (
@@ -260,7 +191,7 @@ export function GenreAiPanel({ songs, onDone }: { songs: DbSong[]; onDone: () =>
             <div className="text-2xl font-black tabular-nums">
               {done}/{songs.length}
             </div>
-            <div className="text-xs text-subdued">bài AI đã xếp</div>
+            <div className="text-xs text-subdued">bài đã xếp</div>
           </div>
         )}
       </div>
@@ -283,7 +214,7 @@ export function GenreAiPanel({ songs, onDone }: { songs: DbSong[]; onDone: () =>
                   <div className="flex items-center gap-2 text-sm">
                     <Loader2 size={15} className="animate-spin text-accent" />
                     <span>
-                      AI đang xếp thể loại: {run.i}/{run.n} bài
+                      Đang xếp thể loại: {run.i}/{run.n} bài (vài giây một bài)
                     </span>
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
@@ -311,7 +242,7 @@ export function GenreAiPanel({ songs, onDone }: { songs: DbSong[]; onDone: () =>
               </button>
             ) : (
               <span className="flex items-center gap-2 text-sm font-semibold text-jade">
-                <Check size={16} /> AI đã xếp thể loại cho tất cả bài hát
+                <Check size={16} /> Đã xếp thể loại cho tất cả bài hát
                 <span className="font-normal text-subdued">({multi} bài có nhiều thể loại)</span>
               </span>
             )}
@@ -320,7 +251,6 @@ export function GenreAiPanel({ songs, onDone }: { songs: DbSong[]; onDone: () =>
             )}
             {result?.error && !run && <span className="text-sm text-amber-300">{result.error}</span>}
           </div>
-          {missing && <SetupSteps missing={missing} />}
         </>
       )}
     </section>
