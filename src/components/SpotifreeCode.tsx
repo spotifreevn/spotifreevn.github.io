@@ -73,7 +73,7 @@ function Shell({ label, onClose, children }: { label: string; onClose: () => voi
         aria-modal
         aria-label={label}
         onMouseDown={(e) => e.stopPropagation()}
-        className="dialog-in relative flex max-h-[calc(100dvh/var(--zoom)-1.5rem)] w-full max-w-[440px] flex-col overflow-y-auto rounded-[28px] bg-[linear-gradient(180deg,#23222e,#17161f)] p-5 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:p-6"
+        className="dialog-in relative max-h-[calc(100dvh/var(--zoom)-1.5rem)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-[28px] bg-[linear-gradient(180deg,#23222e,#17161f)] p-5 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:p-6"
       >
         <button
           aria-label={t('Đóng')}
