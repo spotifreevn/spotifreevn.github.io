@@ -22,7 +22,6 @@ import {
 } from 'lucide-react'
 import { BarChart3, FileSearch, Timer } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
 import { Logo } from '../components/Logo'
@@ -39,6 +38,8 @@ import { parseLyrics } from '../lib/lyrics'
 import { findLyrics, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
 import { formatTime, LyricsPreview, LyricsSync, SmallButton } from './StudioLyricsSync'
 import { BulkImport } from './StudioBulk'
+import { Modal } from './StudioModal'
+import { BackupButton } from './StudioBackup'
 import { ArtistAutoFill, ArtistLookup, type Looked } from './StudioArtists'
 import { LyricsLibraryPanel } from './StudioLyricsBulk'
 import { MfaChallenge, MfaReminder, SecurityPanel, useAssurance, type Assurance } from './StudioSecurity'
@@ -375,13 +376,16 @@ function Dashboard({ assurance }: { assurance: Assurance }) {
             Thêm, sửa và xóa bài hát, album, nghệ sĩ. Thay đổi hiện trên trang nghe nhạc sau khi tải lại (F5).
           </p>
         </div>
-        <button
-          onClick={reload}
-          disabled={refreshing}
-          className="flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2.5 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/10 disabled:opacity-60"
-        >
-          <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> Làm mới
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <BackupButton />
+          <button
+            onClick={reload}
+            disabled={refreshing}
+            className="flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2.5 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/10 disabled:opacity-60"
+          >
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> Làm mới
+          </button>
+        </div>
       </div>
 
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
@@ -1151,41 +1155,6 @@ const nameTaken = (lists: Lists, name: string, exceptId?: string) =>
   lists.artists.some((a) => a.id !== exceptId && a.name.toLowerCase() === name.toLowerCase())
 
 type Status = { busy: boolean; msg: string; ok?: boolean }
-
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="scroll-area max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-[0_30px_80px_-10px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:rounded-3xl sm:p-7"
-      >
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <h2 className="truncate text-xl font-black tracking-tight">{title}</h2>
-          <button
-            type="button"
-            aria-label="Đóng"
-            onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-subdued hover:bg-white/10 hover:text-white"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>,
-    document.body,
-  )
-}
 
 function ModalActions({ status, onClose }: { status: Status; onClose: () => void }) {
   return (
