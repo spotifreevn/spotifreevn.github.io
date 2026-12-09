@@ -92,6 +92,7 @@ export default function Home() {
           <Chip to="/" active>
             {t('Tất cả')}
           </Chip>
+          <Chip to="/spotify">Spotify</Chip>
           {vnGenres.map((g) => (
             <Chip key={g.id} to={`/genre/${g.id}`}>
               {g.name}
@@ -123,6 +124,8 @@ export default function Home() {
       </div>
 
       <div className="relative">
+        <SpotifyHome />
+
         {recent.length > 0 && (
           <Shelf title={t('Nghe gần đây')} subtitle={t('Lịch sử của bạn')}>
             {resolveAll(recent.slice(0, 12)).map((item) => (
@@ -138,8 +141,6 @@ export default function Home() {
             ))}
           </Shelf>
         )}
-
-        <SpotifyHome />
 
         {vnGenres.length > 1 && (
           <Shelf title={t('Mix nhạc Việt')} subtitle={t('Dành cho bạn')}>

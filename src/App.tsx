@@ -34,7 +34,7 @@ import TrackPage from './pages/Track'
 import QuizPage from './pages/Quiz'
 import { JamBar, JamPage } from './components/Jam'
 import { SpotifyDock } from './components/Spotify'
-import { SpAlbumPage, SpArtistPage, SpPlaylistPage, SpTrackPage } from './pages/SpotifyPages'
+import { SpAlbumPage, SpArtistPage, SpotifyBrowsePage, SpPlaylistPage, SpTrackPage } from './pages/SpotifyPages'
 import { GiftHost, GiftPage } from './components/Gift'
 import { resumeJam } from './lib/jam'
 import { SharedPlaylistPage, UserPage } from './pages/Social'
@@ -173,6 +173,7 @@ export default function App() {
                 <Route path="/jam/:id" element={<JamPage />} />
                 <Route path="/gift/:code" element={<GiftPage />} />
                 <Route path="/artist/:id" element={<ArtistPage />} />
+                <Route path="/spotify" element={<SpotifyBrowsePage />} />
                 <Route path="/sp/artist/:id" element={<SpArtistPage />} />
                 <Route path="/sp/album/:id" element={<SpAlbumPage />} />
                 <Route path="/sp/track/:id" element={<SpTrackPage />} />

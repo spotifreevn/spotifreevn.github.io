@@ -35,6 +35,7 @@ import {
   type SpAlbum,
 } from '../lib/spotify'
 import NotFound from './NotFound'
+import { SpotifyHome } from '../components/SpotifyHome'
 
 /** The big play button: plays the whole thing in Spotify's player at the bottom. */
 function PlayInDock({ kind, id, title }: { kind: EmbedKind; id: string; title: string }) {
@@ -300,6 +301,24 @@ export function SpPlaylistPage() {
       </div>
       <SpotifyEmbed kind="playlist" id={id} height={520} title={name} />
       <SpotifyCredit className="pt-4" />
+    </div>
+  )
+}
+
+// ---------- the Spotify catalog's own page (the "Spotify" chip on the home page) ----------
+
+export function SpotifyBrowsePage() {
+  return (
+    <div className="pt-24 pb-10">
+      <header className="mb-7 px-4 md:px-7">
+        <div className="text-[11px] font-bold tracking-[0.16em] text-subdued uppercase">Kho nhạc Spotify</div>
+        <h1 className="mt-1 text-[34px] leading-[1.25] font-black tracking-[-0.01em] md:text-[46px]">Spotify trên Spotifree</h1>
+        <p className="mt-2 max-w-2xl text-sm text-subdued">
+          Hàng triệu bài hát, nghệ sĩ và album từ Spotify. Gõ tên bất kỳ bài hát hay nghệ sĩ nào vào ô tìm kiếm ở trên, kết quả Spotify hiện
+          ở mục "Trên Spotify".
+        </p>
+      </header>
+      <SpotifyHome />
     </div>
   )
 }
