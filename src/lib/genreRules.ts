@@ -17,6 +17,14 @@ export interface SongFacts {
   itunes?: string
   /** Genres already chosen, main first. */
   current: string[]
+  /** The main genres of the singer's other songs on Spotifree, most common first, and the singer's name. */
+  artist?: { genres: string[]; name: string }
+}
+
+/** A genre to add and why (shown to the admin). */
+export interface GenrePick {
+  id: string
+  why: string
 }
 
 /** Apple Music genre → ours (first match wins). Names are folded: "R&B/Soul" → "r b soul". */
@@ -114,26 +122,42 @@ const plainLyrics = (s: string) => s.replace(/\[[^\]]*\]/g, ' ')
 
 /** Genres to add, best first (none that are already chosen), at most 5. */
 export function guessGenres(f: SongFacts): string[] {
-  const picks: string[] = []
-  const add = (...ids: string[]) => ids.forEach((id) => picks.includes(id) || picks.push(id))
-  const has = (id: string) => f.current.includes(id) || picks.includes(id)
+  return guessGenresWhy(f).map((p) => p.id)
+}
+
+/** The same, each with the reason it was picked. */
+export function guessGenresWhy(f: SongFacts): GenrePick[] {
+  const picks: GenrePick[] = []
+  let why = ''
+  const add = (...ids: string[]) => ids.forEach((id) => picks.some((p) => p.id === id) || picks.push({ id, why }))
+  const has = (id: string) => f.current.includes(id) || picks.some((p) => p.id === id)
+
+  // 0. What the singer's other songs are: the best guess for the main genre.
+  if (f.artist) {
+    why = `Các bài khác của ${f.artist.name} thuộc thể loại này`
+    add(...f.artist.genres)
+  }
 
   // 1. Apple Music's genre.
+  why = `Apple Music xếp bài này vào "${f.itunes}"`
   const it = fold(f.itunes ?? '')
   const first = it ? ITUNES.find(([re]) => re.test(it)) : undefined
   // Apple files most Vietnamese songs under "Pop": only worth adding when nothing more precise is known.
-  if (first && !(first[1][0] === 'vpop' && f.current.some((g) => g !== 'ballad' && g !== 'nhactre' && g !== 'vn'))) add(...first[1])
+  const precise = [...f.current, ...picks.map((p) => p.id)].some((g) => g !== 'ballad' && g !== 'nhactre' && g !== 'vn')
+  if (first && !(first[1][0] === 'vpop' && precise)) add(...first[1])
   // A rapper Apple files under R&B: melodic rap.
-  if ((f.current.includes('rap') || f.current.includes('hiphop')) && /\br b\b|\bsoul\b/.test(it)) add('melodicrap')
+  if ((has('rap') || has('hiphop')) && /\br b\b|\bsoul\b/.test(it)) add('melodicrap')
   // A band Apple files under rock/alternative that's on Spotifree as indie stays indie (nothing to add);
   // an indie song Apple calls rock: also pop rock.
-  if (f.current.includes('indie') && /\brock\b/.test(it)) add('poprock')
+  if (has('indie') && /\brock\b/.test(it)) add('poprock')
 
   // 2. The title says what kind of recording it is.
+  why = 'Theo tên bài hát'
   const title = fold(`${f.title} ${f.album ?? ''}`)
   for (const [re, ids] of TITLE) if (re.test(title)) add(...ids)
 
   // 3. Occasions and moods from the words.
+  why = 'Theo lời bài hát'
   const words = fold(`${f.title} ${plainLyrics(f.lyrics ?? '')}`)
   const lyricsLen = words.split(' ').length
   const enough = lyricsLen > 60 // real lyrics, not just a title
@@ -161,6 +185,7 @@ export function guessGenres(f: SongFacts): string[] {
   if (enough && hits(words, PARTY) >= 2) add('party')
 
   // 4. How it sounds.
+  why = 'Theo nhịp và độ sôi động (Phân tích âm nhạc)'
   const instrumental = has('khongloi') || (!enough && /\bbeat\b|\binstrumental\b/.test(title))
   if (energy !== null) {
     if (loud && bpm !== null && bpm >= 115 && !isSad) add('vuive')
@@ -178,12 +203,14 @@ export function guessGenres(f: SongFacts): string[] {
       add('cafe')
     if (quiet && !isSad && (has('indie') || has('vpop') || has('ballad')) && bpm !== null && bpm <= 90) add('ballad')
   }
+  why = 'Nhạc không lời'
   if (instrumental) add('hoctap')
 
   // 5. When it's from.
   const year = f.year ?? null
+  why = `Phát hành năm ${year}`
   if (year && year >= 1995 && year <= 2012) add('8x9x')
   if (year && year >= 2019 && ['rap', 'hiphop', 'indie', 'rnb', 'melodicrap'].some(has)) add('genz')
 
-  return picks.filter((id) => !f.current.includes(id)).slice(0, 5)
+  return picks.filter((p) => !f.current.includes(p.id)).slice(0, 5)
 }

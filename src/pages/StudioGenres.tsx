@@ -1,7 +1,8 @@
-import { Check, Copy, Loader2, Sparkles, Tags, X } from 'lucide-react'
+import { Check, Copy, Loader2, Sparkles, Star, Tags, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { VN_GENRES } from '../data/catalog'
 import { GENRES_SQL, GenresColumnMissing, classifyAndSave, songGenres, suggestGenres } from '../lib/genreAuto'
+import type { GenrePick } from '../lib/genreRules'
 import type { DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
 
@@ -20,23 +21,30 @@ const SECTIONS = VN_GENRES.reduce<[string, typeof VN_GENRES][]>((acc, g) => {
 }, [])
 
 /**
- * A song's genres: several can be chosen, the first one is the main genre. With `songId`, "Gợi ý"
- * adds the guessed genres (nothing is saved until the form is).
+ * A song's genres: several can be chosen, the first one is the main genre (the star picks another). With
+ * `songId`, "Gợi ý" adds the guessed genres, saying why (nothing is saved until the form is).
  */
 export function GenresInput({ value, onChange, songId }: { value: string[]; onChange: (v: string[]) => void; songId?: string }) {
   const [asking, setAsking] = useState(false)
-  const [suggested, setSuggested] = useState<string[]>([])
+  const [suggested, setSuggested] = useState<GenrePick[]>([])
   const remove = (id: string) => onChange(value.filter((g) => g !== id))
   const makeMain = (id: string) => onChange([id, ...value.filter((g) => g !== id)])
+  const shownWhy = suggested.filter((p) => value.includes(p.id))
   const suggest = async () => {
     if (!songId) return
     setAsking(true)
     try {
-      const picks = await suggestGenres(songId)
-      const added = picks.filter((g) => !value.includes(g))
+      // Beyond what's in the form now (also after clearing it), not what was saved.
+      const added = (await suggestGenres(songId, value)).filter((p) => !value.includes(p.id))
       setSuggested(added)
-      if (added.length) onChange([...value, ...added])
-      toast(added.length ? `Đã gợi ý thêm ${added.length} thể loại. Bấm Lưu để giữ.` : 'Không tìm thấy thêm thể loại nào phù hợp.')
+      if (added.length) onChange([...value, ...added.map((p) => p.id)])
+      toast(
+        added.length
+          ? `Đã gợi ý ${added.length} thể loại${value.length ? '' : `, ${genreName.get(added[0].id) ?? added[0].id} là thể loại chính`}. Bấm Lưu để giữ.`
+          : 'Chưa đoán được thể loại nào: bài chưa có trên Apple Music, chưa có lời hay chưa phân tích âm nhạc, và các bài khác của nghệ sĩ chưa có thể loại. Hãy chọn tay.',
+        undefined,
+        added.length ? 4000 : 7000,
+      )
     } catch (err) {
       toast((err as Error).message, undefined, 6000)
     } finally {
@@ -50,19 +58,25 @@ export function GenresInput({ value, onChange, songId }: { value: string[]; onCh
           {value.map((id, i) => (
             <span
               key={id}
-              className={`flex items-center gap-1 rounded-full py-1 pr-1 pl-3 text-[13px] font-semibold ring-1 ${
+              className={`flex items-center gap-1 rounded-full py-1 pr-1 pl-1.5 text-[13px] font-semibold ring-1 ${
                 i === 0 ? 'bg-accent/15 text-white ring-accent/40' : 'bg-white/[0.06] ring-white/10'
               }`}
             >
-              {i > 0 ? (
-                <button type="button" onClick={() => makeMain(id)} title="Đặt làm thể loại chính" className="hover:underline">
-                  {genreName.get(id) ?? id}
-                </button>
-              ) : (
-                <span>{genreName.get(id) ?? id}</span>
-              )}
+              <button
+                type="button"
+                onClick={() => i > 0 && makeMain(id)}
+                aria-label={i === 0 ? `${genreName.get(id) ?? id} là thể loại chính` : `Đặt ${genreName.get(id) ?? id} làm thể loại chính`}
+                title={i === 0 ? 'Thể loại chính' : 'Đặt làm thể loại chính'}
+                aria-pressed={i === 0}
+                className={`flex h-6 w-6 items-center justify-center rounded-full transition ${
+                  i === 0 ? 'cursor-default text-accent' : 'text-white/40 hover:bg-white/10 hover:text-accent'
+                }`}
+              >
+                <Star size={13} fill={i === 0 ? 'currentColor' : 'none'} />
+              </button>
+              <span>{genreName.get(id) ?? id}</span>
               {i === 0 && <span className="text-[11px] font-bold text-accent">chính</span>}
-              {suggested.includes(id) && <Sparkles size={12} className="text-accent" aria-label="Được gợi ý" />}
+              {suggested.some((p) => p.id === id) && <Sparkles size={12} className="text-accent" aria-label="Được gợi ý" />}
               <button
                 type="button"
                 onClick={() => remove(id)}
@@ -106,6 +120,18 @@ export function GenresInput({ value, onChange, songId }: { value: string[]; onCh
           </button>
         )}
       </div>
+      {shownWhy.length > 0 && (
+        <ul className="mt-2 space-y-0.5 text-xs text-white/55">
+          {shownWhy.map((p) => (
+            <li key={p.id} className="flex gap-1.5">
+              <Sparkles size={11} className="mt-0.5 shrink-0 text-accent" />
+              <span>
+                <b className="font-semibold text-white/80">{genreName.get(p.id) ?? p.id}</b>: {p.why}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
