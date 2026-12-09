@@ -476,7 +476,7 @@ export const EN: Record<string, string> = {
   'Xem tất cả {0} bài': 'See all {0} songs',
   'Danh sách đĩa nhạc': 'Discography',
   'Bản phát hành nổi tiếng': 'Popular releases',
-  'Đĩa đơn và EP': 'Singles and EPs',
+  'Đĩa đơn và Đĩa mở rộng (EP)': 'Singles and EPs',
   'Hiện tất cả': 'Show all',
   'Có sự góp mặt của {0}': 'Featuring {0}',
   'Giới thiệu': 'About',

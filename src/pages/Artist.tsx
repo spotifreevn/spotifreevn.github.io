@@ -23,7 +23,7 @@ import { formatCompact, formatPlays, usePlaysAdded } from '../lib/plays'
 import { useLibrary } from '../store/library'
 import { useContextState, usePlayer } from '../store/player'
 import { toast, useHeaderColor } from '../store/ui'
-import type { Album, Artist } from '../types'
+import type { Artist } from '../types'
 import NotFound from './NotFound'
 import { QuickListenButton } from '../components/QuickListen'
 import { sortRows, useListSort } from '../lib/trackSort'
@@ -75,7 +75,7 @@ export default function ArtistPage() {
   const totalPlays = all.reduce((n, tk) => n + (tk.plays ?? 0) + (playsAdded[tk.id] ?? 0), 0)
   const listeners = artist.monthlyListeners
 
-  const releases = discography(id)
+  const releases = discography(id, artist.name)
   const latest = releases.newest[0]
   const shown =
     filter === 'album'
@@ -248,7 +248,7 @@ export default function ArtistPage() {
             wrap={showAll}
             chips={
               hasAlbums && hasSingles
-                ? [chip('popular', t('Bản phát hành nổi tiếng')), chip('album', 'Album'), chip('single', t('Đĩa đơn và EP'))]
+                ? [chip('popular', t('Bản phát hành nổi tiếng')), chip('album', 'Album'), chip('single', t('Đĩa đơn và Đĩa mở rộng (EP)'))]
                 : undefined
             }
             action={
@@ -374,20 +374,32 @@ function nameSize(name: string, big = false) {
 }
 
 /**
- * An artist's releases, newest first (by year, then by when they were added),
- * and "popular": the albums in the order they came out (the first album first),
- * then singles and EPs: the newest one, then the most played.
+ * "Bản phát hành nổi tiếng" chosen by hand, by the artist's name: release titles, in the order shown.
+ * Spotifree's play counts are still too small to tell which releases are popular (most have a handful
+ * of plays), so for these artists the admin's choice is used. Others: albums, then singles and EPs.
  */
-function discography(artistId: string) {
+const POPULAR_RELEASES: Record<string, string[]> = {
+  Ngọt: ['Gieo', '3 (tuyển tập nhạc Ngọt mới trẻ sôi động 2019)', 'Cho Tôi Lang Thang', "Ng'bthg", 'Ngọt'],
+}
+const fold = (s: string) => s.normalize('NFC').toLowerCase().trim()
+
+/**
+ * An artist's releases, newest first: by year, then by title (Suýt 1 before Suýt 2), then by when they
+ * were added. "Popular": the hand-picked list when there is one, otherwise the albums then the singles
+ * and EPs, each newest first.
+ */
+function discography(artistId: string, artistName: string) {
   const own = albumsByArtist(artistId)
   // Uploads are listed newest first, so a bigger index means added earlier.
   const order = new Map(albums.map((a, i) => [a.id, i]))
-  const newest = [...own].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-  const plays = (a: Album) => a.trackIds.reduce((n, tk) => n + (catalogTrackById[tk]?.plays ?? 0), 0)
-  const fullAlbums = [...newest].filter((a) => a.type === 'Album').reverse()
-  const [first, ...rest] = newest.filter((a) => a.type !== 'Album')
-  const singles = first ? [first, ...rest.sort((a, b) => plays(b) - plays(a) || b.trackIds.length - a.trackIds.length)] : []
-  return { newest, popular: [...fullAlbums, ...singles] }
+  const byTitle = new Intl.Collator('vi', { numeric: true, sensitivity: 'base' })
+  const newest = [...own].sort(
+    (a, b) => (b.year ?? 0) - (a.year ?? 0) || byTitle.compare(a.title, b.title) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+  )
+  const picked = POPULAR_RELEASES[Object.keys(POPULAR_RELEASES).find((n) => fold(n) === fold(artistName)) ?? '']
+  const chosen = picked?.flatMap((title) => newest.find((a) => fold(a.title) === fold(title)) ?? [])
+  const popular = chosen?.length ? chosen : [...newest.filter((a) => a.type === 'Album'), ...newest.filter((a) => a.type !== 'Album')]
+  return { newest, popular }
 }
 
 function AboutDialog({ artist, image, onClose }: { artist: Artist; image?: string; onClose: () => void }) {
