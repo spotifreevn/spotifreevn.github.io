@@ -139,6 +139,8 @@ export default function Home() {
           </Shelf>
         )}
 
+        <SpotifyHome />
+
         {vnGenres.length > 1 && (
           <Shelf title={t('Mix nhạc Việt')} subtitle={t('Dành cho bạn')}>
             {resolveAll(vnGenres.map((g) => genreCtx(g.id, g.name))).map((item) => (
@@ -154,8 +156,6 @@ export default function Home() {
             ))}
           </Shelf>
         )}
-
-        <SpotifyHome />
 
         {vnGenres.length > 0 && (
           <section className="mb-11 px-4 md:px-7">

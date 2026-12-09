@@ -30,15 +30,30 @@ function useSeen<T extends Element>() {
   return { ref, seen }
 }
 
-/** Spotify on the home page: Vietnamese artists, this year's albums. Hidden if Spotify isn't set up. */
+/** Not a singer or band: TV shows, compilations and "Nhạc Việt…" channels that come up in searches. */
+const NOT_ARTIST = /rap việt|tinh hà|say hi|^nhạc|gala|tuyển tập|^v-?pop$|various/i
+
+/** Vietnamese artists: two searches merged (Spotify no longer sends genres to search by). */
+async function vietArtists() {
+  const [a, b] = await Promise.all([searchSpotify('vietnamese pop', 'artist'), searchSpotify('v-pop', 'artist')])
+  const seen = new Set<string>()
+  const items = [...a.items, ...b.items].filter(
+    (x) => x.images.length > 0 && !NOT_ARTIST.test(x.name) && !seen.has(x.id) && !!seen.add(x.id),
+  )
+  return { ...a, items }
+}
+
+/** Spotify on the home page: Vietnamese artists, this year's releases, Vietnamese playlists. Hidden if Spotify isn't set up. */
 export function SpotifyHome() {
   const { ref, seen } = useSeen<HTMLDivElement>()
-  const artists = useSpotify(seen ? 'home:artists' : null, () => searchSpotify('genre:v-pop', 'artist'))
-  const albums = useSpotify(seen ? 'home:albums' : null, () => searchSpotify(`year:${THIS_YEAR} genre:v-pop`, 'album'))
-  const notReady = [artists.error, albums.error].some((e) => e instanceof SpotifyError && e.reason === 'not_ready')
-  const nothing = !!artists.data && !!albums.data && !artists.data.items.length && !albums.data.items.length
+  const artists = useSpotify(seen ? 'home:artists' : null, vietArtists)
+  const albums = useSpotify(seen ? 'home:albums' : null, () => searchSpotify(`year:${THIS_YEAR}`, 'album'))
+  const playlists = useSpotify(seen ? 'home:playlists' : null, () => searchSpotify('top hits việt nam', 'playlist'))
+  const all = [artists, albums, playlists]
+  const notReady = all.some((x) => x.error instanceof SpotifyError && x.error.reason === 'not_ready')
+  const nothing = all.every((x) => x.error || (x.data && !x.data.items.length))
 
-  if (notReady || nothing || (artists.error && albums.error)) return <div ref={ref} />
+  if (notReady || nothing) return <div ref={ref} />
   return (
     <div ref={ref}>
       {!seen || artists.loading ? (
@@ -71,7 +86,7 @@ export function SpotifyHome() {
         <CardsSkeleton />
       ) : (
         !!albums.data?.items.length && (
-          <Shelf title={`Album nhạc Việt ${THIS_YEAR}`} subtitle="Kho nhạc Spotify">
+          <Shelf title="Mới phát hành trên Spotify" subtitle={`Năm ${THIS_YEAR}`}>
             {albums.data.items.map((al) => (
               <SpCard
                 key={al.id}
@@ -86,7 +101,27 @@ export function SpotifyHome() {
           </Shelf>
         )
       )}
-      {!!(artists.data?.items.length || albums.data?.items.length) && <SpotifyCredit className="-mt-5 mb-10 px-4 md:px-7" />}
+      {seen && playlists.loading ? (
+        <CardsSkeleton />
+      ) : (
+        !!playlists.data?.items.length && (
+          <Shelf title="Danh sách phát nhạc Việt" subtitle="Kho nhạc Spotify">
+            {playlists.data.items.map((p) => (
+              <SpCard
+                key={p.id}
+                id={p.id}
+                to={`/sp/playlist/${p.id}`}
+                state={{ name: p.name }}
+                images={p.images}
+                title={p.name}
+                subtitle={p.owner ? `Của ${p.owner}` : 'Danh sách phát'}
+                onPlay={() => openInDock('playlist', p.id, p.name)}
+              />
+            ))}
+          </Shelf>
+        )
+      )}
+      {all.some((x) => !!x.data?.items.length) && <SpotifyCredit className="-mt-5 mb-10 px-4 md:px-7" />}
     </div>
   )
 }
