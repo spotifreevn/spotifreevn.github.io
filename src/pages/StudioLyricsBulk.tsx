@@ -1,4 +1,4 @@
-import { Check, FileSearch, Headphones, Loader2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, FileSearch, Headphones, Loader2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { parseLyrics } from '../lib/lyrics'
 import { findLyrics, lyricsOffset, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
@@ -68,6 +68,8 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
   const [scan, setScan] = useState<{ i: number; n: number; again?: boolean } | null>(null)
   const [saving, setSaving] = useState<{ i: number; n: number } | null>(null)
   const [error, setError] = useState('')
+  // The results can be folded away once looked at (and opened again without searching again).
+  const [open, setOpen] = useState(true)
   const stop = useRef(false)
   if (!songs.length || !supabase) return null
   const db = supabase
@@ -76,6 +78,7 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
     stop.current = false
     setError('')
     setRows(null)
+    setOpen(true)
     const { data, error } = await db.from('song_lyrics').select('song_id, lyrics')
     if (error) {
       return setError(
@@ -140,6 +143,7 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
 
   const counts = rows ? Object.fromEntries(GROUPS.map((g) => [g.id, rows.filter((r) => r.group === g.id).length])) : null
   const withLyrics = rows?.filter((r) => r.have !== 'none' || r.saved === true).length
+  const toCheck = rows?.filter((r) => r.group !== 'ok' && r.saved !== true).length ?? 0
 
   return (
     <section className="mb-8 rounded-3xl bg-surface/80 p-5 ring-1 ring-white/[0.08] md:p-6" aria-label="Lời bài hát cho cả thư viện">
@@ -197,10 +201,23 @@ export function LyricsLibraryPanel({ songs, onDone }: { songs: Song[]; onDone: (
             <FileSearch size={16} /> {rows ? 'Tìm lại' : `Tìm lời cho ${songs.length} bài`}
           </button>
         )}
+        {rows && !scan && (
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            className="flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/10"
+          >
+            {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />} {open ? 'Thu gọn' : 'Xem kết quả'}
+          </button>
+        )}
+        {rows && !scan && !open && (
+          <span className="text-sm text-subdued">{toCheck ? `${toCheck} bài cần xem` : 'Không có bài nào cần làm thêm.'}</span>
+        )}
         {error && <span className="text-sm text-amber-300">{error}</span>}
       </div>
 
-      {rows && counts && (
+      {rows && counts && open && (
         <div className="mt-5 space-y-6">
           {GROUPS.filter((g) => counts[g.id]).map((g) => {
             const list = rows.filter((r) => r.group === g.id)
