@@ -6,9 +6,13 @@ import { viError } from './errors'
 
 const ext = (f: File) => f.name.split('.').pop()?.toLowerCase() || 'bin'
 
+// Files never change once uploaded (each gets a new name), so browsers and the CDN may keep them for a
+// year: listening again on the same device doesn't download them again (Supabase's free bandwidth is limited).
 export async function uploadFile(bucket: 'audio' | 'images', file: File) {
   const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ext(file)}`
-  const { error } = await supabase!.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false })
+  const { error } = await supabase!.storage
+    .from(bucket)
+    .upload(path, file, { contentType: file.type, upsert: false, cacheControl: '31536000' })
   if (error) throw new Error(`Không tải được "${file.name}": ${viError(error.message)}`)
   return { path, url: supabase!.storage.from(bucket).getPublicUrl(path).data.publicUrl }
 }
