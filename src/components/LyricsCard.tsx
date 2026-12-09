@@ -1,200 +1,56 @@
-import { Copy, Download, Quote, Share2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Clapperboard, Copy, Download, ImageIcon, Link2, Loader2, Quote, Share2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { copyText } from '../lib/clipboard'
 import { useCoverColor } from '../lib/color'
+import { canRoute } from '../lib/eq'
+import { formatTime } from '../lib/format'
 import { t } from '../lib/i18n'
 import type { Lyrics } from '../lib/lyrics'
+import {
+  FONT,
+  loadCover,
+  paint,
+  PALETTES,
+  recordCard,
+  SIZES,
+  videoRange,
+  videoType,
+  type CardInput,
+  type Format,
+  type Style,
+} from '../lib/lyricsCard'
 import { currentTime, usePlayer } from '../store/player'
 import { toast } from '../store/ui'
 import type { Track } from '../types'
 import { artistNames } from './ArtistLinks'
+import { pageLink, trackLink } from './LibraryMenu'
 
 /** Most lines on one card: more would have to be too small to read on a phone. */
 const MAX_LINES = 6
-const FONT = '"Be Vietnam Pro", "Segoe UI", system-ui, sans-serif'
 
-type Format = 'post' | 'story'
-type Look = { id: string; name: string; bg: (song: string) => [string, string]; ink: string; soft: string }
-
-const LOOKS: Look[] = [
-  { id: 'song', name: 'Màu bài hát', bg: (c) => [mix(c, '#000', 0.25), mix(c, '#000', 0.72)], ink: '#fff', soft: 'rgba(255,255,255,0.72)' },
-  { id: 'amber', name: 'Hổ phách', bg: () => ['#ffc35a', '#ff5f3a'], ink: '#1c120c', soft: 'rgba(28,18,12,0.72)' },
-  { id: 'son', name: 'Son', bg: () => ['#a3263a', '#3a0d16'], ink: '#fff', soft: 'rgba(255,255,255,0.72)' },
-  { id: 'night', name: 'Đêm', bg: () => ['#262636', '#0d0d14'], ink: '#fff', soft: 'rgba(255,255,255,0.7)' },
-  { id: 'paper', name: 'Giấy', bg: () => ['#f6ecdb', '#e9dcc4'], ink: '#231a12', soft: 'rgba(35,26,18,0.68)' },
+const STYLES: { id: Style; name: string }[] = [
+  { id: 'classic', name: 'Cổ điển' },
+  { id: 'vinyl', name: 'Đĩa than' },
+  { id: 'chat', name: 'Tin nhắn' },
+  { id: 'polaroid', name: 'Polaroid' },
 ]
-
-/** Any CSS colour (the app's are hsl()) as #rrggbb: a canvas reads it back that way. */
-let probe: CanvasRenderingContext2D | null = null
-function toHex(c: string) {
-  probe ??= document.createElement('canvas').getContext('2d')
-  if (!probe) return '#28283a'
-  probe.fillStyle = '#28283a'
-  probe.fillStyle = c
-  return String(probe.fillStyle)
-}
-
-/** Blend two colours (a little of `b` when `k` is small). */
-function mix(a: string, b: string, k: number) {
-  const p = (c: string) => {
-    const m = toHex(c).replace('#', '').match(/../g)
-    return m && m.length >= 3 ? m.slice(0, 3).map((x) => parseInt(x, 16)) : [40, 40, 50]
-  }
-  const [x, y] = [p(a), p(b)]
-  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`
-}
-
-/** The cover, if its server lets it be drawn into a picture that can be saved (CORS). */
-function loadCover(src: string | undefined): Promise<HTMLImageElement | null> {
-  if (!src) return Promise.resolve(null)
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
-    img.src = src
-  })
-}
-
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
-  const words = text.split(/\s+/)
-  const out: string[] = []
-  let line = ''
-  for (const w of words) {
-    const next = line ? `${line} ${w}` : w
-    if (line && ctx.measureText(next).width > width) {
-      out.push(line)
-      line = w
-    } else line = next
-  }
-  if (line) out.push(line)
-  return out
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
-}
-
-/** Draw the card: the song at the top, the chosen lines big in the middle, Spotifree at the bottom. */
-function draw(
-  canvas: HTMLCanvasElement,
-  o: { track: Track; lines: string[]; look: Look; songColor: string; format: Format; cover: HTMLImageElement | null },
-) {
-  const W = 1080
-  const H = o.format === 'story' ? 1920 : 1350
-  canvas.width = W
-  canvas.height = H
-  const ctx = canvas.getContext('2d')!
-  const [c1, c2] = o.look.bg(o.songColor)
-  const g = ctx.createLinearGradient(0, 0, W * 0.4, H)
-  g.addColorStop(0, c1)
-  g.addColorStop(1, c2)
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, W, H)
-  // A soft light in the top corner, like the app's glass.
-  const glow = ctx.createRadialGradient(W * 0.85, H * 0.08, 0, W * 0.85, H * 0.08, W * 0.8)
-  glow.addColorStop(0, 'rgba(255,255,255,0.16)')
-  glow.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, W, H)
-
-  const PAD = 96
-  const top = o.format === 'story' ? 220 : PAD
-  // ---- the song ----
-  const C = 132
-  let textX = PAD
-  if (o.cover) {
-    ctx.save()
-    roundRect(ctx, PAD, top, C, C, 22)
-    ctx.clip()
-    ctx.drawImage(o.cover, PAD, top, C, C)
-    ctx.restore()
-    textX = PAD + C + 32
-  }
-  ctx.fillStyle = o.look.ink
-  ctx.textBaseline = 'alphabetic'
-  ctx.font = `800 46px ${FONT}`
-  const titleW = W - textX - PAD
-  const clip = (s: string) => {
-    if (ctx.measureText(s).width <= titleW) return s
-    while (s.length > 1 && ctx.measureText(`${s}…`).width > titleW) s = s.slice(0, -1)
-    return `${s.trimEnd()}…`
-  }
-  ctx.fillText(clip(o.track.title), textX, top + 60)
-  ctx.font = `600 34px ${FONT}`
-  ctx.fillStyle = o.look.soft
-  ctx.fillText(clip(artistNames(o.track)), textX, top + 108)
-
-  // ---- the lines: as big as fits ----
-  const areaTop = top + C + 90
-  const areaBottom = H - (o.format === 'story' ? 330 : 200)
-  const width = W - 2 * PAD
-  let size = 92
-  let laid: string[][] = []
-  for (; size >= 40; size -= 4) {
-    ctx.font = `800 ${size}px ${FONT}`
-    laid = o.lines.map((l) => wrap(ctx, l, width))
-    const rows = laid.reduce((n, l) => n + l.length, 0)
-    const h = rows * size * 1.28 + (laid.length - 1) * size * 0.35
-    if (h <= areaBottom - areaTop) break
-  }
-  const lineH = size * 1.28
-  const gap = size * 0.35
-  const total = laid.reduce((n, l) => n + l.length, 0) * lineH + (laid.length - 1) * gap
-  let y = areaTop + Math.max(0, (areaBottom - areaTop - total) / 2) + size
-  ctx.fillStyle = o.look.ink
-  ctx.font = `800 ${size}px ${FONT}`
-  for (const rows of laid) {
-    for (const row of rows) {
-      ctx.fillText(row, PAD, y)
-      y += lineH
-    }
-    y += gap
-  }
-
-  // ---- Spotifree ----
-  const by = H - (o.format === 'story' ? 220 : 110)
-  const M = 56
-  ctx.save()
-  ctx.translate(PAD, by - M + 10)
-  const tile = ctx.createLinearGradient(0, 0, M, M)
-  tile.addColorStop(0.05, '#ffc35a')
-  tile.addColorStop(0.95, '#ff5f3a')
-  ctx.fillStyle = tile
-  roundRect(ctx, 0, 0, M, M, M * 0.31)
-  ctx.fill()
-  ctx.scale(M / 32, M / 32)
-  ctx.strokeStyle = '#1c120c'
-  ctx.lineWidth = 3.4
-  ctx.lineCap = 'round'
-  ctx.stroke(new Path2D('M21.2 10.8A5.2 5.2 0 1 0 16 16a5.2 5.2 0 1 1-5.2 5.2'))
-  ctx.restore()
-  ctx.font = `800 44px ${FONT}`
-  ctx.fillStyle = o.look.ink
-  // "spoti" in the ink, "free" in the brand's amber → vermilion (in the ink on light cards, where it would fade).
-  const wx = PAD + M + 18
-  ctx.fillText('spoti', wx, by)
-  const fx = wx + ctx.measureText('spoti').width
-  if (o.look.ink === '#fff') {
-    const brand = ctx.createLinearGradient(fx, 0, fx + ctx.measureText('free').width, 0)
-    brand.addColorStop(0, '#ffc35a')
-    brand.addColorStop(1, '#ff5f3a')
-    ctx.fillStyle = brand
-  }
-  ctx.fillText('free', fx, by)
-  ctx.font = `600 28px ${FONT}`
-  ctx.fillStyle = o.look.soft
-  ctx.textAlign = 'right'
-  ctx.fillText('spotifreevn.github.io', W - PAD, by)
-  ctx.textAlign = 'left'
-}
+const FORMATS: { id: Format; name: string; hint: string }[] = [
+  { id: 'post', name: 'Bài đăng', hint: '4:5' },
+  { id: 'square', name: 'Vuông', hint: '1:1' },
+  { id: 'story', name: 'Story', hint: '9:16' },
+]
+type Tab = 'lines' | 'style' | 'color' | 'format'
+type Media = 'image' | 'video'
 
 const toBlob = (c: HTMLCanvasElement) => new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'))
+const touch = () => matchMedia('(pointer: coarse)').matches
+const openSite = (url: string) => window.open(url, '_blank', 'noopener,noreferrer')
 
 /**
- * "Thẻ lời bài hát": pick a few lines and get a picture of them (the song, its colours, Spotifree's mark)
- * to post or send. Made on this device; nothing is uploaded.
+ * "Thẻ lời bài hát": pick a few lines and get a picture, or a short video with the song, to post or send.
+ * Four styles, five colours, three sizes, a QR code that plays the song from the line quoted. Made on this
+ * device; nothing is uploaded.
  */
 export function LyricsCardDialog({ track, lyrics, onClose }: { track: Track; lyrics: Lyrics; onClose: () => void }) {
   const lines = useMemo(() => lyrics.lines.map((l, i) => ({ i, text: l.text.trim(), time: l.time })).filter((l) => l.text), [lyrics])
@@ -209,14 +65,50 @@ export function LyricsCardDialog({ track, lyrics, onClose }: { track: Track; lyr
     }
     return lines.slice(at, at + 3).map((l) => l.i)
   })
-  const [lookId, setLook] = useState('song')
+  const [style, setStyle] = useState<Style>('classic')
+  const [paletteId, setPalette] = useState('song')
   const [format, setFormat] = useState<Format>('post')
+  const [media, setMedia] = useState<Media>('image')
+  const [tab, setTab] = useState<Tab>('lines')
   const [cover, setCover] = useState<HTMLImageElement | null>(null)
   const [fontsReady, setFontsReady] = useState(false)
+  const [sheet, setSheet] = useState(false)
+  const [video, setVideo] = useState<{ state: 'idle' | 'rec' | 'done'; k: number; blob?: Blob; url?: string }>({ state: 'idle', k: 0 })
   const songColor = useCoverColor(track.cover)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const look = LOOKS.find((l) => l.id === lookId) ?? LOOKS[0]
-  const chosen = lines.filter((l) => picked.includes(l.i)).map((l) => l.text)
+  const thumbs = useRef<Partial<Record<Style, HTMLCanvasElement | null>>>({})
+  const ready = useRef<{ key: string; blob: Blob } | null>(null)
+  const recording = useRef<AbortController | null>(null)
+  const palette = PALETTES.find((p) => p.id === paletteId) ?? PALETTES[0]
+  const chosen = lines.filter((l) => picked.includes(l.i))
+  const at = chosen[0]?.time
+  const link = track.local ? pageLink('/') : trackLink(track.id, at ?? 0)
+  const canVideo = lyrics.synced && !!track.src && canRoute(track.src) && !!videoType() && chosen.every((l) => l.time !== undefined)
+  const key = JSON.stringify([picked, style, paletteId, format, songColor, !!cover])
+  const showVideo = media === 'video' && !!video.url
+
+  const input = (): CardInput => {
+    // In a video, the last line lasts until the next one in the song.
+    const last = chosen[chosen.length - 1]
+    const after = last?.time !== undefined ? lines.find((l) => l.time !== undefined && l.time > last.time!)?.time : undefined
+    return {
+      track,
+      artists: artistNames(track),
+      lines: chosen.map((l) => ({ text: l.text, time: l.time })),
+      style,
+      palette,
+      songColor,
+      format,
+      cover,
+      link,
+      end: after,
+      labels: {
+        scan: t('Quét để nghe'),
+        moment: at !== undefined && at >= 1 ? t('từ {0} trên Spotifree', formatTime(at)) : t('trên Spotifree'),
+        singing: t('đang hát'),
+      },
+    }
+  }
 
   useEffect(() => {
     let live = true
@@ -229,16 +121,53 @@ export function LyricsCardDialog({ track, lyrics, onClose }: { track: Track; lyr
     }
   }, [track])
 
+  // Draw the card; a moment later, keep its picture ready so "Chia sẻ" can open at once.
   useEffect(() => {
-    if (canvas.current && fontsReady) draw(canvas.current, { track, lines: chosen, look, songColor, format, cover })
+    if (!canvas.current || !fontsReady || !chosen.length) return
+    paint(canvas.current, input())
+    ready.current = null
+    const c = canvas.current
+    const timer = setTimeout(
+      () =>
+        void toBlob(c)
+          .then((blob) => blob && (ready.current = { key, blob }))
+          .catch(() => {}),
+      250,
+    )
+    return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fontsReady, picked, lookId, songColor, format, cover, track])
+  }, [fontsReady, key, showVideo])
+
+  // The style previews, when that tab is open.
+  useEffect(() => {
+    if (tab !== 'style' || !fontsReady || !chosen.length) return
+    const base = input()
+    for (const s of STYLES) {
+      const c = thumbs.current[s.id]
+      if (c) paint(c, { ...base, style: s.id }, undefined, 0.22)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, fontsReady, key])
+
+  // A change makes the video out of date.
+  useEffect(() => {
+    recording.current?.abort()
+    setVideo((v) => {
+      if (v.url) URL.revokeObjectURL(v.url)
+      return { state: 'idle', k: 0 }
+    })
+  }, [key, media])
+  useEffect(() => () => recording.current?.abort(), [])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (sheet) setSheet(false)
+      else onClose()
+    }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, sheet])
 
   const toggle = (i: number) =>
     setPicked((p) => {
@@ -247,10 +176,12 @@ export function LyricsCardDialog({ track, lyrics, onClose }: { track: Track; lyr
         toast(t('Tối đa {0} câu trên một thẻ', MAX_LINES))
         return p
       }
-      return [...p, i]
+      return [...p, i].sort((a, b) => a - b)
     })
 
+  const baseName = `${track.title} - ${t('lời bài hát')}`.replace(/[\\/:*?"<>|]/g, '')
   const picture = async () => {
+    if (ready.current?.key === key) return ready.current.blob
     const c = canvas.current
     if (!c || !chosen.length) return null
     try {
@@ -258,39 +189,32 @@ export function LyricsCardDialog({ track, lyrics, onClose }: { track: Track; lyr
     } catch {
       // The cover's server didn't allow saving it inside a picture: make the card without it.
       setCover(null)
-      draw(c, { track, lines: chosen, look, songColor, format, cover: null })
+      paint(c, { ...input(), cover: null })
       return toBlob(c)
     }
   }
-  const fileName = `${track.title} - ${t('lời bài hát')}.png`.replace(/[\\/:*?"<>|]/g, '')
-  const download = async () => {
-    const blob = await picture()
-    if (!blob) return
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = fileName
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-    toast(t('Đã lưu ảnh'))
-  }
+  /** The file to share: the video when there is one, else the picture. */
   const file = async () => {
+    if (media === 'video') {
+      if (!video.blob) return null
+      const ext = video.blob.type.includes('mp4') ? 'mp4' : 'webm'
+      return new File([video.blob], `${baseName}.${ext}`, { type: video.blob.type })
+    }
     const blob = await picture()
-    return blob ? new File([blob], fileName, { type: 'image/png' }) : null
+    return blob ? new File([blob], `${baseName}.png`, { type: 'image/png' }) : null
   }
-  const canShareFiles = typeof navigator.canShare === 'function'
-  const share = async () => {
+  const save = async () => {
     const f = await file()
     if (!f) return
-    if (navigator.canShare?.({ files: [f] })) {
-      try {
-        await navigator.share({ files: [f], title: `${track.title} – ${artistNames(track)}` })
-      } catch {
-        /* closed */
-      }
-    } else void download()
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(f)
+    a.download = f.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    toast(media === 'video' ? t('Đã lưu video') : t('Đã lưu ảnh'))
   }
-  const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
-  const copy = async () => {
+  const canCopy = media === 'image' && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
+  const copyImage = async () => {
     const blob = await picture()
     if (!blob) return
     try {
@@ -300,10 +224,68 @@ export function LyricsCardDialog({ track, lyrics, onClose }: { track: Track; lyr
       toast(t('Không sao chép được'))
     }
   }
+  const systemShare = async (f: File) => {
+    try {
+      await navigator.share({ files: [f], title: `${track.title} – ${artistNames(track)}`, text: link })
+      return true
+    } catch (e) {
+      return (e as Error).name === 'AbortError'
+    }
+  }
+  /** Phones: the system's share sheet straight away (Instagram, Zalo, Messenger…). Elsewhere: ours. */
+  const share = async () => {
+    if (touch() && typeof navigator.canShare === 'function') {
+      const f = await file()
+      if (f && navigator.canShare({ files: [f] }) && (await systemShare(f))) return
+    }
+    setSheet(true)
+  }
+
+  const makeVideo = async () => {
+    if (!track.src || !canVideo) return
+    const last = chosen[chosen.length - 1]
+    const after = lines.find((l) => l.time !== undefined && l.time > last.time!)?.time
+    const { from, to } = videoRange(chosen, after, track.duration ?? 0)
+    const ctl = new AbortController()
+    recording.current = ctl
+    setVideo({ state: 'rec', k: 0 })
+    try {
+      const blob = await recordCard(input(), track.src, from, to, (k) => setVideo((v) => ({ ...v, k })), ctl.signal)
+      setVideo({ state: 'done', k: 1, blob, url: URL.createObjectURL(blob) })
+    } catch (e) {
+      setVideo({ state: 'idle', k: 0 })
+      if ((e as Error).name !== 'AbortError') toast(t('Không tạo được video, thử lại sau'))
+    } finally {
+      if (recording.current === ctl) recording.current = null
+    }
+  }
+
+  const [W, H] = SIZES[format]
+  const quote = chosen.map((l) => l.text).join(' / ')
+  const empty = !chosen.length
+  const busy = video.state === 'rec'
+
+  const header = (cls: string) => (
+    <div className={`items-center justify-between gap-3 ${cls}`}>
+      <div className="min-w-0">
+        <h2 className="text-xl leading-[1.25] font-extrabold tracking-[-0.01em]">{t('Thẻ lời bài hát')}</h2>
+        <p className="truncate text-sm text-subdued">
+          {track.title} • {artistNames(track)}
+        </p>
+      </div>
+      <button
+        aria-label={t('Đóng')}
+        onClick={onClose}
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white/80 hover:bg-white/10 hover:text-white"
+      >
+        <X size={19} />
+      </button>
+    </div>
+  )
 
   return createPortal(
     <div
-      className="backdrop-in fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-3 backdrop-blur-md sm:items-center"
+      className="backdrop-in fixed inset-0 z-[70] flex items-stretch justify-center bg-black/75 backdrop-blur-md md:items-center md:p-6"
       onMouseDown={onClose}
     >
       <div
@@ -311,118 +293,446 @@ export function LyricsCardDialog({ track, lyrics, onClose }: { track: Track; lyr
         aria-modal
         aria-label={t('Thẻ lời bài hát')}
         onMouseDown={(e) => e.stopPropagation()}
-        className="dialog-in relative flex max-h-[calc(100dvh/var(--zoom)-1.5rem)] w-full max-w-[920px] flex-col overflow-hidden rounded-[28px] bg-[linear-gradient(180deg,#23222e,#17161f)] shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10"
+        className="dialog-in relative flex h-[calc(100dvh/var(--zoom))] w-full flex-col overflow-hidden bg-[linear-gradient(180deg,#201f2a,#141319)] md:h-[min(800px,calc(100dvh/var(--zoom)-3rem))] md:max-w-[1100px] md:flex-row md:rounded-[30px] md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] md:ring-1 md:ring-white/10"
       >
-        <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-3">
-          <div className="min-w-0">
-            <h2 className="text-xl leading-[1.25] font-extrabold tracking-[-0.01em]">{t('Thẻ lời bài hát')}</h2>
-            <p className="truncate text-sm text-subdued">{t('Chọn tối đa {0} câu để làm ảnh chia sẻ', MAX_LINES)}</p>
+        {header('flex px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2 md:hidden')}
+
+        {/* ---- the card ---- */}
+        <div className="relative min-h-0 flex-1 md:flex-[1.15] md:bg-black/25">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-60"
+            style={{ background: `radial-gradient(60% 50% at 50% 45%, color-mix(in srgb, ${songColor} 40%, transparent), transparent)` }}
+          />
+          <div className="absolute inset-0 p-4 md:p-10">
+            <div className="relative h-full w-full">
+              {showVideo ? (
+                <video
+                  src={video.url}
+                  autoPlay
+                  loop
+                  playsInline
+                  controls
+                  aria-label={t('Video thẻ lời')}
+                  className="absolute inset-0 m-auto max-h-full max-w-full rounded-2xl shadow-[0_30px_80px_-16px_rgba(0,0,0,0.85)] ring-1 ring-white/10"
+                />
+              ) : (
+                <canvas
+                  ref={canvas}
+                  width={W}
+                  height={H}
+                  aria-label={t('Xem trước thẻ')}
+                  className={`absolute inset-0 m-auto max-h-full max-w-full rounded-2xl shadow-[0_30px_80px_-16px_rgba(0,0,0,0.85)] ring-1 ring-white/10 transition-opacity ${
+                    empty ? 'opacity-30' : ''
+                  }`}
+                />
+              )}
+              {empty && (
+                <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-semibold text-white/80">
+                  {t('Chọn ít nhất một câu trong mục Lời')}
+                </div>
+              )}
+              {busy && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl bg-black/55 p-6 text-center backdrop-blur-sm">
+                  <Loader2 size={30} className="animate-spin text-accent" />
+                  <div className="font-bold">{t('Đang quay video có nhạc…')}</div>
+                  <div className="h-1.5 w-48 overflow-hidden rounded-full bg-white/15">
+                    <div className="bg-brand h-full rounded-full" style={{ width: `${Math.round(video.k * 100)}%` }} />
+                  </div>
+                  <button
+                    onClick={() => recording.current?.abort()}
+                    className="rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/10"
+                  >
+                    {t('Hủy')}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
+        </div>
+
+        {/* ---- choices ---- */}
+        <div className="flex min-h-0 flex-col border-white/[0.07] md:flex-1 md:border-l">
+          {header('hidden px-6 pt-6 pb-3 md:flex')}
+
+          <div className="px-3 pt-2 md:px-6" role="tablist" aria-label={t('Tùy chỉnh thẻ')}>
+            <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white/[0.06] p-1">
+              {(
+                [
+                  ['lines', t('Lời'), empty ? '' : `${chosen.length}`],
+                  ['style', t('Kiểu'), ''],
+                  ['color', t('Màu'), ''],
+                  ['format', t('Khổ'), ''],
+                ] as [Tab, string, string][]
+              ).map(([id, name, n]) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => setTab(id)}
+                  className={`flex h-9 items-center justify-center gap-1.5 rounded-xl text-sm font-bold transition ${
+                    tab === id ? 'bg-white text-black shadow' : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  {name}
+                  {n && (
+                    <span className={`rounded-full px-1.5 text-[11px] ${tab === id ? 'bg-black/10' : 'bg-white/10'} tabular-nums`}>
+                      {n}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div role="tabpanel" className="scroll-area h-[min(34dvh,290px)] overflow-y-auto px-3 py-3 md:h-auto md:flex-1 md:px-6">
+            {tab === 'lines' && (
+              <>
+                <div className="mb-2 flex items-center justify-between px-1 text-xs text-subdued">
+                  <span>{t('Chọn tối đa {0} câu', MAX_LINES)}</span>
+                  {!empty && (
+                    <button onClick={() => setPicked([])} className="font-semibold hover:text-white">
+                      {t('Bỏ chọn')}
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  {lines.map((l) => {
+                    const on = picked.includes(l.i)
+                    return (
+                      <button
+                        key={l.i}
+                        aria-pressed={on}
+                        onClick={() => toggle(l.i)}
+                        className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] leading-snug font-semibold transition ${
+                          on ? 'bg-accent text-on-accent' : 'text-white/80 hover:bg-white/[0.07] hover:text-white'
+                        }`}
+                      >
+                        {lyrics.synced && l.time !== undefined && (
+                          <span className={`mt-0.5 w-9 shrink-0 text-xs tabular-nums ${on ? 'text-on-accent/70' : 'text-subdued'}`}>
+                            {formatTime(l.time)}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">{l.text}</span>
+                        {on && <Check size={16} className="mt-0.5 shrink-0" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+
+            {tab === 'style' && (
+              <div className="grid grid-cols-4 gap-2.5 md:grid-cols-2 md:gap-4">
+                {STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    role="radio"
+                    aria-checked={style === s.id}
+                    onClick={() => setStyle(s.id)}
+                    className="group flex flex-col items-center gap-1.5"
+                  >
+                    <span
+                      className={`relative flex w-full items-center justify-center overflow-hidden rounded-xl ring-2 transition ${
+                        style === s.id ? 'ring-accent' : 'ring-white/10 group-hover:ring-white/30'
+                      }`}
+                      style={{ aspectRatio: `${W} / ${H}` }}
+                    >
+                      <canvas ref={(c) => void (thumbs.current[s.id] = c)} className="h-full w-full" />
+                    </span>
+                    <span className={`text-xs font-bold ${style === s.id ? 'text-white' : 'text-subdued'}`}>{t(s.name)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {tab === 'color' && (
+              <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label={t('Màu thẻ')}>
+                {PALETTES.map((p) => {
+                  const [a, b] = p.bg(songColor)
+                  return (
+                    <button
+                      key={p.id}
+                      role="radio"
+                      aria-checked={paletteId === p.id}
+                      onClick={() => setPalette(p.id)}
+                      className="flex flex-col items-center gap-2 rounded-2xl py-2 transition hover:bg-white/[0.05]"
+                    >
+                      <span
+                        className={`flex h-12 w-12 items-center justify-center rounded-full ring-2 transition md:h-14 md:w-14 ${
+                          paletteId === p.id ? 'scale-105 ring-white' : 'ring-white/15'
+                        }`}
+                        style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}
+                      >
+                        {paletteId === p.id && <Check size={18} style={{ color: p.ink }} />}
+                      </span>
+                      <span className="text-center text-[11px] leading-tight font-semibold text-subdued">{t(p.name)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {tab === 'format' && (
+              <div className="space-y-5">
+                <Group title={t('Khổ ảnh')}>
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('Khổ ảnh')}>
+                    {FORMATS.map((f) => {
+                      const [fw, fh] = SIZES[f.id]
+                      return (
+                        <button
+                          key={f.id}
+                          role="radio"
+                          aria-checked={format === f.id}
+                          onClick={() => setFormat(f.id)}
+                          className={`flex flex-col items-center gap-2 rounded-2xl p-3 ring-1 transition ${
+                            format === f.id ? 'bg-white/[0.1] ring-white/40' : 'ring-white/10 hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <span className="flex h-12 items-center">
+                            <span
+                              className="block w-7 rounded-md border-2 border-current"
+                              style={{ aspectRatio: `${fw} / ${fh}`, height: 'auto' }}
+                            />
+                          </span>
+                          <span className="text-sm font-bold">{t(f.name)}</span>
+                          <span className="text-[11px] text-subdued">{f.hint}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </Group>
+                <Group title={t('Loại')}>
+                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Loại')}>
+                    <Choice on={media === 'image'} onClick={() => setMedia('image')} icon={<ImageIcon size={18} />} title={t('Ảnh')}>
+                      {t('Đăng ở đâu cũng được')}
+                    </Choice>
+                    <Choice
+                      on={media === 'video'}
+                      disabled={!canVideo}
+                      onClick={() => setMedia('video')}
+                      icon={<Clapperboard size={18} />}
+                      title={t('Video có nhạc')}
+                    >
+                      {canVideo ? t('Chữ sáng theo lời hát') : t('Cần lời có mốc thời gian')}
+                    </Choice>
+                  </div>
+                </Group>
+              </div>
+            )}
+          </div>
+
+          {/* ---- actions ---- */}
+          <div className="flex items-center gap-2 border-t border-white/[0.07] px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-6 md:pb-6">
+            {media === 'video' && video.state !== 'done' ? (
+              <button
+                onClick={() => void makeVideo()}
+                disabled={empty || busy || !canVideo}
+                className="bg-brand flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[15px] font-bold text-on-accent shadow-glow transition enabled:hover:brightness-110 disabled:opacity-50"
+              >
+                {busy ? <Loader2 size={18} className="animate-spin" /> : <Clapperboard size={18} />}
+                {busy ? t('Đang quay…') : t('Tạo video có nhạc')}
+              </button>
+            ) : (
+              <button
+                onClick={() => void share()}
+                disabled={empty}
+                className="bg-brand flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[15px] font-bold text-on-accent shadow-glow transition enabled:hover:brightness-110 disabled:opacity-50"
+              >
+                <Share2 size={18} /> {t('Chia sẻ')}
+              </button>
+            )}
+            <IconAction
+              label={media === 'video' ? t('Tải video') : t('Tải ảnh')}
+              disabled={empty || (media === 'video' && !video.blob)}
+              onClick={() => void save()}
+            >
+              <Download size={19} />
+            </IconAction>
+            {canCopy && (
+              <IconAction label={t('Sao chép ảnh')} disabled={empty} onClick={() => void copyImage()}>
+                <Copy size={18} />
+              </IconAction>
+            )}
+          </div>
+        </div>
+
+        {sheet && (
+          <ShareSheet
+            onClose={() => setSheet(false)}
+            isVideo={media === 'video'}
+            canSystem={typeof navigator.share === 'function'}
+            canCopy={canCopy}
+            onSystem={async () => {
+              const f = await file()
+              if (!f) return
+              if (navigator.canShare?.({ files: [f] }) && (await systemShare(f))) return setSheet(false)
+              toast(t('Trình duyệt này chưa chia sẻ được tệp, hãy tải về rồi đăng'))
+            }}
+            onSave={() => void save().then(() => setSheet(false))}
+            onCopyImage={() => void copyImage().then(() => setSheet(false))}
+            onCopyLink={() =>
+              void copyText(link).then((ok) => {
+                toast(ok ? t('Đã sao chép link tới đoạn này') : t('Không sao chép được'))
+                setSheet(false)
+              })
+            }
+            onSite={(site) => {
+              const text = `“${quote}” – ${track.title}, ${artistNames(track)}`
+              const e = encodeURIComponent
+              if (site === 'facebook') openSite(`https://www.facebook.com/sharer/sharer.php?u=${e(link)}`)
+              else if (site === 'x') openSite(`https://x.com/intent/post?text=${e(text)}&url=${e(link)}`)
+              else openSite(`https://www.threads.net/intent/post?text=${e(`${text} ${link}`)}`)
+            }}
+          />
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-2 px-1 text-xs font-bold tracking-[0.12em] text-subdued uppercase">{title}</div>
+      {children}
+    </div>
+  )
+}
+
+function Choice({
+  on,
+  disabled,
+  onClick,
+  icon,
+  title,
+  children,
+}: {
+  on: boolean
+  disabled?: boolean
+  onClick: () => void
+  icon: ReactNode
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <button
+      role="radio"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex items-start gap-3 rounded-2xl p-3 text-left ring-1 transition disabled:opacity-45 ${
+        on ? 'bg-white/[0.1] ring-white/40' : 'ring-white/10 enabled:hover:bg-white/[0.05]'
+      }`}
+    >
+      <span className={`mt-0.5 ${on ? 'text-accent' : 'text-subdued'}`}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-bold">{title}</span>
+        <span className="block text-xs text-subdued">{children}</span>
+      </span>
+    </button>
+  )
+}
+
+function IconAction({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white transition enabled:hover:bg-white/[0.14] disabled:opacity-40"
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Where to send the card: the device's apps, the big sites (a link to the line), or the file itself. */
+function ShareSheet({
+  onClose,
+  isVideo,
+  canSystem,
+  canCopy,
+  onSystem,
+  onSave,
+  onCopyImage,
+  onCopyLink,
+  onSite,
+}: {
+  onClose: () => void
+  isVideo: boolean
+  canSystem: boolean
+  canCopy: boolean
+  onSystem: () => void
+  onSave: () => void
+  onCopyImage: () => void
+  onCopyLink: () => void
+  onSite: (site: 'facebook' | 'x' | 'threads') => void
+}) {
+  const item = (label: string, onClick: () => void, face: ReactNode, bg: string) => (
+    <button
+      key={label}
+      onClick={onClick}
+      className="group flex flex-col items-center gap-2 rounded-2xl p-2 transition hover:bg-white/[0.05]"
+    >
+      <span className={`flex h-14 w-14 items-center justify-center rounded-full text-white transition group-hover:scale-105 ${bg}`}>
+        {face}
+      </span>
+      <span className="text-center text-xs leading-tight font-semibold text-white/85">{label}</span>
+    </button>
+  )
+  const mark = (s: string) => <span className="text-xl font-black">{s}</span>
+  return (
+    <div
+      className="absolute inset-0 z-10 flex items-end justify-center bg-black/50 backdrop-blur-[2px] md:items-center"
+      onMouseDown={onClose}
+    >
+      <div
+        role="dialog"
+        aria-label={t('Chia sẻ thẻ')}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="dialog-in w-full max-w-[520px] rounded-t-[28px] bg-[#25242f] p-5 pb-[max(20px,env(safe-area-inset-bottom))] ring-1 ring-white/10 md:rounded-[28px]"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-lg leading-[1.25] font-extrabold tracking-[-0.01em]">{t('Chia sẻ thẻ')}</h3>
           <button
             aria-label={t('Đóng')}
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-subdued hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-subdued hover:bg-white/10"
           >
             <X size={18} />
           </button>
         </div>
-
-        <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-6 pb-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] md:overflow-hidden">
-          {/* ---- the picture ---- */}
-          <div className="flex min-h-0 items-center justify-center">
-            <canvas
-              ref={canvas}
-              aria-label={t('Xem trước thẻ')}
-              className={`max-w-full rounded-2xl shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10 ${
-                format === 'story' ? 'max-h-[min(62dvh,560px)]' : 'max-h-[min(56dvh,500px)]'
-              } ${chosen.length ? '' : 'opacity-40'}`}
-              style={{ aspectRatio: format === 'story' ? '9 / 16' : '4 / 5' }}
-            />
-          </div>
-
-          {/* ---- choices ---- */}
-          <div className="flex min-h-0 flex-col gap-4">
-            <div className="scroll-area min-h-[180px] flex-1 overflow-y-auto rounded-2xl bg-black/25 p-1.5 ring-1 ring-white/[0.06] md:max-h-[300px]">
-              {lines.map((l) => {
-                const on = picked.includes(l.i)
-                return (
-                  <button
-                    key={l.i}
-                    aria-pressed={on}
-                    onClick={() => toggle(l.i)}
-                    className={`block w-full rounded-xl px-3 py-2 text-left text-[15px] leading-snug font-semibold transition ${
-                      on ? 'bg-accent text-on-accent' : 'text-white/75 hover:bg-white/[0.07] hover:text-white'
-                    }`}
-                  >
-                    {l.text}
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('Màu thẻ')}>
-              {LOOKS.map((l) => {
-                const [a, b] = l.bg(songColor)
-                return (
-                  <button
-                    key={l.id}
-                    role="radio"
-                    aria-checked={lookId === l.id}
-                    aria-label={t(l.name)}
-                    title={t(l.name)}
-                    onClick={() => setLook(l.id)}
-                    className={`h-9 w-9 rounded-full ring-2 transition ${lookId === l.id ? 'scale-110 ring-white' : 'ring-white/15 hover:ring-white/40'}`}
-                    style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}
-                  />
-                )
-              })}
-              <div className="ml-auto flex rounded-full bg-white/[0.07] p-1" role="radiogroup" aria-label={t('Khổ ảnh')}>
-                {(['post', 'story'] as const).map((f) => (
-                  <button
-                    key={f}
-                    role="radio"
-                    aria-checked={format === f}
-                    onClick={() => setFormat(f)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${format === f ? 'bg-white text-black' : 'text-white/75 hover:text-white'}`}
-                  >
-                    {f === 'post' ? t('Bài đăng') : t('Story')}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => void download()}
-                disabled={!chosen.length}
-                className="bg-brand inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-bold text-on-accent transition enabled:hover:brightness-110 disabled:opacity-50"
-              >
-                <Download size={17} /> {t('Tải ảnh')}
-              </button>
-              {canShareFiles && (
-                <button
-                  onClick={() => void share()}
-                  disabled={!chosen.length}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-white/[0.08] px-5 text-sm font-bold transition hover:bg-white/[0.14] disabled:opacity-50"
-                >
-                  <Share2 size={17} /> {t('Chia sẻ')}
-                </button>
-              )}
-              {canCopy && (
-                <button
-                  onClick={() => void copy()}
-                  disabled={!chosen.length}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-white/[0.08] px-5 text-sm font-bold transition hover:bg-white/[0.14] disabled:opacity-50"
-                >
-                  <Copy size={17} /> {t('Sao chép ảnh')}
-                </button>
-              )}
-            </div>
-          </div>
+        <div className="grid grid-cols-4 gap-1">
+          {item(isVideo ? t('Tải video') : t('Tải ảnh'), onSave, <Download size={22} />, 'bg-brand !text-on-accent')}
+          {canCopy && item(t('Sao chép ảnh'), onCopyImage, <Copy size={21} />, 'bg-white/[0.1]')}
+          {item(t('Sao chép link'), onCopyLink, <Link2 size={22} />, 'bg-white/[0.1]')}
+          {canSystem && item(t('Ứng dụng khác'), onSystem, <Share2 size={21} />, 'bg-white/[0.1]')}
+          {item('Facebook', () => onSite('facebook'), mark('f'), 'bg-[#1877f2]')}
+          {item('X', () => onSite('x'), mark('𝕏'), 'bg-black ring-1 ring-white/20')}
+          {item('Threads', () => onSite('threads'), mark('@'), 'bg-black ring-1 ring-white/20')}
         </div>
+        <p className="mt-4 rounded-2xl bg-white/[0.04] px-4 py-3 text-xs leading-relaxed text-subdued">
+          {isVideo
+            ? t(
+                'Mẹo: tải video về rồi đăng Story Instagram, Facebook, TikTok hay gửi Zalo. Facebook, X và Threads nhận link tới đúng đoạn này.',
+              )
+            : t('Mẹo: tải ảnh về rồi đăng Story Instagram, Facebook hay gửi Zalo. Facebook, X và Threads nhận link tới đúng đoạn này.')}
+        </p>
       </div>
-    </div>,
-    document.body,
+    </div>
   )
 }
 
