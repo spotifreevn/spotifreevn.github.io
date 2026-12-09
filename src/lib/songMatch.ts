@@ -67,6 +67,8 @@ export interface Clues {
   /** The whole file name, cleaned: every word that might name the song or the artist. */
   text: string
   duration: number | null
+  /** The artist is one already on Spotifree: a song credited to someone else isn't theirs, whatever its name. */
+  firmArtist?: boolean
 }
 
 // iTunes Search allows only a few lookups in a row, then answers 502 for a while: one at a time, a few
@@ -121,7 +123,8 @@ export const splitCredit = (s: string) =>
 const has = (hay: string, needle: string) => !!needle && ` ${hay} `.includes(` ${needle} `)
 const words = (s: string) => s.split(' ').filter(Boolean)
 
-function score(e: Entry, c: Clues): number {
+/** How well a result fits (0–1), and whether its name and its artist are ours at all. */
+function score(e: Entry, c: Clues): { s: number; title: number; named: boolean } {
   const hay = fold(`${c.text} ${c.title} ${c.artists.join(' ')}`)
   const name = fold(e.trackName.replace(/\s*[([](feat|ft|with)\.?[^)\]]*[)\]]/gi, ''))
   const plain = fold(name.replace(VERSION, ' '))
@@ -173,7 +176,10 @@ function score(e: Entry, c: Clues): number {
     length = d <= 3 ? 1 : longer > 0 && longer <= 40 ? 0.75 : d <= 8 ? 0.7 : d <= 20 ? 0.35 : 0
   }
 
-  return Math.max(0, Math.min(1, 0.5 * title + 0.3 * artist + 0.2 * length - 0.3 * extra - accentMiss))
+  let s = Math.max(0, Math.min(1, 0.5 * title + 0.3 * artist + 0.2 * length - 0.3 * extra - accentMiss))
+  // Same name, another singer ("Cảm Ơn" by RIO for "Cảm Ơn - MCK"): another song, never filled in by itself.
+  if (knownArtist && !named) s = Math.min(s, 0.55)
+  return { s, title, named }
 }
 
 function toFound(e: Entry, s: number): Found {
@@ -209,7 +215,11 @@ export async function identify(c: Clues): Promise<Found[]> {
   const add = (list: Entry[]) => {
     for (const e of list) {
       const key = `${fold(e.trackName)}|${fold(e.artistName)}|${fold(e.collectionName ?? '')}`
-      if (!seen.has(key)) seen.set(key, toFound(e, score(e, c)))
+      if (seen.has(key)) continue
+      const m = score(e, c)
+      // Not this song: another title by the same singer, or (when the singer is sure) someone else's.
+      if (m.title < 0.5 || (c.firmArtist && !m.named)) continue
+      seen.set(key, toFound(e, m.s))
     }
   }
   // First the singer's whole list (shared by every file of theirs), then the song itself.

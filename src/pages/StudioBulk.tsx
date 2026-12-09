@@ -187,6 +187,26 @@ export function BulkImport({
   )
   const canon = useCallback((names: string[]) => names.map((n) => knownAs(n) ?? n), [knownAs])
   const isKnown = (s: string) => splitArtists(splitFeat(s).base).some((n) => !!knownAs(n))
+  /** The genre most of this artist's songs on Spotifree have, or ''. */
+  const artistGenre = useCallback(
+    (artists: string) => {
+      const main = fold(splitArtists(artists)[0] ?? '')
+      if (!main) return ''
+      const count = new Map<string, number>()
+      for (const s of songs)
+        if (s.genre && splitArtists(s.performers).some((p) => fold(p) === main)) count.set(s.genre, (count.get(s.genre) ?? 0) + 1)
+      return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+    },
+    [songs],
+  )
+
+  /** "RPT MCK" and "MCK (ft. Tage)" share an artist; "RIO" and "MCK" don't. */
+  const sameArtists = (a: string, b: string) => {
+    const names = (s: string) => splitArtists(splitFeat(s).base).map((n) => fold(knownAs(n) ?? n))
+    const theirs = names(b)
+    const near = (x: string, y: string) => x === y || ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `)
+    return names(a).some((x) => theirs.some((y) => near(x, y)))
+  }
 
   const isDup = useCallback(
     (title: string, main: string) => {
@@ -272,6 +292,7 @@ export function BulkImport({
             artists: splitArtists(row.artists),
             text: row.clue,
             duration: row.duration,
+            firmArtist: splitArtists(row.artists).some((n) => !!knownAs(n)),
           })
           const look = certainty(found)
           update(row.key, { look, found, picked: -1 })
@@ -279,6 +300,10 @@ export function BulkImport({
           if (look !== 'none' && now && !now.touched) {
             await fillFrom(row.key, found[0], 0)
             if (look === 'sure') sureKeys.push(row.key)
+          } else if (look === 'none' && now && !now.touched && !now.genre) {
+            // Nowhere to be found (an unreleased song…): the genre of this artist's songs on Spotifree.
+            const genre = artistGenre(now.artists)
+            if (genre) update(row.key, { genre })
           }
         } catch {
           update(row.key, { look: 'error', found: [] })
@@ -288,7 +313,7 @@ export function BulkImport({
       pumping.current = false
     }
     return sureKeys
-  }, [fillFrom])
+  }, [fillFrom, knownAs, artistGenre])
 
   const addFiles = async (list: FileList | File[]) => {
     const files = [...list]
@@ -309,11 +334,20 @@ export function BulkImport({
     const made: Row[] = []
     for (const file of audio) {
       if (rowsRef.current.some((r) => r.file.name === file.name && r.file.size === file.size)) continue
-      const [tags, duration] = await Promise.all([
+      const [read, duration] = await Promise.all([
         readId3(file).catch(() => ({}) as Awaited<ReturnType<typeof readId3>>),
         audioDuration(file),
       ])
-      // Name and artists: the tags, else the file name. "A - B": the side that's a known artist is the artist.
+      // "A - B" in the file name: the side that's a known artist is the artist.
+      const named = cleanTitle(file.name).split(/\s+[-–—]\s+/)
+      const nameArtistFirst = named.length >= 2 && artistness(named[0]) >= artistness(named[named.length - 1])
+      const nameArtist = named.length < 2 ? '' : nameArtistFirst ? named[0] : named[named.length - 1]
+      // Downloaders sometimes tag a file with another song of the same name ("Cảm Ơn - MCK.mp3" tagged as RIO's
+      // "Cảm Ơn", with its album and cover). When the file name names an artist on Spotifree and the tags
+      // name someone else, the tags are about another song: none of them is used.
+      const tagsOff = !!read.artist && !!nameArtist && isKnown(nameArtist) && !sameArtists(read.artist, nameArtist)
+      const tags: typeof read = tagsOff ? {} : read
+      // Name and artists: the tags, else the file name.
       let title = cleanTitle(tags.title ?? '')
       let artist = tags.artist ?? ''
       const fromName = cleanTitle(title.includes(' - ') ? title : file.name)
