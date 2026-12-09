@@ -10,6 +10,7 @@ import { toast } from '../store/ui'
 import { shareLink, trackLink } from './LibraryMenu'
 import { addToJam, useJam } from '../lib/jam'
 import { openGift } from './Gift'
+import { hasCode, openCode } from './SpotifreeCode'
 import type { Track } from '../types'
 import { viError } from '../lib/errors'
 import { t } from '../lib/i18n'
@@ -149,6 +150,11 @@ export function TrackMenu({
             {!track.local && (
               <Item onClick={act(() => void shareLink(trackLink(track.id), `${track.title} – ${track.artistName}`))}>
                 {t('Chia sẻ bài hát')}
+              </Item>
+            )}
+            {hasCode(track.id) && (
+              <Item onClick={act(() => openCode({ id: track.id, title: track.title, subtitle: track.artistName, cover: track.cover }))}>
+                {t('Hiện mã Spotifree')}
               </Item>
             )}
             {!track.local && <Item onClick={act(() => openGift(track))}>{t('Gửi tặng bài hát')}</Item>}

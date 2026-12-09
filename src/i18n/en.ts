@@ -1402,4 +1402,31 @@ export const EN: Record<string, string> = {
     'Tip: save the video, then post it to an Instagram or Facebook Story or TikTok, or send it on Zalo. Facebook, X and Threads get a link to this exact part.',
   'Mẹo: tải ảnh về rồi đăng Story Instagram, Facebook hay gửi Zalo. Facebook, X và Threads nhận link tới đúng đoạn này.':
     'Tip: save the image, then post it to an Instagram or Facebook Story, or send it on Zalo. Facebook, X and Threads get a link to this exact part.',
+  // ---------- Mã Spotifree ----------
+  'Mã Spotifree': 'Spotifree Code',
+  'Hiện mã Spotifree': 'Show Spotifree Code',
+  'Quét mã Spotifree': 'Scan a Spotifree Code',
+  'Mã Spotifree của {0}': 'Spotifree Code for {0}',
+  'Mở Spotifree, bấm nút quét mã ở ô tìm kiếm rồi đưa camera vào mã để mở ngay.':
+    'Open Spotifree, tap the scan button in the search box and point the camera at the code to open it.',
+  'Lưu ảnh': 'Save image',
+  'Không lưu được ảnh. Thử lại sau.': "Couldn't save the image. Try again later.",
+  'Đã mở {0}': 'Opened {0}',
+  'Đã mở': 'Opened',
+  'Đọc được mã nhưng không còn thấy trên Spotifree (có thể đã bị xóa).':
+    'The code was read, but it is no longer on Spotifree (it may have been removed).',
+  'Đang đọc ảnh…': 'Reading the image…',
+  'Không thấy mã Spotifree trong ảnh này. Chọn ảnh rõ hơn, mã nằm ngang và không bị che.':
+    'No Spotifree Code found in this image. Pick a sharper one with the code level and uncovered.',
+  'Không mở được ảnh này.': "Couldn't open this image.",
+  'Đưa mã vào khung': 'Fit the code in the frame',
+  'Đang mở camera…': 'Opening the camera…',
+  'Spotifree chưa được dùng camera. Cho phép camera trong trình duyệt, hoặc chọn một ảnh có mã.':
+    "Spotifree can't use the camera yet. Allow the camera in your browser, or pick an image with a code.",
+  'Máy này không có camera dùng được. Bạn có thể chọn một ảnh có mã.':
+    'No usable camera on this device. You can pick an image with a code.',
+  'Giữ mã nằm ngang trong khung, đủ sáng. Mã được đọc tự động.':
+    'Hold the code level inside the frame, in good light. It is read automatically.',
+  'Chọn ảnh có mã': 'Pick an image with a code',
+  Album: 'Album',
 }

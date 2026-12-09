@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ScanLine, Search, X } from 'lucide-react'
+import { openScanner } from './SpotifreeCode'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useUi } from '../store/ui'
@@ -114,21 +115,27 @@ function SearchInput() {
         onChange={(e) => setValue(e.target.value)}
         placeholder={t('Tìm bài hát, nghệ sĩ, album…')}
         aria-label={t('Tìm kiếm')}
-        className="glass-field h-11 w-full rounded-full bg-elevated pr-16 pl-11 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
+        className="glass-field h-11 w-full rounded-full bg-elevated pr-14 pl-11 lg:pr-28 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
       />
-      {value ? (
+      <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
+        {value ? (
+          <button aria-label={t('Xóa')} onClick={() => setValue('')} className="rounded-full p-1.5 text-subdued hover:text-white">
+            <X size={18} />
+          </button>
+        ) : (
+          <kbd className="pointer-events-none mr-1 hidden rounded-md bg-white/[0.08] px-1.5 py-0.5 font-sans text-[11px] text-subdued lg:block">
+            Ctrl K
+          </kbd>
+        )}
         <button
-          aria-label={t('Xóa')}
-          onClick={() => setValue('')}
-          className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-subdued hover:text-white"
+          aria-label={t('Quét mã Spotifree')}
+          title={t('Quét mã Spotifree')}
+          onClick={openScanner}
+          className="flex h-8 w-8 items-center justify-center rounded-full text-subdued transition hover:bg-white/10 hover:text-white"
         >
-          <X size={18} />
+          <ScanLine size={18} />
         </button>
-      ) : (
-        <kbd className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-md bg-white/[0.08] px-1.5 py-0.5 font-sans text-[11px] text-subdued lg:block">
-          Ctrl K
-        </kbd>
-      )}
+      </div>
     </div>
   )
 }

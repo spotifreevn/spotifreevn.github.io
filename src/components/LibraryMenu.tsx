@@ -39,6 +39,7 @@ import { BlendCover } from './BlendCover'
 import { confirmDialog } from './ConfirmDialog'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import { PlaylistCover } from './Cover'
+import { hasCode, openCode } from './SpotifreeCode'
 import { viError } from '../lib/errors'
 import { t } from '../lib/i18n'
 
@@ -478,6 +479,15 @@ export function useLibraryMenu() {
           icon: <Share2 size={18} />,
           submenu: [
             { label: t('Sao chép liên kết album'), onSelect: () => void copy(pageLink(`/album/${id}`), t('Đã sao chép liên kết')) },
+            ...(hasCode(id)
+              ? [
+                  {
+                    label: t('Hiện mã Spotifree'),
+                    onSelect: () =>
+                      openCode({ id, title: a.title, subtitle: a.artistName ?? artistById[a.artistId]?.name ?? '', cover: a.cover }),
+                  },
+                ]
+              : []),
           ],
         },
       ]
@@ -504,6 +514,15 @@ export function useLibraryMenu() {
           icon: <Share2 size={18} />,
           submenu: [
             { label: t('Sao chép liên kết nghệ sĩ'), onSelect: () => void copy(pageLink(`/artist/${id}`), t('Đã sao chép liên kết')) },
+            ...(hasCode(id)
+              ? [
+                  {
+                    label: t('Hiện mã Spotifree'),
+                    onSelect: () =>
+                      openCode({ id, title: a.name, subtitle: t('Nghệ sĩ'), cover: a.photo ? { ...a.cover, image: a.photo } : a.cover }),
+                  },
+                ]
+              : []),
           ],
         },
       ]

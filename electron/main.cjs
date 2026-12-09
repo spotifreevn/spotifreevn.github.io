@@ -65,9 +65,13 @@ app.on('second-instance', () => {
 })
 
 app.whenReady().then(() => {
-  // Full screen and copying a link are all the app asks for; camera, microphone, location and the rest are refused.
+  // Full screen, copying a link and the camera (only to scan Spotifree codes: video, never the microphone)
+  // are all the app asks for; location and the rest are refused.
   const allowed = new Set(['fullscreen', 'clipboard-sanitized-write'])
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed.has(permission)))
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    if (permission === 'media') return callback(!!details.mediaTypes?.length && details.mediaTypes.every((m) => m === 'video'))
+    callback(allowed.has(permission))
+  })
   createWindow()
 })
 

@@ -2052,3 +2052,30 @@ html[data-motion='reduce'] .lyr-thread {
 html[data-motion='reduce'] .quiz-pop {
   animation: none;
 }
+
+/* Quét mã Spotifree: the frame to hold the code in (the rest of the picture dimmed) and a line sweeping it. */
+.scan-frame {
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+  outline: 2px solid rgb(255 255 255 / 0.85);
+}
+.scan-line {
+  animation: scan-line 1.8s ease-in-out infinite alternate;
+}
+@keyframes scan-line {
+  from {
+    top: 12%;
+  }
+  to {
+    top: 86%;
+  }
+}
+html[data-motion='reduce'] .scan-line {
+  animation: none;
+  top: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-line {
+    animation: none;
+    top: 50%;
+  }
+}

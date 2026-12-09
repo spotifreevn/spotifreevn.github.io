@@ -34,6 +34,7 @@ import TrackPage from './pages/Track'
 import QuizPage from './pages/Quiz'
 import { JamBar, JamPage } from './components/Jam'
 import { GiftHost, GiftPage } from './components/Gift'
+import { CodeHost } from './components/SpotifreeCode'
 import { resumeJam } from './lib/jam'
 import { SharedPlaylistPage, UserPage } from './pages/Social'
 import WrappedPage from './pages/Wrapped'
@@ -142,6 +143,7 @@ export default function App() {
       <Aurora />
       <TabTitle />
       <GiftHost />
+      <CodeHost />
       {isElectron && <TitleBar />}
       <div className="flex min-h-0 flex-1 md:gap-3">
         <Sidebar />
