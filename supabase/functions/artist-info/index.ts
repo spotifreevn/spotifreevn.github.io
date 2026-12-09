@@ -1,9 +1,11 @@
 // Spotifree Studio → Nghệ sĩ: who an artist is, from Spotify and YouTube's official APIs.
 //
 // Supabase → Edge Functions → Deploy a new function → name it "artist-info", paste this file, Deploy.
-// Then Edge Functions → Secrets: YOUTUBE_API_KEY (Google Cloud → APIs & Services → YouTube Data API v3 →
-// API key) and, if the Spotify account has Premium (Spotify asks for it to use its Web API),
-// SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET (developer.spotify.com → your app → Settings).
+// Then Edge Functions → Secrets, one source or both:
+// - SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET (developer.spotify.com → your app → Settings; Spotify
+//   asks for Premium to use its Web API): name, picture, verified. Spotify's API has no bio or banner.
+// - YOUTUBE_API_KEY (Google Cloud → APIs & Services → YouTube Data API v3 → API key): adds the banner and
+//   the "about" from their channel.
 // The keys stay in Supabase: the app and the browser never see them.
 //
 // Only Studio admins may call it. Asked: { name, titles: their songs on Spotifree, spotifyId?: the one
@@ -263,12 +265,11 @@ export async function handle(req: Request): Promise<Response> {
     .catch(() => false)
   if (admin !== true) return json({ error: 'not_admin' }, 403)
 
-  // YouTube is needed; Spotify is used when both of its keys are there.
-  const spotifyKeys = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET'].filter((k) => env(k))
-  const missing = [
-    ...(env('YOUTUBE_API_KEY') ? [] : ['YOUTUBE_API_KEY']),
-    ...(spotifyKeys.length === 1 ? ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET'].filter((k) => !env(k)) : []),
-  ]
+  // Spotify (both of its keys), YouTube, or both.
+  const SPOTIFY_KEYS = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET']
+  const spotifyKeys = SPOTIFY_KEYS.filter((k) => env(k))
+  const withYouTube = !!env('YOUTUBE_API_KEY')
+  const missing = spotifyKeys.length === 1 ? SPOTIFY_KEYS.filter((k) => !env(k)) : !spotifyKeys.length && !withYouTube ? SPOTIFY_KEYS : []
   if (missing.length) return json({ error: 'missing_keys', missing })
   const withSpotify = spotifyKeys.length === 2
 
@@ -285,7 +286,9 @@ export async function handle(req: Request): Promise<Response> {
   if (!name) return json({ error: 'no_name' }, 400)
 
   try {
-    if (!withSpotify || picked?.startsWith('UC')) return json(await byYouTube(name, titles, picked))
+    if (!withSpotify || picked?.startsWith('UC')) {
+      return json(withYouTube ? await byYouTube(name, titles, picked) : { sure: null, candidates: [], youtube: null })
+    }
     let sure: Artist | null = null
     let candidates: Artist[] = []
     try {
@@ -294,11 +297,12 @@ export async function handle(req: Request): Promise<Response> {
         sure = a ? toArtist(a) : null
       } else ({ sure, candidates } = await findOnSpotify(name, titles))
     } catch (err) {
-      if ((err as Error)?.message === 'spotify_forbidden') return json(await byYouTube(name, titles, null))
-      throw err
+      if ((err as Error)?.message !== 'spotify_forbidden') throw err
+      if (!withYouTube) return json({ error: 'spotify_premium' }, 502)
+      return json(await byYouTube(name, titles, null))
     }
     // YouTube only for who it is: the artist found, or the one picked.
-    const yt = sure ? await findOnYouTube([name, sure.name], titles).catch(() => null) : null
+    const yt = sure && withYouTube ? await findOnYouTube([name, sure.name], titles).catch(() => null) : null
     return json({ sure, candidates, youtube: yt })
   } catch (err) {
     const msg = String((err as Error)?.message ?? err)

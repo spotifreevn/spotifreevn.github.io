@@ -60,6 +60,9 @@ export async function lookupArtist(name: string, titles: string[] = [], spotifyI
     if (context.status === 403) throw new Error('Chỉ quản trị viên mới tìm được thông tin nghệ sĩ.')
     const detail = ((await context.json().catch(() => null)) as { error?: string } | null)?.error
     if (detail === 'spotify_keys') throw new NotReady(['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET'])
+    if (detail === 'spotify_premium') {
+      throw new Error('Spotify từ chối: tài khoản tạo app Spotify cần có Premium. Kiểm tra lại gói Premium, hoặc thêm khóa YouTube.')
+    }
     throw new Error('Không tìm được thông tin lúc này, thử lại sau.')
   }
   const res = data as Lookup & { error?: string; missing?: string[] }

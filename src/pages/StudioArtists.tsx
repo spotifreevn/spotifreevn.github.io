@@ -218,9 +218,9 @@ export function ArtistAutoFill({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold tracking-[-0.01em]">Tự động hoàn thiện nghệ sĩ</h2>
           <p className="mt-0.5 text-sm leading-relaxed text-subdued">
-            Studio tìm từng nghệ sĩ qua chính bài hát của họ trên Spotify và YouTube, nên không nhầm người trùng tên, rồi điền ảnh, ảnh bìa
-            và giới thiệu từ kênh YouTube của họ, và dấu xác minh. Chưa chắc là ai thì để bạn chọn. Chỉ điền chỗ còn trống, không thay những
-            gì bạn đã nhập.
+            Studio tìm từng nghệ sĩ qua chính bài hát của họ trên Spotify, nên không nhầm người trùng tên, rồi điền ảnh và dấu xác minh (có
+            khóa YouTube thì thêm ảnh bìa và giới thiệu từ kênh của họ). Chưa chắc là ai thì để bạn chọn. Chỉ điền chỗ còn trống, không thay
+            những gì bạn đã nhập.
           </p>
         </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/[0.04] py-2 pr-2 pl-3.5 ring-1 ring-white/[0.08]">
@@ -393,17 +393,25 @@ function SetupCard({ missing, onRetry }: { missing: string[]; onRetry: () => voi
   return (
     <div className="mt-4 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.08]">
       <p className="flex items-center gap-2 text-sm font-bold">
-        <KeyRound size={16} className="text-accent" /> Cần bật một lần: YouTube (và Spotify nếu có Premium)
+        <KeyRound size={16} className="text-accent" /> Cần bật một lần: Spotify (và YouTube nếu muốn)
       </p>
       <p className="mt-1 text-xs leading-relaxed text-subdued">
         {notDeployed
-          ? 'Studio hỏi YouTube và Spotify qua hàm artist-info trên Supabase. Hàm này chưa có.'
+          ? 'Studio hỏi Spotify (và YouTube) qua hàm artist-info trên Supabase. Hàm này chưa có.'
           : `Hàm artist-info đã chạy nhưng còn thiếu khóa: ${missing.join(', ')}.`}{' '}
         Khóa chỉ nằm trong Supabase, ứng dụng và người nghe không thấy được.
       </p>
       <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed">
         <li>
-          <b>YouTube (bắt buộc):</b> vào{' '}
+          <b>Spotify (cần tài khoản Premium):</b> vào{' '}
+          <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer" className={link}>
+            developer.spotify.com/dashboard
+          </a>{' '}
+          → Create app (tên không được bắt đầu bằng "Spot") → Settings → chép <b>Client ID</b> và <b>Client secret</b>. Spotify cho tên, ảnh
+          đại diện và dấu xác minh, nhưng không có ảnh bìa và giới thiệu.
+        </li>
+        <li>
+          <b>YouTube (không bắt buộc, thêm ảnh bìa và giới thiệu):</b> vào{' '}
           <a
             href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=spotifree-517101"
             target="_blank"
@@ -415,16 +423,8 @@ function SetupCard({ missing, onRetry }: { missing: string[]; onRetry: () => voi
           → Enable <b>YouTube Data API v3</b> → Credentials → Create credentials → <b>API key</b>.
         </li>
         <li>
-          <b>Spotify (không bắt buộc, cần tài khoản Premium):</b> vào{' '}
-          <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer" className={link}>
-            developer.spotify.com/dashboard
-          </a>{' '}
-          → Create app (tên không được bắt đầu bằng "Spot") → Settings → chép <b>Client ID</b> và <b>Client secret</b>. Không có Premium thì
-          bỏ qua bước này: Studio dùng YouTube để nhận ra nghệ sĩ.
-        </li>
-        <li>
-          <b>Supabase</b> → Edge Functions → Secrets: thêm <code>YOUTUBE_API_KEY</code> (và <code>SPOTIFY_CLIENT_ID</code>,{' '}
-          <code>SPOTIFY_CLIENT_SECRET</code> nếu có) với các giá trị vừa chép.
+          <b>Supabase</b> → Edge Functions → Secrets: thêm <code>SPOTIFY_CLIENT_ID</code>, <code>SPOTIFY_CLIENT_SECRET</code> (và{' '}
+          <code>YOUTUBE_API_KEY</code> nếu có) với các giá trị vừa chép.
         </li>
         <li>
           <b>Supabase</b> → Edge Functions → Deploy a new function → Via Editor → đặt tên <code>artist-info</code>, dán mã hàm → Deploy.
