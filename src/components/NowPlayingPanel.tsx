@@ -143,6 +143,7 @@ export function NowPlayingPanel() {
                   </>
                 )}
               </div>
+              {track.credits && <div className="mt-1 text-subdued">{t('Nguồn: Spotify')}</div>}
               {track.sourceUrl && (
                 <a
                   href={track.sourceUrl}
@@ -150,7 +151,7 @@ export function NowPlayingPanel() {
                   rel="noreferrer"
                   className="mt-3 inline-flex items-center gap-1.5 font-semibold text-subdued hover:text-white"
                 >
-                  <ExternalLink size={14} /> {t('Nghe trên Jamendo')}
+                  <ExternalLink size={14} /> {track.credits ? t('Nghe trên Spotify') : t('Nghe trên Jamendo')}
                 </a>
               )}
             </div>

@@ -8,15 +8,17 @@ import { t } from '../lib/i18n'
 export function Toast() {
   const tk = useUi((s) => s.toast)
   if (!tk) return null
+  // A long message (e.g. why Spotify refused a sign-in) wraps onto a few lines instead of being cut off.
+  const long = tk.msg.length > 64
   return (
     <div
       key={tk.id}
       role="status"
-      className={`toast fixed bottom-28 left-1/2 z-[60] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center overflow-hidden rounded-full bg-white text-sm font-semibold text-black shadow-[0_12px_40px_rgba(0,0,0,0.5)] ${
-        tk.action ? 'gap-3 py-1.5 pr-1.5 pl-5' : 'px-5 py-2.5'
-      }`}
+      className={`toast fixed bottom-28 left-1/2 z-[60] flex -translate-x-1/2 items-center overflow-hidden bg-white text-sm font-semibold text-black shadow-[0_12px_40px_rgba(0,0,0,0.5)] ${
+        long ? 'w-max max-w-[min(520px,calc(100vw-24px))] rounded-2xl' : 'max-w-[calc(100vw-24px)] rounded-full'
+      } ${tk.action ? 'gap-3 py-1.5 pr-1.5 pl-5' : 'px-5 py-2.5'}`}
     >
-      <span className="truncate">{tk.msg}</span>
+      <span className={long ? 'leading-snug' : 'truncate'}>{tk.msg}</span>
       {tk.action && (
         <button
           onClick={() => {

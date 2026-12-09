@@ -5,6 +5,7 @@ import type { Album, Track } from '../types'
 
 /** Everyone performing a track, main artist first, each with their page when there is one. */
 export function trackArtists(t: Track): { id?: string; name: string }[] {
+  if (t.credits?.length) return t.credits
   const list = (t.artistIds ?? []).map((id) => artistById[id]).filter(Boolean)
   if (list.length) return list.map((a) => ({ id: a.id, name: a.name }))
   return [{ id: t.artistId || undefined, name: t.artistName }]

@@ -1,8 +1,9 @@
 /**
  * The Spotify catalog, through the Supabase function "spotify" (supabase/functions/spotify): search,
  * artists, albums and tracks from Spotify's official Web API. The app never sees a Spotify key or token.
- * Information only: listening to these happens in Spotify's own embed player (SpotifyEmbed), never in
- * Spotifree's player, and nothing from Spotify is stored in Spotifree's database.
+ * Listening happens in Spotify's own embed player (SpotifyEmbed), or, for listeners signed in with Spotify
+ * Premium, in Spotifree's player bar through Spotify's Web Playback SDK (lib/spotifyPlayback). Nothing from
+ * Spotify is stored in Spotifree's database.
  */
 import { useEffect, useState } from 'react'
 import { SUPABASE_ANON_KEY as SUPABASE_KEY, SUPABASE_URL } from '../config'

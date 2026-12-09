@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Shelf } from './Card'
-import { CardsSkeleton, SpCard, SpotifyCredit, openInDock } from './Spotify'
+import { CardsSkeleton, SpCard, SpotifyCredit, openInDock, playSpotify } from './Spotify'
 import { SpotifyError, searchSpotify, spotifyArtistNames, useSpotify } from '../lib/spotify'
 
 const THIS_YEAR = new Date().getFullYear()
@@ -95,7 +95,7 @@ export function SpotifyHome() {
                 images={al.images}
                 title={al.name}
                 subtitle={spotifyArtistNames(al.artists)}
-                onPlay={() => openInDock('album', al.id, al.name)}
+                onPlay={() => playSpotify('album', al.id, al.name)}
               />
             ))}
           </Shelf>

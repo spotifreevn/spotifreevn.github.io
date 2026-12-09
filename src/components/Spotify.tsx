@@ -1,11 +1,22 @@
-import { AlertCircle, ExternalLink, Loader2, Play, RotateCw, X } from 'lucide-react'
+import { AlertCircle, ExternalLink, Loader2, LogOut, Play, RotateCw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { create } from 'zustand'
 import { formatTime } from '../lib/format'
-import { pickImage, spotifyErrorText, type SpImage, type SpRef, type SpTrack } from '../lib/spotify'
+import { getAlbum, getAlbumTracks, pickImage, spotifyErrorText, type SpImage, type SpRef, type SpTrack } from '../lib/spotify'
+import {
+  activateSpotify,
+  loginSpotify,
+  logoutSpotify,
+  spotifyConnected,
+  spotifyPlaybackSupported,
+  useSpotifyAccount,
+  useSpotifyConnected,
+} from '../lib/spotifyPlayback'
 import { usePlayer, useProgress } from '../store/player'
-import type { CoverSpec } from '../types'
+import { useTrackStore } from '../store/tracks'
+import { toast } from '../store/ui'
+import type { CoverSpec, Track } from '../types'
 import { Cover } from './Cover'
 
 export type EmbedKind = 'track' | 'album' | 'artist' | 'playlist'
@@ -32,6 +43,102 @@ export function spCover(id: string, image?: string): CoverSpec {
   let h = 0
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360
   return { hue: h, hue2: (h + 40) % 360, shape: h % 4, image }
+}
+
+// ---------- Spotify songs in Spotifree's player (signed in with Spotify Premium) ----------
+
+/** A Spotify song as one of Spotifree's tracks (id "sp:<Spotify id>"), for the queue and the player bar. */
+export function spToTrack(tk: SpTrack): Track {
+  return {
+    id: `sp:${tk.id}`,
+    title: tk.name,
+    artistId: tk.artists[0] ? `sp:${tk.artists[0].id}` : '',
+    artistName: tk.artists.map((a) => a.name).join(', '),
+    credits: tk.artists.map((a) => ({ id: `sp:${a.id}`, name: a.name })),
+    albumId: tk.album ? `sp:${tk.album.id}` : undefined,
+    albumTitle: tk.album?.name,
+    src: '',
+    cover: spCover(tk.album?.id ?? tk.id, pickImage(tk.images, 640)),
+    duration: tk.duration_ms / 1000,
+    explicit: tk.explicit,
+    sourceUrl: tk.spotify_url,
+  }
+}
+
+/** Where a list of Spotify songs is played from ("Đang phát từ …"). */
+export type SpContext = { id: string; name: string }
+
+/** Play these Spotify songs in Spotifree's player, starting with `index`. */
+export function playSpotifyList(list: SpTrack[], index: number, context: SpContext) {
+  const playable = list.filter((tk) => tk.playable)
+  const start = playable.indexOf(list[index])
+  if (start < 0) return void toast('Bài này hiện không phát được ở Việt Nam.')
+  useTrackStore.getState().addSpotify(playable.map(spToTrack))
+  useSpotifyDock.setState({ kind: null, id: null, title: '' })
+  usePlayer.getState().playContext(
+    playable.map((tk) => `sp:${tk.id}`),
+    start,
+    { type: 'spotify', id: context.id, name: context.name },
+  )
+}
+
+/** A whole Spotify album in Spotifree's player (all its songs, page by page). */
+export async function playSpotifyAlbum(id: string, name: string) {
+  // Let Spotify's player make sound: this must happen in the click itself.
+  activateSpotify()
+  try {
+    const { tracks } = await getAlbum(id)
+    const list = [...tracks.items]
+    for (let offset = list.length; tracks.next && offset < 100 && offset < tracks.total; offset = list.length) {
+      const page = await getAlbumTracks(id, offset)
+      if (!page.items.length) break
+      list.push(...page.items)
+      if (!page.next) break
+    }
+    if (list.length) playSpotifyList(list, 0, { id: `album:${id}`, name })
+  } catch (e) {
+    toast(spotifyErrorText(e))
+  }
+}
+
+/** Play in Spotifree's player when signed in to Spotify on this device, otherwise in Spotify's embed. */
+export function playSpotify(kind: EmbedKind, id: string, title: string) {
+  if (spotifyConnected() && kind === 'album') return void playSpotifyAlbum(id, title)
+  openInDock(kind, id, title)
+}
+
+/**
+ * "Đăng nhập Spotify": signed in with Premium, Spotify songs play in Spotifree's own player bar.
+ * Only offered where Spotify's player works (computer browsers, not the Windows or iOS app).
+ */
+export function SpotifyConnect({ className = '' }: { className?: string }) {
+  const connected = useSpotifyConnected()
+  const name = useSpotifyAccount((s) => s.name)
+  const product = useSpotifyAccount((s) => s.product)
+  if (!spotifyPlaybackSupported) return null
+  if (connected)
+    return (
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subdued ${className}`}>
+        <span>
+          Đã đăng nhập Spotify{name ? `: ${name}` : ''}
+          {product && product !== 'premium' ? ' (không có Premium: chỉ nghe được đoạn ngắn)' : ''}
+        </span>
+        <button onClick={logoutSpotify} className="flex items-center gap-1 font-bold text-white/80 hover:text-white hover:underline">
+          <LogOut size={12} /> Đăng xuất Spotify
+        </button>
+      </div>
+    )
+  return (
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
+      <button
+        onClick={() => void loginSpotify()}
+        className="flex items-center gap-2 rounded-full bg-[#1ed760] px-4 py-2 text-sm font-bold text-black transition hover:scale-[1.03] hover:brightness-110 active:scale-95"
+      >
+        <Play size={14} fill="currentColor" /> Đăng nhập Spotify
+      </button>
+      <span className="text-xs text-subdued">Có Spotify Premium thì nghe trọn bài ngay trên thanh phát nhạc của Spotifree.</span>
+    </div>
+  )
 }
 
 /**
@@ -124,7 +231,12 @@ export function OpenOnSpotify({ url, compact = false }: { url: string; compact?:
 
 /** Where the information comes from, under every Spotify section. */
 export function SpotifyCredit({ className = '' }: { className?: string }) {
-  return <p className={`text-xs leading-relaxed text-subdued ${className}`}>Nguồn: Spotify. Nghe trọn bài cần đăng nhập Spotify Premium.</p>
+  return (
+    <div className={className}>
+      <p className="text-xs leading-relaxed text-subdued">Nguồn: Spotify. Nghe trọn bài cần đăng nhập Spotify Premium.</p>
+      <SpotifyConnect className="mt-2" />
+    </div>
+  )
 }
 
 /** Artist names, each linking to their Spotify page here. */
@@ -200,14 +312,21 @@ export function SpTrackList({
   showAlbum = true,
   showCover = true,
   numbered = false,
+  context,
 }: {
   tracks: SpTrack[]
+  /** Where these songs are played from, when they play in Spotifree's player. */
+  context: SpContext
   showAlbum?: boolean
   showCover?: boolean
   /** Album order (track numbers) instead of covers. */
   numbered?: boolean
 }) {
-  const current = useSpotifyDock((s) => (s.kind === 'track' ? s.id : null))
+  const docked = useSpotifyDock((s) => (s.kind === 'track' ? s.id : null))
+  const playing = usePlayer((s) => (s.currentId?.startsWith('sp:') ? s.currentId.slice(3) : null))
+  const connected = useSpotifyConnected()
+  const current = connected ? playing : docked
+  const play = (i: number) => (connected ? playSpotifyList(tracks, i, context) : openInDock('track', tracks[i].id, tracks[i].name))
   return (
     <div className="px-2 md:px-4">
       {tracks.map((tk, i) => {
@@ -217,11 +336,11 @@ export function SpTrackList({
             key={`${tk.id}:${i}`}
             role="button"
             tabIndex={0}
-            onClick={() => openInDock('track', tk.id, tk.name)}
+            onClick={() => play(i)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()
-                openInDock('track', tk.id, tk.name)
+                play(i)
               }
             }}
             className={`group grid cursor-pointer items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.06] md:px-3 ${

@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Shelf } from './Card'
-import { CardsSkeleton, LoadMore, RowsSkeleton, SpCard, SpotifyCredit, SpotifyErrorState, SpTrackList, openInDock } from './Spotify'
+import {
+  CardsSkeleton,
+  LoadMore,
+  RowsSkeleton,
+  SpCard,
+  SpotifyCredit,
+  SpotifyErrorState,
+  SpTrackList,
+  openInDock,
+  playSpotify,
+} from './Spotify'
 import { albumTypeName, searchSpotify, spotifyArtistNames, useMore, useSpotify, type SpKind } from '../lib/spotify'
 
 /** Waits until typing pauses, so Spotify isn't asked for every letter. */
@@ -78,7 +88,7 @@ function AllResults({ q }: { q: string }) {
     <>
       <div className="mb-8">
         <h3 className="mb-2 px-4 text-lg font-bold md:px-7">Bài hát</h3>
-        {tracks.data ? <SpTrackList tracks={tracks.data.items.slice(0, 5)} /> : <RowsSkeleton />}
+        {tracks.data ? <SpTrackList tracks={tracks.data.items.slice(0, 5)} context={searchContext(q)} /> : <RowsSkeleton />}
       </div>
       {artists.loading ? (
         <CardsSkeleton round />
@@ -113,7 +123,7 @@ function AllResults({ q }: { q: string }) {
                 images={al.images}
                 title={al.name}
                 subtitle={`${al.release_date?.slice(0, 4) ?? ''} • ${spotifyArtistNames(al.artists)}`}
-                onPlay={() => openInDock('album', al.id, al.name)}
+                onPlay={() => playSpotify('album', al.id, al.name)}
               />
             ))}
           </Shelf>
@@ -122,6 +132,8 @@ function AllResults({ q }: { q: string }) {
     </>
   )
 }
+
+const searchContext = (q: string) => ({ id: `search:${q}`, name: `Tìm kiếm "${q}"` })
 
 function KindResults({ q, kind }: { q: string; kind: SpKind }) {
   const first = useSpotify(`${kind}:${q}`, () => searchSpotify(q, kind))
@@ -140,7 +152,7 @@ function KindResults({ q, kind }: { q: string; kind: SpKind }) {
   if (kind === 'track') {
     return (
       <>
-        <SpTrackList tracks={list.items as never} />
+        <SpTrackList tracks={list.items as never} context={searchContext(q)} />
         {tail}
       </>
     )
@@ -181,7 +193,7 @@ function KindCard({ kind, item }: { kind: SpKind; item: never }) {
         images={al.images}
         title={al.name}
         subtitle={`${albumTypeName(al.album_type)} • ${spotifyArtistNames(al.artists)}`}
-        onPlay={() => openInDock('album', al.id, al.name)}
+        onPlay={() => playSpotify('album', al.id, al.name)}
       />
     )
   }

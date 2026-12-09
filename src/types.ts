@@ -36,6 +36,8 @@ export interface Track {
   hasLyrics?: boolean
   /** Nội dung nhạy cảm (E), marked in Studio. */
   explicit?: boolean
+  /** Spotify songs: every performer, ids "sp:<Spotify id>" (/artist/sp:… opens their Spotify page). */
+  credits?: { id: string; name: string }[]
 }
 
 export type AlbumType = 'Album' | 'EP' | 'Đĩa đơn'
@@ -102,7 +104,8 @@ export interface Folder {
 /** What a library row is: "playlist:<id>", "album:<id>", "artist:<id>", "folder:<id>" or "liked". */
 export type LibraryKey = string
 
-export type ContextType = 'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search' | 'similar' | 'shared' | 'wrapped'
+export type ContextType =
+  'album' | 'artist' | 'playlist' | 'liked' | 'local' | 'genre' | 'search' | 'similar' | 'shared' | 'wrapped' | 'spotify'
 
 export interface PlayContext {
   type: ContextType

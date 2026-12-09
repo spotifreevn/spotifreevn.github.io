@@ -1,5 +1,6 @@
 import { Play } from 'lucide-react'
-import { Link, useLocation, useParams } from 'react-router'
+import type { ReactNode } from 'react'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { Shelf } from '../components/Card'
 import { Cover } from '../components/Cover'
 import { ActionBar, Dot, PageHeader } from '../components/PageHeader'
@@ -14,7 +15,9 @@ import {
   SpotifyEmbed,
   SpotifyErrorState,
   SpTrackList,
-  openInDock,
+  SpotifyConnect,
+  playSpotify,
+  playSpotifyList,
   spCover,
   type EmbedKind,
 } from '../components/Spotify'
@@ -36,12 +39,16 @@ import {
 } from '../lib/spotify'
 import NotFound from './NotFound'
 import { SpotifyHome } from '../components/SpotifyHome'
+import { useSpotifyConnected } from '../lib/spotifyPlayback'
 
-/** The big play button: plays the whole thing in Spotify's player at the bottom. */
-function PlayInDock({ kind, id, title }: { kind: EmbedKind; id: string; title: string }) {
+/**
+ * The big play button: Spotifree's player when signed in to Spotify on this device (albums, songs),
+ * otherwise Spotify's player at the bottom.
+ */
+function PlayInDock({ kind, id, title, onPlay }: { kind: EmbedKind; id: string; title: string; onPlay?: () => void }) {
   return (
     <button
-      onClick={() => openInDock(kind, id, title)}
+      onClick={() => (onPlay ? onPlay() : playSpotify(kind, id, title))}
       aria-label={`Phát ${title}`}
       className="bg-brand flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-on-accent shadow-glow transition hover:scale-[1.06] hover:brightness-110 active:scale-95"
     >
@@ -73,9 +80,19 @@ function AlbumCard({ album, showYear = true }: { album: SpAlbum; showYear?: bool
       images={album.images}
       title={album.name}
       subtitle={[showYear ? year(album.release_date) : '', albumTypeName(album.album_type)].filter(Boolean).join(' • ')}
-      onPlay={() => openInDock('album', album.id, album.name)}
+      onPlay={() => playSpotify('album', album.id, album.name)}
     />
   )
+}
+
+/**
+ * Spotify songs in the player and the library carry ids like "sp:<Spotify id>", so the usual links
+ * (/artist/sp:…, /album/sp:…, /track/sp:…) lead to the Spotify pages.
+ */
+export function SpotifyOr({ kind, page }: { kind: 'artist' | 'album' | 'track'; page: ReactNode }) {
+  const { id = '' } = useParams()
+  if (id.startsWith('sp:')) return <Navigate to={`/sp/${kind}/${id.slice(3)}`} replace />
+  return page
 }
 
 // ---------- artist ----------
@@ -195,7 +212,7 @@ export function SpAlbumPage() {
         <PlayInDock kind="album" id={id} title={album.name} />
         <OpenOnSpotify url={album.spotify_url} />
       </ActionBar>
-      <SpTrackList tracks={tracks.items} showAlbum={false} showCover={false} numbered />
+      <SpTrackList tracks={tracks.items} showAlbum={false} showCover={false} numbered context={{ id: `album:${id}`, name: album.name }} />
       {tracks.error ? <SpotifyErrorState error={tracks.error} onRetry={tracks.more} className="mt-3" /> : null}
       {tracks.hasMore && !tracks.error && <LoadMore loading={tracks.loading} onClick={tracks.more} />}
       <div className="px-4 pt-6 md:px-7">
@@ -220,6 +237,7 @@ export function SpTrackPage() {
   const more = useSpotify(albumId ? `album:${albumId}` : null, () => getAlbum(albumId!))
   const hero = pickImage(data?.track.images, 640)
   const color = useCoverColor(data ? spCover(id, hero) : undefined)
+  const connected = useSpotifyConnected()
 
   if (!valid) return <NotFound />
   if (error && !data) return <div className="pt-28 pb-10">{<SpotifyErrorState error={error} onRetry={retry} />}</div>
@@ -232,6 +250,7 @@ export function SpTrackPage() {
   }
   const { track } = data
   const others = (more.data?.tracks.items ?? []).filter((tk) => tk.id !== id)
+  const albumContext = { id: track.album ? `album:${track.album.id}` : `track:${id}`, name: track.album?.name ?? track.name }
   return (
     <div className="pb-10">
       <PageHeader
@@ -260,11 +279,17 @@ export function SpTrackPage() {
         }
       />
       <ActionBar color={color}>
-        <PlayInDock kind="track" id={id} title={track.name} />
+        <PlayInDock
+          kind="track"
+          id={id}
+          title={track.name}
+          onPlay={connected ? () => playSpotifyList([track, ...others], 0, albumContext) : undefined}
+        />
         <OpenOnSpotify url={track.spotify_url} />
       </ActionBar>
       <section className="mb-10 px-4 md:px-7">
-        <SpotifyEmbed kind="track" id={id} height={152} title={track.name} />
+        {/* Signed in to Spotify: the song plays in Spotifree's player bar, not in a second player here. */}
+        {!connected && <SpotifyEmbed kind="track" id={id} height={152} title={track.name} />}
         {!track.playable && <p className="mt-2 text-sm text-subdued">Bài này hiện không phát được ở Việt Nam.</p>}
       </section>
       {others.length > 0 && track.album && (
@@ -274,7 +299,7 @@ export function SpTrackPage() {
               Cùng album {track.album.name}
             </Link>
           </h2>
-          <SpTrackList tracks={others} showAlbum={false} showCover={false} numbered />
+          <SpTrackList tracks={others} showAlbum={false} showCover={false} numbered context={albumContext} />
         </section>
       )}
       {more.loading && <RowsSkeleton count={4} />}
@@ -316,6 +341,7 @@ export function SpotifyBrowsePage() {
         <p className="mt-2 max-w-2xl text-sm text-subdued">
           Hàng triệu bài hát, nghệ sĩ và album. Gõ tên bất kỳ bài hát hay nghệ sĩ nào vào ô tìm kiếm ở trên.
         </p>
+        <SpotifyConnect className="mt-4" />
       </header>
       <SpotifyHome />
     </div>
