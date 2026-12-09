@@ -1055,15 +1055,30 @@ html[data-theme='liquid'] .mobile-nav {
     scale 0.5s cubic-bezier(0.3, 1.5, 0.5, 1),
     translate 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
+/* Scrolling down tucks the bar into a slim capsule of icons: the labels fold away (taking their room
+   with them, so the icons stay centred) and the player above slides down with it. */
 html[data-theme='liquid'] .mobile-nav[data-tucked] {
-  scale: 0.82;
-  translate: 0 8px;
+  scale: 0.9;
+}
+html[data-theme='liquid'] .mobile-nav a {
+  transition:
+    gap 0.35s cubic-bezier(0.3, 1, 0.5, 1),
+    padding 0.35s cubic-bezier(0.3, 1, 0.5, 1);
+}
+html[data-theme='liquid'] .mobile-nav[data-tucked] a {
+  gap: 0;
+  padding-block: 9px;
 }
 html[data-theme='liquid'] .mobile-nav .tab-label {
-  transition: opacity 0.3s;
+  max-height: 1.5em;
+  overflow: hidden;
+  transition:
+    opacity 0.25s,
+    max-height 0.35s cubic-bezier(0.3, 1, 0.5, 1);
 }
 html[data-theme='liquid'] .mobile-nav[data-tucked] .tab-label {
   opacity: 0;
+  max-height: 0;
 }
 html[data-theme='liquid'] .tab-dot {
   display: none;

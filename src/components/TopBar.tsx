@@ -41,10 +41,13 @@ export function TopBar() {
       <div className={`ml-2 min-w-0 flex-1 ${pathname === '/search' ? 'block' : 'hidden md:block'}`}>
         <SearchInput />
       </div>
-      <div className="flex-1 md:hidden" />
+      {/* Phones: on the search page the box takes the room (the flag and display settings are on the other pages). */}
+      {pathname !== '/search' && <div className="flex-1 md:hidden" />}
       <NotificationBell />
-      <LanguageButton />
-      <DisplaySettingsButton />
+      <span className={pathname === '/search' ? 'hidden md:contents' : 'contents'}>
+        <LanguageButton />
+        <DisplaySettingsButton />
+      </span>
       <AccountButton />
     </div>
   )
@@ -115,7 +118,7 @@ function SearchInput() {
         onChange={(e) => setValue(e.target.value)}
         placeholder={t('Tìm bài hát, nghệ sĩ, album…')}
         aria-label={t('Tìm kiếm')}
-        className="glass-field h-11 w-full rounded-full bg-elevated pr-14 pl-11 lg:pr-28 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
+        className="glass-field h-11 w-full min-w-0 rounded-full bg-elevated pr-11 pl-11 lg:pr-28 text-[15px] text-white ring-1 ring-white/10 outline-none transition placeholder:text-subdued hover:ring-white/20 focus:ring-2 focus:ring-accent"
       />
       <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
         {value ? (
