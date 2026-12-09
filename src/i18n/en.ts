@@ -179,8 +179,6 @@ export const EN: Record<string, string> = {
   '"{0}" của': '"{0}" by',
   '{0}• giấy phép{1}': '{0}• license{1}',
   'Nghe trên Jamendo': 'Listen on Jamendo',
-  'Nghe trên Spotify': 'Listen on Spotify',
-  'Nguồn: Spotify': 'Source: Spotify',
   'Tiếp theo': 'Next up',
   'Mở danh sách chờ': 'Open queue',
   'Không còn bài nào trong danh sách chờ': 'Nothing else in the queue',

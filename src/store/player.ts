@@ -17,18 +17,6 @@ import { analysisOf, describeMix, ensureAnalysis, mixScore, needsAnalysis, type 
 import { smartQueue } from '../lib/recommend'
 import { recordListen } from '../lib/taste'
 import { t } from '../lib/i18n'
-import {
-  activateSpotify,
-  spotifyConnected,
-  onSpotifyPlayback,
-  pauseSpotify,
-  playbackErrorText,
-  playSpotifyTrack,
-  resumeSpotify,
-  seekSpotify,
-  setSpotifyVolume,
-  stopSpotify,
-} from '../lib/spotifyPlayback'
 
 /**
  * Plays uploaded songs, local files and Creative Commons tracks:
@@ -45,35 +33,8 @@ let audio = decks.active
  */
 const deckMode = canSetVolume
 
-/**
- * Spotify songs (ids "sp:<Spotify id>") play through Spotify's Web Playback SDK (lib/spotifyPlayback)
- * for listeners signed in with Spotify Premium; the decks stay paused meanwhile. True while one is loaded.
- */
-let spActive = false
-export const isSpotifyTrack = (id: string | null | undefined) => !!id && id.startsWith('sp:')
-/** A Spotify song restored on launch (or that failed to start): pressing play starts it, rather than resuming. */
-let spNeedsStart = false
-
-/** Volume for both decks and Spotify's player (already including the sleep timer's fade). */
-function applyVolume(v: number, muted: boolean) {
-  decks.setVolume(v, muted)
-  setSpotifyVolume(muted ? 0 : v)
-}
-
-/** Start the loaded Spotify song from `seconds`; if Spotify refuses, say why. */
-function startSpotify(id: string, seconds: number) {
-  spNeedsStart = false
-  activateSpotify()
-  playSpotifyTrack(id.slice(3), seconds).catch((e) => {
-    if (usePlayer.getState().currentId !== id) return
-    spNeedsStart = true
-    useProgress.setState({ isPlaying: false })
-    toast(playbackErrorText(e), undefined, 5000)
-  })
-}
-
 /** Position and length of whatever is playing, in seconds. */
-export const currentTime = () => (spActive ? useProgress.getState().currentTime : audio.currentTime)
+export const currentTime = () => audio.currentTime
 export const currentDuration = () => useProgress.getState().duration
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -194,7 +155,7 @@ export function setSleepTimer(minutes: number | 'end' | null) {
   sleepFade = undefined
   sleepLevel = 1
   const { volume, muted } = usePlayer.getState()
-  applyVolume(volume, muted)
+  decks.setVolume(volume, muted)
   if (minutes === null) return useSleep.setState({ at: null, endOfSong: false })
   if (minutes === 'end') return useSleep.setState({ at: null, endOfSong: true })
   const at = Date.now() + minutes * 60_000
@@ -209,15 +170,14 @@ function fallAsleep() {
     const p = Math.min(1, (Date.now() - start) / 8000)
     sleepLevel = 1 - p
     const { volume, muted } = usePlayer.getState()
-    applyVolume(volume * sleepLevel, muted)
+    decks.setVolume(volume * sleepLevel, muted)
     if (p < 1) return
     clearInterval(sleepFade)
     sleepFade = undefined
     finishDecks()
     audio.pause()
-    if (spActive) pauseSpotify()
     sleepLevel = 1
-    applyVolume(volume, muted)
+    decks.setVolume(volume, muted)
     useSleep.setState({ at: null, endOfSong: false })
     toast(t('Hẹn giờ tắt nhạc: đã dừng phát'))
   }, 100)
@@ -236,12 +196,6 @@ let analyseTimer: ReturnType<typeof setTimeout> | undefined
 function load(id: string, autoplay: boolean) {
   const tk = getTrack(id)
   if (!tk) return
-  if (isSpotifyTrack(id)) return loadSpotify(id, tk, autoplay)
-  // Back to one of Spotifree's own songs: Spotify's stops.
-  if (spActive) {
-    spActive = false
-    stopSpotify()
-  }
   const fade = handover
   handover = null
   clearGaplessTimer()
@@ -273,22 +227,6 @@ function load(id: string, autoplay: boolean) {
   }
   // Learn how this song sounds (tempo, key, ending, loudness) for transitions and even volume, once it has settled in.
   if (wantAnalysis(tk)) analyseTimer = setTimeout(() => void ensureAnalysis(tk), 6000)
-  updateMediaSession(id)
-}
-
-/** A Spotify song: the decks stop (no preload, crossfade or analysis) and Spotify's player takes over. */
-function loadSpotify(id: string, tk: Track, autoplay: boolean) {
-  handover = null
-  clearGaplessTimer()
-  clearTimeout(analyseTimer)
-  finishDecks()
-  decks.clearPreload()
-  audio.pause()
-  spActive = true
-  loadedId = id
-  useProgress.setState({ currentTime: 0, duration: tk.duration ?? 0, isPlaying: false })
-  if (autoplay) startSpotify(id, 0)
-  else spNeedsStart = true
   updateMediaSession(id)
 }
 
@@ -461,15 +399,6 @@ export const usePlayer = create<PlayerState>()(
         // Pausing is always allowed; starting needs an account (and, for an E song, the setting on).
         if (!useProgress.getState().isPlaying && !canPlay()) return
         if (!useProgress.getState().isPlaying && blocked(currentId)) return void toast(explicitOff())
-        if (spActive) {
-          if (useProgress.getState().isPlaying) pauseSpotify()
-          else if (spNeedsStart || !spotifyConnected()) startSpotify(currentId, useProgress.getState().currentTime)
-          else {
-            activateSpotify()
-            resumeSpotify()
-          }
-          return
-        }
         if (!audio.src) load(currentId, true)
         else if (audio.paused) audio.play().catch(() => {})
         else audio.pause()
@@ -485,7 +414,6 @@ export const usePlayer = create<PlayerState>()(
           return
         }
         if (auto && s.repeat === 'one') {
-          if (spActive && s.currentId) return startSpotify(s.currentId, 0)
           audio.currentTime = 0
           audio.play().catch(() => {})
           return
@@ -549,10 +477,6 @@ export const usePlayer = create<PlayerState>()(
       },
 
       seek: (seconds) => {
-        if (spActive) {
-          if (!spNeedsStart) seekSpotify(seconds)
-          return void useProgress.setState({ currentTime: seconds })
-        }
         // Seeking during a crossfade ends it: the old song stops, the new one carries on.
         finishDecks()
         clearGaplessTimer()
@@ -561,13 +485,13 @@ export const usePlayer = create<PlayerState>()(
       },
 
       setVolume: (v) => {
-        applyVolume(v * sleepLevel, false)
+        decks.setVolume(v * sleepLevel, false)
         set({ volume: v, muted: false })
       },
 
       toggleMute: () => {
         const muted = !get().muted
-        applyVolume(get().volume * sleepLevel, muted)
+        decks.setVolume(get().volume * sleepLevel, muted)
         set({ muted })
       },
 
@@ -731,7 +655,7 @@ function updateMediaSession(id: string) {
 /** Wire the audio element to the stores. Call once, after local tracks are loaded. */
 export function initAudio() {
   const s = usePlayer.getState()
-  applyVolume(s.volume, s.muted)
+  decks.setVolume(s.volume, s.muted)
 
   // Restore the last track (paused), like Spotify does on launch.
   const last = s.currentId ? getTrack(s.currentId) : undefined
@@ -783,21 +707,6 @@ export function initAudio() {
     const failed = usePlayer.getState().currentId
     setTimeout(() => usePlayer.getState().currentId === failed && usePlayer.getState().next(true), 1200)
   })
-  // Spotify songs: Spotify's player reports where it is; at the end Spotifree's queue carries on.
-  onSpotifyPlayback({
-    progress: ({ paused, position, duration }) => {
-      if (!spActive) return
-      useProgress.setState({ isPlaying: !paused, currentTime: position, ...(duration > 0 ? { duration } : {}) })
-    },
-    ended: () => spActive && usePlayer.getState().next(true),
-    error: (e) => {
-      if (!spActive) return
-      useProgress.setState({ isPlaying: false })
-      spNeedsStart = true
-      toast(playbackErrorText(e))
-    },
-  })
-
   // Taste: how far each song got before the next one took over (listened through, or skipped).
   let listening = s.currentId
   usePlayer.subscribe((now) => {
@@ -818,7 +727,6 @@ export function initAudio() {
     if (!before.user || now.user) return
     finishDecks()
     audio.pause()
-    if (spActive) pauseSpotify()
   })
 
   if ('mediaSession' in navigator) {

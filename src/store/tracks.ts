@@ -9,65 +9,43 @@ interface TracksState {
   local: Track[]
   /** Track durations in seconds, measured from the audio files and cached. */
   durations: Record<string, number>
-  /** Spotify songs that were queued or liked here (id "sp:…"), so the player and the library can show them. */
-  spotify: Record<string, Track>
   setLocal: (local: Track[]) => void
-  addSpotify: (list: Track[]) => void
   setDuration: (id: string, seconds: number) => void
 }
-
-const SPOTIFY_KEEP = 1500
 
 export const useTrackStore = create<TracksState>()(
   persist(
     (set) => ({
       local: [],
       durations: {},
-      spotify: {},
       setLocal: (local) => set({ local }),
-      addSpotify: (list) =>
-        set((s) => {
-          const spotify = { ...s.spotify }
-          for (const tk of list) {
-            delete spotify[tk.id]
-            spotify[tk.id] = tk
-          }
-          // Keep the most recent ones (oldest first in the object).
-          const keys = Object.keys(spotify)
-          for (const k of keys.slice(0, Math.max(0, keys.length - SPOTIFY_KEEP))) delete spotify[k]
-          return { spotify }
-        }),
       setDuration: (id, seconds) => set((s) => ({ durations: { ...s.durations, [id]: seconds } })),
     }),
-    { name: 'spotifree-tracks', partialize: (s) => ({ durations: s.durations, spotify: s.spotify }) },
+    { name: 'spotifree-tracks', partialize: (s) => ({ durations: s.durations }) },
   ),
 )
 
 export function getTrack(id: string): Track | undefined {
-  const s = useTrackStore.getState()
-  return catalogTrackById[id] ?? s.spotify[id] ?? s.local.find((t) => t.id === id)
+  return catalogTrackById[id] ?? useTrackStore.getState().local.find((t) => t.id === id)
 }
 
 export function useTrack(id: string | null | undefined) {
   const local = useTrackStore((s) => s.local)
-  const spotify = useTrackStore((s) => (id ? s.spotify[id] : undefined))
   if (!id) return undefined
-  return catalogTrackById[id] ?? spotify ?? local.find((t) => t.id === id)
+  return catalogTrackById[id] ?? local.find((t) => t.id === id)
 }
 
 export function useTracks(ids: string[]) {
   const local = useTrackStore((s) => s.local)
-  const spotify = useTrackStore((s) => s.spotify)
   return useMemo(() => {
     const localById = new Map(local.map((t) => [t.id, t]))
-    return ids.map((id) => catalogTrackById[id] ?? spotify[id] ?? localById.get(id)).filter((t): t is Track => !!t)
-  }, [ids, local, spotify])
+    return ids.map((id) => catalogTrackById[id] ?? localById.get(id)).filter((t): t is Track => !!t)
+  }, [ids, local])
 }
 
 export function useDuration(id: string) {
   const measured = useTrackStore((s) => s.durations[id])
-  const spotify = useTrackStore((s) => s.spotify[id]?.duration)
-  return measured ?? catalogTrackById[id]?.duration ?? spotify
+  return measured ?? catalogTrackById[id]?.duration
 }
 
 // ---- Duration probing: read metadata of a few files at a time ----

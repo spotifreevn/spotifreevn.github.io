@@ -23,15 +23,11 @@ import { initAuth } from './store/auth'
 import { startGifts } from './lib/gifts'
 import { initBlends } from './store/blends'
 import { initAudio } from './store/player'
-import { initSpotifyPlayback } from './lib/spotifyPlayback'
-import { toast } from './store/ui'
 
 // The admin's uploaded music (Supabase) and local files must be loaded before
 // restoring the last played track and drawing the app.
 const catalogReady = loadRemoteCatalog().catch(() => {})
 Promise.all([loadLocalTracks(), catalogReady]).finally(initAudio)
-// Back from "Đăng nhập Spotify", or signed in before: get Spotify's player ready for Spotify songs.
-initSpotifyPlayback((msg) => toast(msg, undefined, 7000))
 // Member sign-in and syncing their library.
 initAuth()
 // Songs other listeners gave you (Có gì mới).

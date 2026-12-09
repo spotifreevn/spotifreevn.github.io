@@ -5,7 +5,6 @@ import { PlayButton } from '../components/Buttons'
 import { ContextCard, GenreTile, Shelf } from '../components/Card'
 import { useResolveContext, type ResolvedContext } from '../components/contexts'
 import { TrackList } from '../components/TrackList'
-import { SpotifyResults } from '../components/SpotifySearch'
 import { albums, albumsByGenre, artists, ccGenres, tracks as catalogTracks, vnGenres } from '../data/catalog'
 import type { Genre } from '../types'
 import { normalize } from '../lib/format'
@@ -94,7 +93,12 @@ function Results({ q }: { q: string }) {
   const people = useFoundPeople(q)
 
   if (!foundTracks.length && !top && !people.length) {
-    return <SpotifyResults q={q} title={t('Kết quả cho "{0}"', q)} />
+    return (
+      <div className="mt-24 text-center">
+        <h2 className="text-2xl font-bold">{t('Không tìm thấy kết quả cho "{0}"', q)}</h2>
+        <p className="mt-2 text-subdued">{t('Hãy kiểm tra lại chính tả hoặc thử từ khóa khác.')}</p>
+      </div>
+    )
   }
 
   return (
@@ -150,7 +154,6 @@ function Results({ q }: { q: string }) {
           <TrackList rows={foundTracks.map((track) => ({ track }))} context={searchContext} />
         </section>
       )}
-      <SpotifyResults q={q} title={t('Thêm kết quả')} />
     </>
   )
 }
