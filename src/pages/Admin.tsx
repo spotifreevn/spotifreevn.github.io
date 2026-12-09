@@ -37,6 +37,7 @@ import { parseLyrics } from '../lib/lyrics'
 import { findLyrics, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
 import { formatTime, LyricsPreview, LyricsSync, SmallButton } from './StudioLyricsSync'
 import { BulkImport } from './StudioBulk'
+import { ArtistAutoFill, ArtistLookup, type Looked } from './StudioArtists'
 import { LyricsLibraryPanel } from './StudioLyricsBulk'
 import { MfaChallenge, MfaReminder, SecurityPanel, useAssurance, type Assurance } from './StudioSecurity'
 import { StatsPanel } from './StudioStats'
@@ -62,6 +63,17 @@ function isStandIn(lists: Lists, a: DbArtist) {
 
 /** Artists to show and suggest in Studio: real artists only. */
 const realArtists = (lists: Lists) => lists.artists.filter((a) => !isStandIn(lists, a))
+
+/** The titles of each artist's songs (theirs or featuring them), to recognise who they are. */
+function songTitles(lists: Lists) {
+  const title = new Map(lists.songs.map((s) => [s.id, s.title]))
+  const of = new Map<string, string[]>()
+  for (const l of [...lists.links].sort((a, b) => a.position - b.position)) {
+    const t = title.get(l.song_id)
+    if (t) of.set(l.artist_id, [...(of.get(l.artist_id) ?? []), t])
+  }
+  return (id: string) => of.get(id) ?? []
+}
 
 /** The real main artists of a release: its owner, or each artist of a shared release (not "feat." guests). */
 function releaseArtistIds(lists: Lists, album: DbAlbum) {
@@ -310,6 +322,7 @@ function Dashboard({ assurance }: { assurance: Assurance }) {
   const [lists, setLists] = useState<Lists>({ artists: [], albums: [], songs: [], links: [] })
   const [loaded, setLoaded] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const titlesOf = useMemo(() => songTitles(lists), [lists])
 
   const refresh = useCallback(async () => {
     const db = supabase!
@@ -443,7 +456,10 @@ function Dashboard({ assurance }: { assurance: Assurance }) {
       ) : tab === 'album' ? (
         <AlbumForm lists={lists} onSaved={refresh} />
       ) : (
-        <ArtistForm lists={lists} onSaved={refresh} />
+        <>
+          <ArtistAutoFill artists={realArtists(lists)} titlesOf={titlesOf} onSaved={refresh} />
+          <ArtistForm lists={lists} onSaved={refresh} />
+        </>
       )}
     </>
   )
@@ -870,6 +886,25 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
   const [formKey, setFormKey] = useState(0)
   const existing = lists.artists.find((a) => a.name.toLowerCase() === name.trim().toLowerCase())
 
+  // "Có phải nghệ sĩ này?": fills what's still empty (for an artist already added, what they don't have yet).
+  const fillIn = (x: Looked) => {
+    const got: string[] = []
+    if (x.image && !image && !existing?.image_url) {
+      setImage(x.image)
+      got.push('ảnh đại diện')
+    }
+    if (x.banner && !banner && !existing?.banner_url) {
+      setBanner(x.banner)
+      got.push('ảnh bìa')
+    }
+    if (x.bio && !bio.trim() && !existing?.bio?.trim()) {
+      setBio(x.bio)
+      got.push('giới thiệu')
+    }
+    if (got.length && !existing?.verified) setVerified(true)
+    return got
+  }
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const n = name.trim()
@@ -932,6 +967,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
             required
             placeholder="Ví dụ: Sơn Tùng M-TP, Da LAB, Bức Tường"
           />
+          <ArtistLookup name={name} live onUse={fillIn} />
           <FilePick
             label="Hình nghệ sĩ"
             required={!existing}
@@ -1691,6 +1727,28 @@ function EditArtist({
   const [verified, setVerified] = useState(!!artist.verified)
   const [status, setStatus] = useState<Status>({ busy: false, msg: '' })
   const albumCover = lists.albums.find((a) => a.artist_id === artist.id && a.cover_url)?.cover_url
+  const titles = useMemo(() => songTitles(lists)(artist.id), [lists, artist.id])
+
+  // "Tự tìm ảnh và giới thiệu": fills only what's empty, to be checked before "Lưu".
+  const fillIn = (x: Looked) => {
+    const got: string[] = []
+    if (x.image && !image && (dropImage || !artist.image_url)) {
+      setImage(x.image)
+      setDropImage(false)
+      got.push('ảnh đại diện')
+    }
+    if (x.banner && !banner && (dropBanner || !artist.banner_url)) {
+      setBanner(x.banner)
+      setDropBanner(false)
+      got.push('ảnh bìa')
+    }
+    if (x.bio && !bio.trim()) {
+      setBio(x.bio)
+      got.push('giới thiệu')
+    }
+    if (got.length) setVerified(true)
+    return got
+  }
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
@@ -1733,6 +1791,7 @@ function EditArtist({
         <Field label="Tên nghệ sĩ" required>
           <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
         </Field>
+        <ArtistLookup name={name} titles={titles} onUse={fillIn} />
         <FilePick
           label="Hình nghệ sĩ"
           accept="image/*"

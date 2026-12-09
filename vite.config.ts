@@ -6,7 +6,8 @@ import tailwindcss from '@tailwindcss/vite'
  * Content-Security-Policy for the built site and the Windows app. Only the app's own code may run
  * (no scripts from other sites, no inline scripts), so a song title or profile name that sneaks HTML
  * in can't execute anything, and the page can only talk to Spotifree's own database (Supabase) and
- * LRCLIB (lyrics). GitHub Pages can't send headers, so it goes in a <meta> tag; that is also why
+ * LRCLIB (lyrics), plus what Studio looks songs and artists up in (Apple, Wikipedia, Deezer's pictures,
+ * TheAudioDB). GitHub Pages can't send headers, so it goes in a <meta> tag; that is also why
  * framing is blocked in main.tsx rather than with frame-ancestors.
  * Skipped by `vite dev`, whose hot reload needs inline scripts.
  */
@@ -22,8 +23,9 @@ function csp(supabaseUrl: string): Plugin {
     // Covers: Supabase storage, Jamendo, Google profile pictures, pictures picked on the device.
     "img-src 'self' data: blob: https:",
     `media-src 'self' blob: ${db} https://*.jamendo.com`,
-    `connect-src 'self' blob: data: ${db} ${db.replace(/^https:/, 'wss:')} https://lrclib.net https://itunes.apple.com https://*.mzstatic.com https://*.jamendo.com`,
-    "frame-src 'none'",
+    `connect-src 'self' blob: data: ${db} ${db.replace(/^https:/, 'wss:')} https://lrclib.net https://itunes.apple.com https://*.mzstatic.com https://*.jamendo.com https://vi.wikipedia.org https://upload.wikimedia.org https://thumb.wikimedia.org https://cdn-images.dzcdn.net https://www.theaudiodb.com`,
+    // Studio's Deezer bridge (public/deezer-bridge.html), sandboxed: see scripts/build-deezer-bridge.mjs.
+    "frame-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
