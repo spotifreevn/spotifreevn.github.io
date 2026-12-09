@@ -1,25 +1,6 @@
 <!doctype html>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-r8YgxaCMDT+5GBgcpIGB5/LQV/VlYmuuWFoUEQ99Pao=' https://api.deezer.com" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/yHOEshtJy4G14VkNbEJY7o9A0CkyEjGlTEr7fkO0RM=' https://api.deezer.com" />
 <meta name="referrer" content="no-referrer" />
 <title>Spotifree Studio: Deezer</title>
-<script>var n = 0
-addEventListener('message', function (e) {
-  var d = e.data
-  if (e.source !== parent || !d || typeof d.path !== 'string') return
-  if (!/^(search(\/artist)?|track\/[0-9]+|artist\/[0-9]+(\/(top|albums))?)\?[\w%.~!*'()&=+-]*$/.test(d.path)) return
-  var cb = 'dz' + ++n
-  var s = document.createElement('script')
-  var t = setTimeout(function () { done(null) }, 15000)
-  function done(r) {
-    clearTimeout(t)
-    window[cb] = function () {}
-    s.remove()
-    parent.postMessage({ id: d.id, data: r }, '*')
-  }
-  window[cb] = done
-  s.onerror = function () { done(null) }
-  s.src = 'https://api.deezer.com/' + d.path + '&output=jsonp&callback=' + cb
-  document.head.appendChild(s)
-})
-parent.postMessage({ ready: true }, '*')</script>
+<script>var n = 0;addEventListener('message', function (e) {var d = e.data;if (e.source !== parent || !d || typeof d.path !== 'string') return;if (!/^(search(\/artist)?|track\/[0-9]+|artist\/[0-9]+(\/(top|albums))?)\?[\w%.~!*'()&=+-]*$/.test(d.path)) return;var cb = 'dz' + ++n;var s = document.createElement('script');var t = setTimeout(function () { done(null); }, 15000);function done(r) {clearTimeout(t);window[cb] = function () {};s.remove();parent.postMessage({ id: d.id, data: r }, '*');}window[cb] = done;s.onerror = function () { done(null); };s.src = 'https://api.deezer.com/' + d.path + '&output=jsonp&callback=' + cb;document.head.appendChild(s);});parent.postMessage({ ready: true }, '*');</script>

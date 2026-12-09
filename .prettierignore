@@ -1,0 +1,3 @@
+# Hashed into public/deezer-bridge.html on one line: keep its semicolons (see scripts/build-deezer-bridge.mjs).
+scripts/deezer-bridge.src.js
+public/deezer-bridge.html

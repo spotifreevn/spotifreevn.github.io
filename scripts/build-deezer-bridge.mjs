@@ -8,7 +8,11 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const js = readFileSync(new URL('./deezer-bridge.src.js', import.meta.url), 'utf8').trim()
+// On one line: Git may turn line endings into CRLF on Windows, which would change the script and its hash.
+const js = readFileSync(new URL('./deezer-bridge.src.js', import.meta.url), 'utf8')
+  .split(/\r?\n/)
+  .map((l) => l.trim())
+  .join('')
 const hash = createHash('sha256').update(js).digest('base64')
 const csp = `default-src 'none'; script-src 'sha256-${hash}' https://api.deezer.com`
 const html = `<!doctype html>
