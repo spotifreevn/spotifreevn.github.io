@@ -33,6 +33,8 @@ import LyricsPage from './pages/Lyrics'
 import TrackPage from './pages/Track'
 import QuizPage from './pages/Quiz'
 import { JamBar, JamPage } from './components/Jam'
+import { SpotifyDock } from './components/Spotify'
+import { SpAlbumPage, SpArtistPage, SpPlaylistPage, SpTrackPage } from './pages/SpotifyPages'
 import { GiftHost, GiftPage } from './components/Gift'
 import { resumeJam } from './lib/jam'
 import { SharedPlaylistPage, UserPage } from './pages/Social'
@@ -171,6 +173,10 @@ export default function App() {
                 <Route path="/jam/:id" element={<JamPage />} />
                 <Route path="/gift/:code" element={<GiftPage />} />
                 <Route path="/artist/:id" element={<ArtistPage />} />
+                <Route path="/sp/artist/:id" element={<SpArtistPage />} />
+                <Route path="/sp/album/:id" element={<SpAlbumPage />} />
+                <Route path="/sp/track/:id" element={<SpTrackPage />} />
+                <Route path="/sp/playlist/:id" element={<SpPlaylistPage />} />
                 <Route path="/playlist/:id" element={<PlaylistPage />} />
                 <Route path="/folder/:id" element={<FolderPage />} />
                 <Route path="/blend/:id" element={<BlendPage />} />
@@ -198,6 +204,7 @@ export default function App() {
           </main>
           <TopBar />
           <JamBar />
+          <SpotifyDock />
         </div>
         {!mobile && !guest && showNowPlaying && hasTrack && <NowPlayingPanel />}
       </div>

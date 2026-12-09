@@ -1,6 +1,7 @@
 import { locale, t } from '../lib/i18n'
 import { useMemo, useState } from 'react'
 import { ArtistStage } from '../components/ArtistStage'
+import { SpotifyHome } from '../components/SpotifyHome'
 import { Chip, ContextCard, GenreTile, HeroBanner, QuickTile, Shelf } from '../components/Card'
 import { LIKED_CONTEXT, useResolveContext, type ResolvedContext } from '../components/contexts'
 import {
@@ -153,6 +154,8 @@ export default function Home() {
             ))}
           </Shelf>
         )}
+
+        <SpotifyHome />
 
         {vnGenres.length > 0 && (
           <section className="mb-11 px-4 md:px-7">

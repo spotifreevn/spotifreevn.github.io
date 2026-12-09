@@ -7,7 +7,7 @@ import tailwindcss from '@tailwindcss/vite'
  * (no scripts from other sites, no inline scripts), so a song title or profile name that sneaks HTML
  * in can't execute anything, and the page can only talk to Spotifree's own database (Supabase) and
  * LRCLIB (lyrics), plus what Studio looks songs and artists up in (Apple; artist photos from Spotify and
- * YouTube, looked up by the Supabase function artist-info). GitHub Pages can't send headers, so it goes in a <meta> tag; that is also why
+ * YouTube, looked up by the Supabase function artist-info), and the Spotify catalog through the function spotify, whose songs play in Spotify's embed (frame-src). GitHub Pages can't send headers, so it goes in a <meta> tag; that is also why
  * framing is blocked in main.tsx rather than with frame-ancestors.
  * Skipped by `vite dev`, whose hot reload needs inline scripts.
  */
@@ -24,7 +24,8 @@ function csp(supabaseUrl: string): Plugin {
     "img-src 'self' data: blob: https:",
     `media-src 'self' blob: ${db} https://*.jamendo.com`,
     `connect-src 'self' blob: data: ${db} ${db.replace(/^https:/, 'wss:')} https://lrclib.net https://itunes.apple.com https://*.mzstatic.com https://*.jamendo.com https://i.scdn.co https://yt3.googleusercontent.com https://yt3.ggpht.com`,
-    "frame-src 'none'",
+    // Spotify's official embed player (the Spotify catalog's songs play only there).
+    'frame-src https://open.spotify.com',
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
