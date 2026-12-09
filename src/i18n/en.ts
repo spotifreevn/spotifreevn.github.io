@@ -1000,6 +1000,17 @@ export const EN: Record<string, string> = {
   'Nhạc thiếu nhi': "Children's Songs",
   'Thánh ca & Nhạc Phật': 'Hymns & Buddhist Music',
   'Nhạc Việt khác': 'Other Vietnamese Music',
+  'Nhạc US-UK': 'US & UK Music',
+  'Indie & Alternative': 'Indie & Alternative',
+  'Nhạc vui, sôi động': 'Happy & Upbeat',
+  'Nhạc chữa lành': 'Healing Music',
+  'Nhạc cà phê': 'Coffee Shop Music',
+  'Nhạc học bài, tập trung': 'Study & Focus',
+  'Nhạc ngủ ngon': 'Sleep',
+  'Nhạc tập luyện': 'Workout',
+  'Nhạc tiệc tùng': 'Party',
+  'Nhạc đi đường': 'Road Trip',
+  'Nhạc đám cưới': 'Wedding Songs',
   'Đĩa đơn': 'Single',
 
   // ---------- messages from the database (supabase/*.sql) ----------

@@ -35,6 +35,10 @@ export interface DbAlbum {
 export interface DbSong {
   id: string
   title: string
+  /** Every genre, main one first (genre stays the main one). Missing until setup.sql has been run again. */
+  genres?: string[] | null
+  /** When the AI last sorted it into genres (Studio → Thể loại bằng AI). */
+  genres_ai_at?: string | null
   album_id: string | null
   audio_url: string
   audio_path: string

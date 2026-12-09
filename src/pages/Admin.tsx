@@ -33,6 +33,8 @@ import { toast } from '../store/ui'
 import { featNames, isFeatured, joinNames, splitFeat, splitNames, withFeat } from '../lib/names'
 import { supabase, type DbAlbum, type DbArtist, type DbSong, type DbSongArtist } from '../lib/supabase'
 import { AnalysisPanel, analyseAndStore } from './StudioAnalysis'
+import { GenreAiPanel, GenresInput } from './StudioGenres'
+import { autoGenres, songGenres } from '../lib/genreAi'
 import { parseLyrics } from '../lib/lyrics'
 import { findLyrics, SAME_LENGTH, type FoundLyrics } from '../lib/lyricsLookup'
 import { formatTime, LyricsPreview, LyricsSync, SmallButton } from './StudioLyricsSync'
@@ -426,6 +428,7 @@ function Dashboard({ assurance }: { assurance: Assurance }) {
       {assurance.next !== 'aal2' && tab !== 'security' && <MfaReminder onOpen={() => setTab('security')} />}
       {loaded && <AnalysisPanel songs={lists.songs} onDone={refresh} />}
       {loaded && <LyricsLibraryPanel songs={lists.songs} onDone={refresh} />}
+      {loaded && <GenreAiPanel songs={lists.songs} onDone={refresh} />}
 
       <div role="tablist" className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-surface/80 p-1 ring-1 ring-white/[0.08] sm:flex sm:w-fit">
         <TabButton active={tab === 'song'} onClick={() => setTab('song')} icon={<Music2 size={17} />} count={lists.songs.length}>
@@ -478,7 +481,9 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
   const [duration, setDuration] = useState<number | null>(null)
   const [cover, setCover] = useState<File | null>(null)
   const [year, setYear] = useState('')
-  const [genre, setGenre] = useState('')
+  const [genres, setGenres] = useState<string[]>([])
+  /** select('*') returns the column once setup.sql has added it. */
+  const hasGenres = lists.songs.some((s) => 'genres' in s)
   const [names, setNames] = useState('')
   const [guests, setGuests] = useState('')
   const [albumMode, setAlbumMode] = useState<AlbumMode>('none')
@@ -515,7 +520,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
     setDuration(null)
     setCover(null)
     setYear('')
-    setGenre('')
+    setGenres([])
     setNames('')
     setGuests('')
     setAlbumMode('none')
@@ -574,7 +579,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
             cover_url: albumCover?.url ?? coverFile?.url ?? null,
             cover_path: albumCover?.path ?? null,
             year: Number(newAlbumYear) || Number(year) || null,
-            genre: genre || null,
+            genre: genres[0] ?? null,
           })
           .select('id')
           .single()
@@ -593,7 +598,8 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
           cover_path: coverFile?.path ?? null,
           duration,
           year: Number(year) || null,
-          genre: genre || null,
+          genre: genres[0] ?? null,
+          ...(hasGenres ? { genres: genres.length ? genres : null } : {}),
         })
         .select('id')
         .single()
@@ -608,6 +614,8 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
       saved = true
       // Tempo, key and energy for Hòa trộn thông minh, from the file already here (no download).
       void analyseAndStore(song.data.id, audio)
+      // Its genres, by the AI (when it's set up), added to the ones chosen here.
+      if (hasGenres) autoGenres([song.data.id])
 
       setStatus({ busy: false, msg: `Đã thêm "${songTitle}".`, ok: true })
       reset()
@@ -669,7 +677,7 @@ function SongForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<voi
               />
             </Field>
             <Field label="Thể loại">
-              <GenreSelect value={genre} onChange={setGenre} />
+              <GenresInput value={genres} onChange={setGenres} />
             </Field>
           </div>
         </Section>
@@ -1222,7 +1230,9 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
   const [albumId, setAlbumId] = useState(song.album_id ?? '')
   const [trackNo, setTrackNo] = useState(song.track_number?.toString() ?? '')
   const [year, setYear] = useState(song.year?.toString() ?? '')
-  const [genre, setGenre] = useState(song.genre ?? '')
+  const [genres, setGenres] = useState<string[]>(() => songGenres(song))
+  /** select('*') returns the column once setup.sql has added it. */
+  const hasGenres = 'genres' in song
   const [audio, setAudio] = useState<File | null>(null)
   const [cover, setCover] = useState<File | null>(null)
   const [dropCover, setDropCover] = useState(false)
@@ -1299,7 +1309,8 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
           album_id: albumId || null,
           track_number: Number(trackNo) || null,
           year: Number(year) || null,
-          genre: genre || null,
+          genre: genres[0] ?? null,
+          ...(hasGenres ? { genres: genres.length ? genres : null } : {}),
           ...(hasExplicit ? { explicit } : {}),
           ...audioPatch,
           ...coverPatch,
@@ -1383,7 +1394,7 @@ function EditSong({ song, lists, onClose, onSaved }: { song: DbSong; lists: List
             />
           </Field>
           <Field label="Thể loại">
-            <GenreSelect value={genre} onChange={setGenre} />
+            <GenresInput value={genres} onChange={setGenres} songId={song.id} aiReady={hasGenres} />
           </Field>
         </div>
         <FilePick
@@ -1971,6 +1982,7 @@ function RecentSongs({ lists, onDeleted }: { lists: Lists; onDeleted: () => Prom
                             s.genre && genreName.get(s.genre) && (
                               <Chip key="g" icon={<Tag size={12} />}>
                                 {genreName.get(s.genre)}
+                                {songGenres(s).length > 1 && <span className="text-subdued"> +{songGenres(s).length - 1}</span>}
                               </Chip>
                             ),
                             <Chip key="p" icon={<Headphones size={12} />} tone="accent">

@@ -31,10 +31,10 @@ export interface ToastAction {
   run: () => void
 }
 
-/** Short message at the bottom; with an action (e.g. "Hoàn tác") it stays longer. */
-export function toast(msg: string, action?: ToastAction) {
+/** Short message at the bottom; with an action (e.g. "Hoàn tác") it stays longer, or for `ms` when given. */
+export function toast(msg: string, action?: ToastAction, ms?: number) {
   const id = Date.now() + Math.random()
-  const duration = action ? 6000 : 2600
+  const duration = ms ?? (action ? 6000 : 2600)
   useUi.setState({ toast: { id, msg, action, duration } })
   setTimeout(() => {
     if (useUi.getState().toast?.id === id) useUi.setState({ toast: null })

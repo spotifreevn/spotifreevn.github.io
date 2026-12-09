@@ -36,6 +36,8 @@ export interface Track {
   hasLyrics?: boolean
   /** Nội dung nhạy cảm (E), marked in Studio. */
   explicit?: boolean
+  /** Every genre of the song (uploaded songs), main one first; otherwise the album's genre applies. */
+  genres?: string[]
 }
 
 export type AlbumType = 'Album' | 'EP' | 'Đĩa đơn'

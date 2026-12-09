@@ -79,6 +79,10 @@ create table if not exists public.songs (
 alter table public.songs add column if not exists plays bigint not null default 0;
 -- Music analysis (tempo, key, energy, start/end) for smart transitions; filled in by Studio.
 alter table public.songs add column if not exists analysis jsonb;
+-- Every genre of a song, main one first (the column genre stays the main one), and when Studio's AI last
+-- sorted it into genres (Studio → Thể loại bằng AI).
+alter table public.songs add column if not exists genres text[];
+alter table public.songs add column if not exists genres_ai_at timestamptz;
 
 -- Who performs a song (one or more artists / groups / bands), in order.
 create table if not exists public.song_artists (

@@ -23,6 +23,7 @@ import { audioDuration, ensureArtist, ensureReleaseOwner, uploadFile } from '../
 import { supabase, type DbAlbum, type DbArtist, type DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
 import { analyseAndStore } from './StudioAnalysis'
+import { autoGenres } from '../lib/genreAi'
 import { viError } from '../lib/errors'
 
 /**
@@ -463,6 +464,7 @@ export function BulkImport({
     const albumIds = new Map<string, { id: string; coverFrom?: Blob }>()
     let ok = 0
     let withLyrics = 0
+    const added: string[] = []
     for (const r of list) {
       update(r.key, { state: 'busy', msg: 'Đang tải lên…' })
       try {
@@ -542,12 +544,15 @@ export function BulkImport({
         if (lyrics) withLyrics++
         update(r.key, { state: 'done', msg: lyrics ? 'Đã thêm • có lời chạy theo nhạc' : 'Đã thêm' })
         ok++
+        added.push(song.data.id)
       } catch (err) {
         update(r.key, { state: 'error', msg: viError(err) })
       }
     }
     setRunning(false)
     toast(ok ? `Đã thêm ${ok} bài hát${withLyrics ? `, ${withLyrics} bài có lời` : ''}` : 'Chưa thêm được bài nào')
+    // Their genres, by the AI (when it's set up), added to the ones found here; in the background.
+    autoGenres(added)
     await onSaved()
   }
 

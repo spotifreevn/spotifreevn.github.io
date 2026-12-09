@@ -117,6 +117,8 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
     }
     const id = `db-${s.id}`
     album.trackIds.push(id)
+    // Its genres, main one first: the song's own, or else its release's.
+    const genres = [...new Set([s.genre, ...(s.genres ?? [])].filter((g): g is string => !!g && !!genreById[g]))]
     tracks.push({
       id,
       title: s.title,
@@ -132,6 +134,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       hasLyrics: withLyrics.has(s.id) || undefined,
       explicit: s.explicit || undefined,
       cover: s.cover_url ? { ...coverFromString(s.id), image: s.cover_url } : album.cover,
+      genres: genres.length ? genres : [album.genre],
     })
   }
 
@@ -143,6 +146,7 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
     .filter((x) => x.trackIds.length > 0)
     .sort((x, y) => (created.get(y.id) ?? '').localeCompare(created.get(x.id) ?? ''))
 
+  const trackById = new Map(tracks.map((tk) => [tk.id, tk]))
   // The "Wala, Thắng, Kế Phúc" stand-in itself gets no page: its releases now belong to each artist.
   const standIns = new Set(dbArtists.filter((x) => mainArtists(x.id).length > 1 && !performing.has(x.id)).map((x) => x.id))
   const artists: Artist[] = dbArtists
@@ -153,9 +157,11 @@ export async function loadRemoteCatalog(timeoutMs = 6000) {
       const own = visibleAlbums.filter((al) => al.artistId === id && !al.artistIds)
       const shared = visibleAlbums.filter((al) => al.artistIds?.includes(id))
       const image = x.image_url ?? [...own, ...shared].find((al) => al.cover.image)?.cover.image
-      // Songs per genre across their releases: an artist with Indie and V-Pop songs belongs to both genres.
+      // Songs per genre across their releases (a song counts for each of its genres): an artist with
+      // Indie and V-Pop songs belongs to both genres.
       const songsIn = new Map<string, number>()
-      for (const al of [...own, ...shared]) songsIn.set(al.genre, (songsIn.get(al.genre) ?? 0) + al.trackIds.length)
+      for (const al of [...own, ...shared])
+        for (const tid of al.trackIds) for (const g of trackById.get(tid)?.genres ?? [al.genre]) songsIn.set(g, (songsIn.get(g) ?? 0) + 1)
       // Most songs first; on a tie, the genre of their newest release.
       const genres = [...songsIn.keys()].sort((a, b) => songsIn.get(b)! - songsIn.get(a)!)
       return {
