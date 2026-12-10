@@ -67,6 +67,8 @@ interface Entry {
   artworkUrl100?: string
   trackViewUrl?: string
   fromSpotify?: boolean
+  /** Spotify's artists one by one (a name with "&" or "," in it stays whole). */
+  artistList?: string[]
 }
 
 /** What we know about the file. */
@@ -207,7 +209,7 @@ function toFound(e: Entry, s: number): Found {
   const album = single ? '' : rawAlbum.replace(/ - EP$/i, '').trim()
   return {
     title: e.trackName.trim(),
-    artists: splitCredit(e.artistName),
+    artists: e.artistList ?? splitCredit(e.artistName),
     album,
     albumType: album ? (/ - EP$/i.test(rawAlbum) ? 'EP' : 'Album') : undefined,
     albumArtist: album ? (e.collectionArtistName ?? e.artistName).trim() : '',
@@ -259,6 +261,7 @@ const fromSpotify = (t: SpotifyTrack): Entry => {
     artworkUrl100: t.cover ?? undefined,
     trackViewUrl: t.url,
     fromSpotify: true,
+    artistList: t.artists,
   }
 }
 

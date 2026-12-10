@@ -460,7 +460,7 @@ function Dashboard({ assurance }: { assurance: Assurance }) {
       ) : tab === 'song' ? (
         <>
           <BulkImport artists={lists.artists} albums={lists.albums} songs={lists.songs} onSaved={refresh} />
-          <MatchCheck songs={lists.songs} albums={lists.albums} onSaved={refresh} />
+          <MatchCheck songs={lists.songs} albums={lists.albums} artists={lists.artists} onSaved={refresh} />
           <SongForm lists={lists} onSaved={refresh} />
         </>
       ) : tab === 'album' ? (
