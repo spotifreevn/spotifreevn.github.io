@@ -38,6 +38,10 @@ export interface Lookup {
   /** Who it might be, when it isn't sure: nothing is filled in until one is picked. */
   candidates: Candidate[]
   youtube: Channel | null
+  /** Why nothing came from YouTube: no key, today's quota used up, or the key / API not working. */
+  youtubeIssue: 'off' | 'quota' | 'key' | null
+  /** The function's version: missing on the first one, which doesn't tell why YouTube gave nothing. */
+  v?: number
 }
 
 /** The function isn't set up yet (not deployed, or keys missing): what's missing, for the setup card. */
@@ -49,9 +53,17 @@ export class NotReady extends Error {
   }
 }
 
-/** Looks the artist up. `spotifyId`: the candidate picked by hand. */
-export async function lookupArtist(name: string, titles: string[] = [], spotifyId?: string): Promise<Lookup> {
-  const { data, error } = await supabase!.functions.invoke('artist-info', { body: { name, titles, spotifyId } })
+/**
+ * Looks the artist up. `spotifyId`: the candidate picked by hand. `youtube: false`: Spotify only (YouTube
+ * gives about 50 artists a day, so it is kept for what only it has: banners and "about" texts).
+ */
+export async function lookupArtist(
+  name: string,
+  titles: string[] = [],
+  spotifyId?: string,
+  opts: { youtube?: boolean } = {},
+): Promise<Lookup> {
+  const { data, error } = await supabase!.functions.invoke('artist-info', { body: { name, titles, spotifyId, youtube: opts.youtube } })
   if (error) {
     const context = (error as { context?: unknown }).context
     if (!navigator.onLine) throw new Error('Không có mạng.')
@@ -67,7 +79,35 @@ export async function lookupArtist(name: string, titles: string[] = [], spotifyI
   }
   const res = data as Lookup & { error?: string; missing?: string[] }
   if (res.error === 'missing_keys') throw new NotReady(res.missing ?? [])
-  return { sure: res.sure ?? null, candidates: res.candidates ?? [], youtube: res.youtube ?? null }
+  return {
+    sure: res.sure ?? null,
+    candidates: res.candidates ?? [],
+    youtube: res.youtube ?? null,
+    youtubeIssue: res.youtubeIssue ?? null,
+    v: res.v,
+  }
+}
+
+/** Why nothing new could be filled for this artist (what's still missing and why), in Vietnamese. */
+export function whyNothing(missing: { photo: boolean; about: boolean }, look: Lookup): string {
+  const why: string[] = []
+  if (missing.photo && !look.sure?.picture && !look.youtube?.picture) why.push('Spotify chưa có ảnh của nghệ sĩ này')
+  if (missing.about) {
+    const yt =
+      look.youtubeIssue === 'quota'
+        ? 'YouTube đã hết lượt tìm hôm nay (Google cho khoảng 50 nghệ sĩ mỗi ngày), thử lại sau khoảng 15 giờ chiều'
+        : look.youtubeIssue === 'key'
+          ? 'khóa YouTube không dùng được (sai khóa, hoặc chưa bật YouTube Data API v3 trong Google Cloud)'
+          : look.youtubeIssue === 'off'
+            ? 'chưa có khóa YouTube nên không lấy được giới thiệu'
+            : look.v === undefined
+              ? 'YouTube không trả kết quả (cập nhật hàm artist-info để biết lý do)'
+              : !look.youtube
+                ? 'không thấy kênh YouTube nào có video bài hát của họ'
+                : 'kênh YouTube của họ không có phần giới thiệu'
+    why.push(`Spotify không có giới thiệu, ${yt}`)
+  }
+  return why.length ? `Đã nhận ra. ${why.join('. ')}.` : 'Đã nhận ra, không có gì mới để điền'
 }
 
 /** A picture from the web as a file to upload, or null when it can't be had. */

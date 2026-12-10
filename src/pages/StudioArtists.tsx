@@ -15,7 +15,17 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import functionCode from '../../supabase/functions/artist-info/index.ts?raw'
-import { fansLabel, hashDistance, imageFile, lookupArtist, NotReady, pictureHash, type Candidate, type Lookup } from '../lib/artistInfo'
+import {
+  fansLabel,
+  hashDistance,
+  imageFile,
+  lookupArtist,
+  NotReady,
+  pictureHash,
+  whyNothing,
+  type Candidate,
+  type Lookup,
+} from '../lib/artistInfo'
 import { viError } from '../lib/errors'
 import { uploadFile } from '../lib/studio'
 import { supabase, type DbArtist } from '../lib/supabase'
@@ -130,6 +140,8 @@ export function ArtistAutoFill({
   const [rows, setRows] = useState<Row[]>([])
   const [running, setRunning] = useState(false)
   const [setup, setSetup] = useState<string[] | null>(null)
+  /** The function on Supabase is the first version, which doesn't say why YouTube gave nothing. */
+  const [oldFn, setOldFn] = useState(false)
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== 'off')
   const stop = useRef(false)
   const latest = useRef(artists)
@@ -160,7 +172,13 @@ export function ArtistAutoFill({
           if (look.sure) {
             const r = await fillArtist(a, look)
             changed ||= r.got.length > 0
-            update(a.id, r.got.length ? { step: 'done', ...r } : { step: 'none', pic: r.pic, msg: 'Đã nhận ra, không có gì mới để điền' })
+            if (look.v === undefined && !look.youtube) setOldFn(true)
+            update(
+              a.id,
+              r.got.length
+                ? { step: 'done', ...r }
+                : { step: 'none', pic: r.pic, msg: whyNothing({ photo: !a.image_url, about: !a.bio?.trim() }, look) },
+            )
           } else if (look.candidates.length) update(a.id, { step: 'pick', cands: look.candidates })
           else update(a.id, { step: 'none', msg: 'Không tìm thấy nghệ sĩ này' })
         } catch (err) {
@@ -201,7 +219,12 @@ export function ArtistAutoFill({
       const look = await lookupArtist(a.name, titlesOf(a.id), c.id)
       if (!look.sure) return update(row.id, { step: 'error', msg: 'Không lấy được thông tin nghệ sĩ này, thử lại sau.' })
       const r = await fillArtist(a, look)
-      update(row.id, r.got.length ? { step: 'done', ...r } : { step: 'none', pic: r.pic, msg: 'Nghệ sĩ đã có đủ, không có gì mới để điền' })
+      update(
+        row.id,
+        r.got.length
+          ? { step: 'done', ...r }
+          : { step: 'none', pic: r.pic, msg: whyNothing({ photo: !a.image_url, about: !a.bio?.trim() }, look) },
+      )
       if (r.got.length) await onSaved()
     } catch (err) {
       update(row.id, { step: 'error', msg: viError(err) })
@@ -311,6 +334,7 @@ export function ArtistAutoFill({
         </div>
       )}
 
+      {oldFn && <UpdateFunction />}
       {rows.length > 0 && (
         <ul className="mt-3 grid max-h-[30rem] gap-2 overflow-y-auto pr-1 lg:grid-cols-2">
           {rows.map((r) => (
@@ -439,7 +463,8 @@ function PhotoCheck({
     for (const [i, a] of list.entries()) {
       if (stop.current) break
       try {
-        const look = await lookupArtist(a.name, titlesOf(a.id))
+        // Spotify only: the photo check mustn't spend YouTube's daily quota.
+        const look = await lookupArtist(a.name, titlesOf(a.id), undefined, { youtube: false })
         // Only an artist Spotify is sure about (one of their songs is theirs there) is compared.
         const pic = look.sure?.source === 'spotify' ? look.sure.picture : null
         if (!pic) unknown++
@@ -618,6 +643,37 @@ function PhotoCheck({
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+/** The function on Supabase is the first version: paste the new one so Studio can say why YouTube gave nothing. */
+function UpdateFunction() {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(functionCode)
+      toast('Đã sao chép mã hàm artist-info')
+    } catch {
+      toast('Không sao chép được, mở file trên GitHub để chép')
+    }
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-400/[0.07] p-3.5 text-sm ring-1 ring-amber-300/20">
+      <KeyRound size={17} className="shrink-0 text-accent" />
+      <span className="min-w-[14rem] flex-1 leading-relaxed">
+        <b>Hàm artist-info trên Supabase là bản cũ</b>{' '}
+        <span className="text-subdued">
+          nên không biết vì sao YouTube không trả ảnh bìa và giới thiệu. Bấm Sao chép, rồi vào Supabase → Edge Functions → artist-info →
+          Code, dán đè toàn bộ và bấm Deploy.
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/15 transition hover:bg-white/10"
+      >
+        <Copy size={15} /> Sao chép mã hàm
+      </button>
     </div>
   )
 }

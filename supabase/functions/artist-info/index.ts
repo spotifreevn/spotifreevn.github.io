@@ -15,6 +15,8 @@
 //   `candidates` to choose from, nothing filled in.
 // - youtube: their channel, only when a video of one of their songs is on it (or, for a name with no
 //   songs yet, a channel with exactly that name): picture, wide banner, and its description as the "about".
+// - youtubeIssue: why nothing came from YouTube ('off' no key, 'quota' today's quota used up, 'key' wrong key or
+//   YouTube Data API v3 not enabled). Each artist costs about 200 of the 10 000 daily units (two searches).
 // Information only: no music is fetched.
 
 const CORS = {
@@ -141,9 +143,20 @@ async function findOnSpotify(name: string, titles: string[]) {
 
 // ---------- YouTube ----------
 
+/** Why YouTube can't answer at all: today's quota is used up, or the key is wrong / the API isn't enabled. */
+class YouTubeDown extends Error {}
 async function youtube(path: string): Promise<any> {
   const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${env('YOUTUBE_API_KEY')}`)
-  return res.ok ? res.json() : null
+  if (res.ok) return res.json()
+  if (res.status === 400 || res.status === 403) {
+    const e = (await res.json().catch(() => null))?.error
+    const reason = String(e?.errors?.[0]?.reason ?? '')
+    if (/quota|dailyLimit|rateLimit/i.test(reason)) throw new YouTubeDown('quota')
+    if (/keyInvalid|accessNotConfigured|ipRefererBlocked|forbidden/i.test(reason) || /api key/i.test(String(e?.message ?? ''))) {
+      throw new YouTubeDown('key')
+    }
+  }
+  return null
 }
 
 /** "RPT MCK Official", "MCK - Topic" → "rpt mck", "mck". */
@@ -282,12 +295,26 @@ export async function handle(req: Request): Promise<Response> {
     .filter(Boolean)
     .slice(0, 5)
   // A Spotify artist id (22 letters and digits) or a YouTube channel id ("UC" + 22).
+  // { youtube: false }: Spotify only (Studio's photo check), so YouTube's daily quota isn't spent.
+  const askYouTube = withYouTube && body?.youtube !== false
+  // Why there is nothing from YouTube, for Studio to say: 'off' no key, 'quota' used up today, 'key' key or API not working.
+  let youtubeIssue: 'off' | 'quota' | 'key' | null = withYouTube ? null : 'off'
+  const viaYouTube = async <T>(f: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await f()
+    } catch (err) {
+      if (err instanceof YouTubeDown) youtubeIssue = err.message as 'quota' | 'key'
+      return null
+    }
+  }
+  const answer = (a: object) => json({ ...a, youtubeIssue, v: 2 })
   const picked = typeof body?.spotifyId === 'string' && /^([A-Za-z0-9]{22}|UC[\w-]{22})$/.test(body.spotifyId) ? body.spotifyId : null
   if (!name) return json({ error: 'no_name' }, 400)
 
   try {
+    const none = { sure: null, candidates: [], youtube: null }
     if (!withSpotify || picked?.startsWith('UC')) {
-      return json(withYouTube ? await byYouTube(name, titles, picked) : { sure: null, candidates: [], youtube: null })
+      return answer(withYouTube ? ((await viaYouTube(() => byYouTube(name, titles, picked))) ?? none) : none)
     }
     let sure: Artist | null = null
     let candidates: Artist[] = []
@@ -299,11 +326,11 @@ export async function handle(req: Request): Promise<Response> {
     } catch (err) {
       if ((err as Error)?.message !== 'spotify_forbidden') throw err
       if (!withYouTube) return json({ error: 'spotify_premium' }, 502)
-      return json(await byYouTube(name, titles, null))
+      return answer((await viaYouTube(() => byYouTube(name, titles, null))) ?? none)
     }
     // YouTube only for who it is: the artist found, or the one picked.
-    const yt = sure && withYouTube ? await findOnYouTube([name, sure.name], titles).catch(() => null) : null
-    return json({ sure, candidates, youtube: yt })
+    const yt = sure && askYouTube ? await viaYouTube(() => findOnYouTube([name, sure!.name], titles)) : null
+    return answer({ sure, candidates, youtube: yt })
   } catch (err) {
     const msg = String((err as Error)?.message ?? err)
     return json({ error: msg.startsWith('spotify_login') ? 'spotify_keys' : 'failed', detail: msg.slice(0, 200) }, 502)
