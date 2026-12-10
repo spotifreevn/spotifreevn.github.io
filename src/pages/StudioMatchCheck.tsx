@@ -33,6 +33,8 @@ interface Result {
   albumFix?: AlbumFix[]
   /** Every release the song is on, on Spotify / Apple Music ("Đĩa đơn · 2022", "Album Gieo · 2022"). */
   releases: string[]
+  /** Saved on a release Spotify / Apple Music don't list it on (a single only out on an album…): kept as it is, never removed. */
+  note?: string
 }
 type AlbumFix = { id: string; title: string; field: 'year' | 'type'; from: string | number | null; to: string | number }
 interface Done {
@@ -107,6 +109,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
         const diffs: Result['diffs'] = []
         const fix: Partial<SongFields> = {}
         const albumFix: AlbumFix[] = []
+        let note: string | undefined
         if (ref) {
           if (bare(ref.title) !== bare(s.title)) {
             const title = hasFeat(s.title) ? ref.title : ref.title.replace(/\s*[([](feat|ft|with|với)(\.|\s)[^)\]]*[)\]]/gi, '').trim()
@@ -115,13 +118,9 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
           }
           const theirs = new Set(ref.artists.map(fold))
           if (!artists.some((a) => theirs.has(fold(a)))) diffs.push(['Nghệ sĩ', s.performers, ref.artists.join(', '), false])
+          // Singles, EPs and albums are never removed or moved: only say where Spotify / Apple Music have it.
           if (!onRelease)
-            diffs.push([
-              'Bản phát hành',
-              savedAlbum ? `${savedKind} ${savedAlbum}` : 'Đĩa đơn',
-              `${releases.join(', ') || 'bản khác'}${savedKind === 'Đĩa đơn' ? ' (không có bản đĩa đơn)' : ''}`,
-              false,
-            ])
+            note = `Đang lưu là ${savedAlbum ? `${savedKind} ${savedAlbum}` : 'Đĩa đơn'}; Spotify và Apple Music có bài này ở ${releases.join(', ') || 'bản khác'}${savedKind === 'Đĩa đơn' ? ' (không có bản đĩa đơn)' : ''}. Giữ nguyên, không xoá hay chuyển.`
           // An EP saved as an album, a single saved as an album…: the release's kind as Spotify / Apple Music have it.
           if (onRelease && album && kindOf(ref) !== savedKind) {
             diffs.push(['Loại', `${savedKind} ${album.title}`, kindOf(ref), sure])
@@ -149,6 +148,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
           diffs,
           was,
           releases,
+          ...(note ? { note } : {}),
           ...(albumFix.length ? { albumFix } : {}),
           ...(Object.keys(fix).length ? { fix } : {}),
         }
@@ -244,7 +244,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
 
   const count = (v: Verdict) => results.filter((r) => r.verdict === v).length
   const fromBoth = results.filter((r) => r.best?.source === 'both').length
-  const shown = results.filter((r) => r.verdict !== 'same')
+  const shown = results.filter((r) => r.verdict !== 'same' || r.note)
   const tone: Record<Verdict, string> = {
     same: 'text-jade',
     diff: 'text-amber-300',
@@ -332,8 +332,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
                 <span className="text-subdued">
                   Sửa tên bài, năm, số thứ tự, và loại (Album, EP, đĩa đơn) theo đúng bản phát hành bài đang nằm trong (chỉ những bài nhận
                   ra chắc chắn).
-                  {manual > 0 &&
-                    ` Nghệ sĩ, hay chuyển bài sang bản phát hành khác, thì không tự đổi: ${manual} bài ghi "sửa tay" bên dưới.`}
+                  {manual > 0 && ` Nghệ sĩ thì không tự đổi: ${manual} bài ghi "sửa tay" bên dưới.`}
                 </span>
               </>
             )}
@@ -388,6 +387,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
                 </p>
               )}
               {r.releases.length > 1 && <p className="mt-1 text-subdued">Có trên: {r.releases.join(' · ')}</p>}
+              {r.note && <p className="mt-1 text-subdued">{r.note}</p>}
               {r.diffs.length > 0 && (
                 <ul className="mt-1.5 space-y-0.5">
                   {r.diffs.map(([what, saved, found, auto]) => (
