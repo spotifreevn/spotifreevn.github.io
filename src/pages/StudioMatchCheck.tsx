@@ -132,11 +132,13 @@ export function MatchCheck({
         const onThis = (f: Found) =>
           bare(f.title) === bare(s.title) &&
           (f.album
-            ? !!album && loose(f.album) === loose(album.title)
+            ? !!album && loose(bare(f.album)) === loose(bare(album.title))
             : savedKind === 'Đĩa đơn' || (!!album && bare(album.title) === bare(s.title)))
         const ref = found.find(onThis) ?? best
         const onRelease = !!ref && onThis(ref)
-        const sure = look === 'sure' && !!ref && ref.score >= SURE
+        // Spotify not reachable: Apple Music alone can disagree with it (Ng'bthg is 2016 there, 2017 on Spotify), so
+        // nothing is fixed on its own then, only shown.
+        const sure = spotifyState === 'ok' && look === 'sure' && !!ref && ref.score >= SURE
         const diffs: Result['diffs'] = []
         const fix: Partial<SongFields> = {}
         const albumFix: AlbumFix[] = []
@@ -472,6 +474,12 @@ export function MatchCheck({
         </div>
       )}
       {spotify === 'old' && <UpdateFunction />}
+      {phase !== 'idle' && (spotify === 'off' || spotify === 'old') && (
+        <p className="mt-2 text-xs text-amber-300">
+          Không hỏi được Spotify nên chỉ so với Apple Music và không tự sửa gì: Apple Music đôi khi ghi khác Spotify (năm, tên có “feat.”).
+          Mở Studio bằng tài khoản quản trị có khóa Spotify rồi kiểm tra lại.
+        </p>
+      )}
       {phase === 'finished' && (toFix.length > 0 || applied) && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-white/[0.03] p-3 text-sm ring-1 ring-white/[0.06]">
           <Wand2 size={17} className="shrink-0 text-accent" />
@@ -618,7 +626,7 @@ export function MatchCheck({
                   )
                 )
               })()}
-              {r.verdict === 'none' && fold(r.title) === fold(r.performers.split(',')[0] ?? '') && (
+              {r.verdict === 'none' && spotify === 'ok' && fold(r.title) === fold(r.performers.split(',')[0] ?? '') && (
                 <p className="mt-1 text-amber-300">Tên bài đang trùng tên nghệ sĩ: có thể bài này bị đặt sai tên khi đăng.</p>
               )}
             </li>
