@@ -33,8 +33,8 @@ import { toast } from '../store/ui'
 
 /**
  * Studio → Nghệ sĩ, filled in by itself: each artist is recognised on Spotify by one of their songs on Spotifree
- * (src/lib/artistInfo.ts) and gets their Spotify photo, and from their YouTube channel the wide banner and the
- * "about" text, plus the verified tick. Artists it isn't sure about are only offered, never filled. Only what's
+ * (src/lib/artistInfo.ts) and gets their Spotify photo and the verified tick (set by Studio when it is sure, not read
+ * from Spotify). Spotify only, no YouTube (the user's choice); Spotify's API has no "about" text. Artists it isn't sure about are only offered, never filled. Only what's
  * still empty is filled: nothing typed or picked in Studio is replaced, and every change can be undone.
  */
 
@@ -54,25 +54,8 @@ function markTried(id: string) {
   localStorage.setItem(TRIED_KEY, JSON.stringify({ ...triedAt(), [id]: Date.now() }))
 }
 
-/** What YouTube said last time (it is the only source of "about" texts: Spotify's API has none). */
-type YtState = 'ok' | 'off' | 'quota' | 'key'
-const YT_KEY = 'spotifree-artist-youtube'
-const ytState = () => localStorage.getItem(YT_KEY) as YtState | null
-/** Artists looked up while YouTube worked who have no "about" there: an "about" is optional, so they are left alone. */
-const NOBIO_KEY = 'spotifree-artist-nobio'
-function noBio(): Record<string, number> {
-  try {
-    return JSON.parse(localStorage.getItem(NOBIO_KEY) || '{}') as Record<string, number>
-  } catch {
-    return {}
-  }
-}
-
-/**
- * Still worth looking up: no photo, or no "about" while YouTube may have one. Artists with no "about" anywhere
- * (or while there's no YouTube key) are fine as they are.
- */
-export const incomplete = (a: DbArtist, yt = ytState(), none = noBio()) => !a.image_url || (!a.bio?.trim() && yt !== 'off' && !none[a.id])
+/** No photo yet: the only thing Spotify can give (its API has no "about" text, and YouTube isn't used). */
+export const incomplete = (a: DbArtist) => !a.image_url
 
 interface Undo {
   fields: ('image_url' | 'image_path' | 'banner_url' | 'banner_path' | 'bio' | 'verified')[]
@@ -89,7 +72,12 @@ interface Row {
   pic?: string | null
   cands?: Candidate[]
   undo?: Undo
+  /** Their Spotify page, when they have no "about" yet: Spotify's API doesn't give it, it can be copied by hand. */
+  spotify?: string
 }
+
+/** Their Spotify page, when the artist has no "about" yet. */
+const spotifyPage = (a: DbArtist, look: Lookup) => (!a.bio?.trim() && look.sure?.source === 'spotify' ? look.sure.url : undefined)
 
 /** Fills what this artist is missing from who they are (`look.sure`) on Spotify and YouTube. */
 async function fillArtist(a: DbArtist, look: Lookup) {
@@ -157,25 +145,13 @@ export function ArtistAutoFill({
   const [rows, setRows] = useState<Row[]>([])
   const [running, setRunning] = useState(false)
   const [setup, setSetup] = useState<string[] | null>(null)
-  /** The function on Supabase is the first version, which doesn't say why YouTube gave nothing. */
-  const [oldFn, setOldFn] = useState(false)
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== 'off')
   const stop = useRef(false)
   const latest = useRef(artists)
   latest.current = artists
   const started = useRef(false)
 
-  const [yt, setYt] = useState(ytState)
-  const todo = artists.filter((a) => incomplete(a, yt))
-  const withoutBio = artists.filter((a) => a.image_url && !a.bio?.trim()).length
-  /** Remembers what YouTube said (only when it was asked: the artist was recognised) and who has no "about". */
-  const noteYouTube = (a: DbArtist, look: Lookup, gotBio: boolean) => {
-    if (!look.sure || look.v === undefined) return
-    const st: YtState = look.youtubeIssue ?? 'ok'
-    localStorage.setItem(YT_KEY, st)
-    setYt(st)
-    if (st === 'ok' && !gotBio && !a.bio?.trim()) localStorage.setItem(NOBIO_KEY, JSON.stringify({ ...noBio(), [a.id]: Date.now() }))
-  }
+  const todo = artists.filter(incomplete)
   const update = (id: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
   const run = useCallback(
@@ -198,14 +174,12 @@ export function ArtistAutoFill({
           markTried(a.id)
           if (look.sure) {
             const r = await fillArtist(a, look)
-            noteYouTube(a, look, r.got.includes('Giới thiệu từ YouTube'))
             changed ||= r.got.length > 0
-            if (look.v === undefined && !look.youtube) setOldFn(true)
             update(
               a.id,
               r.got.length
-                ? { step: 'done', ...r }
-                : { step: 'none', pic: r.pic, msg: whyNothing({ photo: !a.image_url, about: !a.bio?.trim() }, look) },
+                ? { step: 'done', ...r, spotify: spotifyPage(a, look) }
+                : { step: 'none', pic: r.pic, msg: whyNothing(!a.image_url, look), spotify: spotifyPage(a, look) },
             )
           } else if (look.candidates.length) update(a.id, { step: 'pick', cands: look.candidates })
           else update(a.id, { step: 'none', msg: 'Không tìm thấy nghệ sĩ này' })
@@ -228,14 +202,14 @@ export function ArtistAutoFill({
   useEffect(() => {
     if (started.current || !auto || !artists.length) return
     const tried = triedAt()
-    const fresh = artists.filter((a) => incomplete(a, yt) && !(Date.now() - (tried[a.id] ?? 0) < AGAIN_AFTER))
+    const fresh = artists.filter((a) => incomplete(a) && !(Date.now() - (tried[a.id] ?? 0) < AGAIN_AFTER))
     if (!fresh.length) return
     const t = setTimeout(() => {
       started.current = true
       void run(fresh)
     }, 1200)
     return () => clearTimeout(t)
-  }, [auto, artists, run, yt])
+  }, [auto, artists, run])
 
   useEffect(() => () => void (stop.current = true), [])
 
@@ -247,12 +221,11 @@ export function ArtistAutoFill({
       const look = await lookupArtist(a.name, titlesOf(a.id), c.id)
       if (!look.sure) return update(row.id, { step: 'error', msg: 'Không lấy được thông tin nghệ sĩ này, thử lại sau.' })
       const r = await fillArtist(a, look)
-      noteYouTube(a, look, r.got.includes('Giới thiệu từ YouTube'))
       update(
         row.id,
         r.got.length
-          ? { step: 'done', ...r }
-          : { step: 'none', pic: r.pic, msg: whyNothing({ photo: !a.image_url, about: !a.bio?.trim() }, look) },
+          ? { step: 'done', ...r, spotify: spotifyPage(a, look) }
+          : { step: 'none', pic: r.pic, msg: whyNothing(!a.image_url, look), spotify: spotifyPage(a, look) },
       )
       if (r.got.length) await onSaved()
     } catch (err) {
@@ -284,9 +257,9 @@ export function ArtistAutoFill({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold tracking-[-0.01em]">Tự động hoàn thiện nghệ sĩ</h2>
           <p className="mt-0.5 text-sm leading-relaxed text-subdued">
-            Studio tìm từng nghệ sĩ qua chính bài hát của họ trên Spotify, nên không nhầm người trùng tên, rồi điền ảnh và dấu xác minh (có
-            khóa YouTube thì thêm ảnh bìa và giới thiệu từ kênh của họ). Chưa chắc là ai thì để bạn chọn. Chỉ điền chỗ còn trống, không thay
-            những gì bạn đã nhập.
+            Studio tìm từng nghệ sĩ qua chính bài hát của họ trên Spotify, nên không nhầm người trùng tên, rồi điền ảnh đại diện và dấu xác
+            minh. Spotify không cho lấy phần giới thiệu, muốn có thì bấm "Xem giới thiệu trên Spotify" và chép tay. Chưa chắc là ai thì để
+            bạn chọn. Chỉ điền chỗ còn trống, không thay những gì bạn đã nhập.
           </p>
         </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/[0.04] py-2 pr-2 pl-3.5 ring-1 ring-white/[0.08]">
@@ -343,15 +316,12 @@ export function ArtistAutoFill({
           <span className="min-w-[14rem] flex-1 text-sm">
             {todo.length ? (
               <>
-                <b>{todo.length} nghệ sĩ</b>{' '}
-                <span className="text-subdued">{yt === 'off' ? 'còn thiếu ảnh' : 'còn thiếu ảnh hoặc giới thiệu'}</span>
+                <b>{todo.length} nghệ sĩ</b> <span className="text-subdued">còn thiếu ảnh</span>
               </>
             ) : (
               <span className="flex items-center gap-2 text-subdued">
                 <Check size={16} className="text-accent" />
-                {withoutBio
-                  ? `Nghệ sĩ nào cũng đã có ảnh · ${withoutBio} nghệ sĩ chưa có giới thiệu (không bắt buộc)`
-                  : 'Nghệ sĩ nào cũng đã có ảnh và giới thiệu'}
+                Nghệ sĩ nào cũng đã có ảnh
               </span>
             )}
           </span>
@@ -367,8 +337,6 @@ export function ArtistAutoFill({
         </div>
       )}
 
-      {oldFn && <UpdateFunction />}
-      {!oldFn && (yt === 'off' || yt === 'key') && withoutBio > 0 && <YouTubeHint state={yt} />}
       {rows.length > 0 && (
         <ul className="mt-3 grid max-h-[30rem] gap-2 overflow-y-auto pr-1 lg:grid-cols-2">
           {rows.map((r) => (
@@ -423,6 +391,17 @@ export function ArtistAutoFill({
                 )}
                 {(r.step === 'none' || r.step === 'error') && (
                   <p className={`text-xs ${r.step === 'error' ? 'text-red-300' : 'text-subdued'}`}>{r.msg}</p>
+                )}
+                {r.spotify && (r.step === 'done' || r.step === 'none') && (
+                  <a
+                    href={r.spotify}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Spotify không cho lấy giới thiệu tự động: muốn có thì chép tay vào mục Sửa nghệ sĩ"
+                    className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-accent underline-offset-2 hover:underline"
+                  >
+                    Xem giới thiệu trên Spotify <ExternalLink size={11} />
+                  </a>
                 )}
                 {r.step === 'pick' && (
                   <>
@@ -497,8 +476,7 @@ function PhotoCheck({
     for (const [i, a] of list.entries()) {
       if (stop.current) break
       try {
-        // Spotify only: the photo check mustn't spend YouTube's daily quota.
-        const look = await lookupArtist(a.name, titlesOf(a.id), undefined, { youtube: false })
+        const look = await lookupArtist(a.name, titlesOf(a.id))
         // Only an artist Spotify is sure about (one of their songs is theirs there) is compared.
         const pic = look.sure?.source === 'spotify' ? look.sure.picture : null
         if (!pic) unknown++
@@ -681,90 +659,6 @@ function PhotoCheck({
   )
 }
 
-/**
- * How to get "about" texts: Spotify's API has none, so they come from the artist's own YouTube channel, which
- * needs a (free) YouTube key in Supabase. Optional: artists without one are fine.
- */
-function YouTubeHint({ state }: { state: 'off' | 'key' }) {
-  const link = 'font-semibold text-accent underline-offset-2 hover:underline'
-  return (
-    <div className="mt-3 rounded-2xl bg-white/[0.03] p-3.5 text-[13px] leading-relaxed ring-1 ring-white/[0.08]">
-      <p className="flex items-center gap-2 text-sm font-bold">
-        <KeyRound size={16} className="shrink-0 text-accent" />
-        {state === 'off' ? 'Muốn tự thêm giới thiệu cho nghệ sĩ? (không bắt buộc)' : 'Khóa YouTube không dùng được'}
-      </p>
-      <p className="mt-1 text-subdued">
-        Spotify không cho ứng dụng khác lấy phần giới thiệu nghệ sĩ, nên Studio lấy giới thiệu từ kênh YouTube chính thức của họ (kênh có
-        video bài hát của họ). Nghệ sĩ không có giới thiệu thì cứ để trống.{' '}
-        {state === 'off' ? 'Cần một khóa YouTube miễn phí:' : 'Kiểm tra lại khóa:'}
-      </p>
-      <ol className="mt-2 list-decimal space-y-1 pl-5">
-        <li>
-          Vào{' '}
-          <a
-            href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=spotifree-517101"
-            target="_blank"
-            rel="noreferrer"
-            className={link}
-          >
-            YouTube Data API v3 trong Google Cloud
-          </a>{' '}
-          → bấm <b>Enable</b> (Bật).
-        </li>
-        <li>
-          Vào{' '}
-          <a
-            href="https://console.cloud.google.com/apis/credentials?project=spotifree-517101"
-            target="_blank"
-            rel="noreferrer"
-            className={link}
-          >
-            Credentials
-          </a>{' '}
-          → <b>Create credentials → API key</b>, chép khóa.
-        </li>
-        <li>
-          Supabase → <b>Edge Functions → Secrets</b> → thêm tên <b>YOUTUBE_API_KEY</b>, dán khóa vào giá trị, lưu.
-        </li>
-        <li>
-          Quay lại đây bấm <b>Tìm lại</b> ở một nghệ sĩ. Google cho khoảng 50 nghệ sĩ mỗi ngày, miễn phí.
-        </li>
-      </ol>
-    </div>
-  )
-}
-
-/** The function on Supabase is the first version: paste the new one so Studio can say why YouTube gave nothing. */
-function UpdateFunction() {
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(functionCode)
-      toast('Đã sao chép mã hàm artist-info')
-    } catch {
-      toast('Không sao chép được, mở file trên GitHub để chép')
-    }
-  }
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-400/[0.07] p-3.5 text-sm ring-1 ring-amber-300/20">
-      <KeyRound size={17} className="shrink-0 text-accent" />
-      <span className="min-w-[14rem] flex-1 leading-relaxed">
-        <b>Hàm artist-info trên Supabase là bản cũ</b>{' '}
-        <span className="text-subdued">
-          nên không biết vì sao YouTube không trả ảnh bìa và giới thiệu. Bấm Sao chép, rồi vào Supabase → Edge Functions → artist-info →
-          Code, dán đè toàn bộ và bấm Deploy.
-        </span>
-      </span>
-      <button
-        type="button"
-        onClick={() => void copy()}
-        className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/15 transition hover:bg-white/10"
-      >
-        <Copy size={15} /> Sao chép mã hàm
-      </button>
-    </div>
-  )
-}
-
 /** What to do once: the keys and the Supabase function. */
 function SetupCard({ missing, onRetry }: { missing: string[]; onRetry: () => void }) {
   const notDeployed = missing.includes('artist-info')
@@ -780,11 +674,11 @@ function SetupCard({ missing, onRetry }: { missing: string[]; onRetry: () => voi
   return (
     <div className="mt-4 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.08]">
       <p className="flex items-center gap-2 text-sm font-bold">
-        <KeyRound size={16} className="text-accent" /> Cần bật một lần: Spotify (và YouTube nếu muốn)
+        <KeyRound size={16} className="text-accent" /> Cần bật một lần: Spotify
       </p>
       <p className="mt-1 text-xs leading-relaxed text-subdued">
         {notDeployed
-          ? 'Studio hỏi Spotify (và YouTube) qua hàm artist-info trên Supabase. Hàm này chưa có.'
+          ? 'Studio hỏi Spotify qua hàm artist-info trên Supabase. Hàm này chưa có.'
           : `Hàm artist-info đã chạy nhưng còn thiếu khóa: ${missing.join(', ')}.`}{' '}
         Khóa chỉ nằm trong Supabase, ứng dụng và người nghe không thấy được.
       </p>
@@ -798,20 +692,8 @@ function SetupCard({ missing, onRetry }: { missing: string[]; onRetry: () => voi
           ảnh đại diện, nhưng không có ảnh bìa và giới thiệu.
         </li>
         <li>
-          <b>YouTube (không bắt buộc, thêm ảnh bìa và giới thiệu):</b> vào{' '}
-          <a
-            href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=spotifree-517101"
-            target="_blank"
-            rel="noreferrer"
-            className={link}
-          >
-            Google Cloud (dự án spotifree-517101)
-          </a>{' '}
-          → Enable <b>YouTube Data API v3</b> → Credentials → Create credentials → <b>API key</b>.
-        </li>
-        <li>
-          <b>Supabase</b> → Edge Functions → Secrets: thêm <code>SPOTIFY_CLIENT_ID</code>, <code>SPOTIFY_CLIENT_SECRET</code> (và{' '}
-          <code>YOUTUBE_API_KEY</code> nếu có) với các giá trị vừa chép.
+          <b>Supabase</b> → Edge Functions → Secrets: thêm <code>SPOTIFY_CLIENT_ID</code>, <code>SPOTIFY_CLIENT_SECRET</code> với các giá
+          trị vừa chép.
         </li>
         <li>
           <b>Supabase</b> → Edge Functions → Deploy a new function → Via Editor → đặt tên <code>artist-info</code>, dán mã hàm → Deploy.

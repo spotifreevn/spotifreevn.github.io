@@ -20,7 +20,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { BarChart3, FileSearch, Timer } from 'lucide-react'
+import { BarChart3, ExternalLink, FileSearch, Timer } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmHost, confirmDialog } from '../components/ConfirmDialog'
@@ -1012,7 +1012,7 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
             hint="Ảnh ngang, rộng ít nhất 1500px. Tên nghệ sĩ hiện đè lên phía dưới bên trái."
             onPick={setBanner}
           />
-          <BioInput value={bio} onChange={setBio} />
+          <BioInput value={bio} onChange={setBio} artist={name} />
           <VerifiedToggle checked={verified} onChange={setVerified} />
         </Section>
         <SubmitBar status={status} label={existing ? 'Cập nhật nghệ sĩ' : 'Thêm nghệ sĩ'} />
@@ -1833,7 +1833,7 @@ function EditArtist({
               : undefined
           }
         />
-        <BioInput value={bio} onChange={setBio} />
+        <BioInput value={bio} onChange={setBio} artist={name} />
         <VerifiedToggle checked={verified} onChange={setVerified} />
         <ModalActions status={status} onClose={onClose} />
       </form>
@@ -2538,9 +2538,22 @@ function ReleaseTypeSelect({ value, onChange }: { value: ReleaseType; onChange: 
   )
 }
 
-function BioInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function BioInput({ value, onChange, artist }: { value: string; onChange: (v: string) => void; artist: string }) {
+  // Spotify's API gives no "about" text: their Spotify page is a click away, to copy it by hand.
+  const spotify = artist.trim() ? `https://open.spotify.com/search/${encodeURIComponent(artist.trim())}/artists` : ''
   return (
     <Field label="Giới thiệu" hint={`Hiện ở mục Giới thiệu trên trang nghệ sĩ. Xuống dòng để tách đoạn. ${value.length}/3000`}>
+      {spotify && (
+        <a
+          href={spotify}
+          target="_blank"
+          rel="noreferrer"
+          title="Spotify không cho lấy giới thiệu tự động: mở trang nghệ sĩ trên Spotify rồi chép tay vào đây"
+          className="-mt-1 mb-1.5 inline-flex items-center gap-1 text-xs font-semibold text-accent underline-offset-2 hover:underline"
+        >
+          Xem giới thiệu của {artist.trim()} trên Spotify <ExternalLink size={11} />
+        </a>
+      )}
       <textarea
         value={value}
         maxLength={3000}

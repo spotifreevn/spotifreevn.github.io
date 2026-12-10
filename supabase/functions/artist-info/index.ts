@@ -313,6 +313,8 @@ export async function handle(req: Request): Promise<Response> {
 
   try {
     const none = { sure: null, candidates: [], youtube: null }
+    if (!withSpotify && !askYouTube) return json({ error: 'missing_keys', missing: SPOTIFY_KEYS })
+    if (!askYouTube && picked?.startsWith('UC')) return answer(none)
     if (!withSpotify || picked?.startsWith('UC')) {
       return answer(withYouTube ? ((await viaYouTube(() => byYouTube(name, titles, picked))) ?? none) : none)
     }
@@ -325,7 +327,7 @@ export async function handle(req: Request): Promise<Response> {
       } else ({ sure, candidates } = await findOnSpotify(name, titles))
     } catch (err) {
       if ((err as Error)?.message !== 'spotify_forbidden') throw err
-      if (!withYouTube) return json({ error: 'spotify_premium' }, 502)
+      if (!askYouTube) return json({ error: 'spotify_premium' }, 502)
       return answer((await viaYouTube(() => byYouTube(name, titles, null))) ?? none)
     }
     // YouTube only for who it is: the artist found, or the one picked.

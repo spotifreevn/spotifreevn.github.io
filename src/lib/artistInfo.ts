@@ -4,11 +4,8 @@ import { supabase } from './supabase'
 /**
  * Studio → Nghệ sĩ: who an artist is and what they look like, from Spotify and YouTube's official APIs,
  * through the Supabase function supabase/functions/artist-info (it holds the keys; Studio admins only).
- * Information only, never music:
- * - Spotify (when set up; it asks for Premium): the artist, recognised by one of their songs on Spotifree
- *   (featured artists too), and their photo.
- * - YouTube: their channel (only when a video of their song is on it): wide banner and "about" text, and
- *   without Spotify, who they are and their photo too.
+ * Information only, never music. Studio asks Spotify only (the user chose no YouTube): the artist, recognised by
+ * one of their songs on Spotifree (featured artists too), and their photo. Spotify's API has no "about" text.
  */
 
 export interface Candidate {
@@ -53,17 +50,9 @@ export class NotReady extends Error {
   }
 }
 
-/**
- * Looks the artist up. `spotifyId`: the candidate picked by hand. `youtube: false`: Spotify only (YouTube
- * gives about 50 artists a day, so it is kept for what only it has: banners and "about" texts).
- */
-export async function lookupArtist(
-  name: string,
-  titles: string[] = [],
-  spotifyId?: string,
-  opts: { youtube?: boolean } = {},
-): Promise<Lookup> {
-  const { data, error } = await supabase!.functions.invoke('artist-info', { body: { name, titles, spotifyId, youtube: opts.youtube } })
+/** Looks the artist up on Spotify only (the user's choice: no YouTube). `spotifyId`: the candidate picked by hand. */
+export async function lookupArtist(name: string, titles: string[] = [], spotifyId?: string): Promise<Lookup> {
+  const { data, error } = await supabase!.functions.invoke('artist-info', { body: { name, titles, spotifyId, youtube: false } })
   if (error) {
     const context = (error as { context?: unknown }).context
     if (!navigator.onLine) throw new Error('Không có mạng.')
@@ -88,26 +77,9 @@ export async function lookupArtist(
   }
 }
 
-/** Why nothing new could be filled for this artist (what's still missing and why), in Vietnamese. */
-export function whyNothing(missing: { photo: boolean; about: boolean }, look: Lookup): string {
-  const why: string[] = []
-  if (missing.photo && !look.sure?.picture && !look.youtube?.picture) why.push('Spotify chưa có ảnh của nghệ sĩ này')
-  if (missing.about) {
-    const yt =
-      look.youtubeIssue === 'quota'
-        ? 'YouTube đã hết lượt tìm hôm nay (Google cho khoảng 50 nghệ sĩ mỗi ngày), thử lại sau khoảng 15 giờ chiều'
-        : look.youtubeIssue === 'key'
-          ? 'khóa YouTube không dùng được (sai khóa, hoặc chưa bật YouTube Data API v3 trong Google Cloud)'
-          : look.youtubeIssue === 'off'
-            ? 'cần khóa YouTube để lấy giới thiệu từ kênh của họ (không bắt buộc)'
-            : look.v === undefined
-              ? 'YouTube không trả kết quả (cập nhật hàm artist-info để biết lý do)'
-              : !look.youtube
-                ? 'không thấy kênh YouTube nào có video bài hát của họ'
-                : 'kênh YouTube của họ không có phần giới thiệu'
-    why.push(`Chưa có giới thiệu: ${yt}`)
-  }
-  return why.length ? `Đã nhận ra. ${why.join('. ')}.` : 'Đã nhận ra, không có gì mới để điền'
+/** Why nothing new could be filled for this artist, in Vietnamese. */
+export function whyNothing(missingPhoto: boolean, look: Lookup): string {
+  return missingPhoto && !look.sure?.picture ? 'Đã nhận ra. Spotify chưa có ảnh của nghệ sĩ này.' : 'Đã nhận ra, không có gì mới để điền'
 }
 
 /** A picture from the web as a file to upload, or null when it can't be had. */
