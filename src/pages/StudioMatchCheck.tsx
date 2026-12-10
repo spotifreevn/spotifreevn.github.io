@@ -46,6 +46,8 @@ const KINDS = ['Album', 'EP', 'Đĩa đơn']
 
 const SOURCE = { apple: 'Apple Music', spotify: 'Spotify', both: 'Apple Music + Spotify' } as const
 const hasFeat = (s: string) => /[([](feat|ft|with|với)(\.|\s)/i.test(s)
+/** A title as written (spaces and Unicode forms aside). */
+const same = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim()
 
 /** Only the row as it was read: a value someone changed since is left alone. */
 function sameAs<T extends { eq: (c: string, v: unknown) => T; is: (c: string, v: null) => T }>(q: T, fields: Record<string, unknown>) {
@@ -111,8 +113,15 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
         const albumFix: AlbumFix[] = []
         let note: string | undefined
         if (ref) {
-          if (bare(ref.title) !== bare(s.title)) {
-            const title = hasFeat(s.title) ? ref.title : ref.title.replace(/\s*[([](feat|ft|with|với)(\.|\s)[^)\]]*[)\]]/gi, '').trim()
+          // On Spotify: its title word for word, "(feat. …)" included or left out as it has it (Apple Music writes
+          // "feat." for guests Spotify credits as main artists, like Sẽ-Sẽ Mãi). Apple Music alone: guests aside.
+          const onSpotify = ref.source === 'spotify' || ref.source === 'both'
+          if (onSpotify ? same(ref.title) !== same(s.title) : bare(ref.title) !== bare(s.title)) {
+            const title = onSpotify
+              ? ref.title.replace(/\s+/g, ' ').trim()
+              : hasFeat(s.title)
+                ? ref.title
+                : ref.title.replace(/\s*[([](feat|ft|with|với)(\.|\s)[^)\]]*[)\]]/gi, '').trim()
             diffs.push(['Tên bài', s.title, title, sure])
             if (sure) fix.title = title
           }
