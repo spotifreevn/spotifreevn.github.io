@@ -18,7 +18,8 @@ import { VN_GENRES } from '../data/catalog'
 import { readId3 } from '../lib/id3'
 import { findLyrics, SAME_LENGTH } from '../lib/lyricsLookup'
 import { featNames, splitFeat, splitNames, withFeat } from '../lib/names'
-import { certainty, fetchArtwork, fold, genreFrom, identify, type Found } from '../lib/songMatch'
+import { certainty, fetchArtwork, fold, genreFrom, identify, spotifyState, type Found } from '../lib/songMatch'
+import { UpdateFunction } from './StudioArtists'
 import { audioDuration, ensureArtist, ensureReleaseOwner, uploadFile } from '../lib/studio'
 import { supabase, type DbAlbum, type DbArtist, type DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
@@ -168,6 +169,8 @@ export function BulkImport({
   const [all, setAll] = useState({ artists: '', album: '', year: '', genre: '' })
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== 'off')
   const [countdown, setCountdown] = useState<{ keys: string[]; left: number } | null>(null)
+  /** Whether songs are also checked on Spotify ('old': the artist-info function has to be pasted again). */
+  const [spotify, setSpotify] = useState(spotifyState)
   const picker = useRef<HTMLInputElement>(null)
   const rowsRef = useRef(rows)
   const pumping = useRef(false)
@@ -300,10 +303,17 @@ export function BulkImport({
             firmArtist: splitArtists(row.artists).some((n) => !!knownAs(n)),
           })
           const look = certainty(found)
+          setSpotify(spotifyState)
           update(row.key, { look, found, picked: -1 })
           const now = rowsRef.current.find((r) => r.key === row.key)
           if (look !== 'none' && now && !now.touched) {
             await fillFrom(row.key, found[0], 0)
+            // Found on Spotify only (it has no genres for songs): the genre of this artist's songs on Spotifree.
+            const filled = rowsRef.current.find((r) => r.key === row.key)
+            if (filled && !filled.genre) {
+              const genre = artistGenre(filled.artists)
+              if (genre) update(row.key, { genre })
+            }
             if (look === 'sure') sureKeys.push(row.key)
           } else if (look === 'none' && now && !now.touched && !now.genre) {
             // Nowhere to be found (an unreleased song…): the genre of this artist's songs on Spotifree.
@@ -636,6 +646,7 @@ export function BulkImport({
         </span>
       </button>
 
+      {spotify === 'old' && <UpdateFunction />}
       {looking > 0 && (
         <div className="mt-4 rounded-2xl bg-accent/[0.07] p-3.5 ring-1 ring-accent/20" role="status">
           <div className="flex items-center gap-2.5 text-sm">
@@ -800,6 +811,9 @@ function GenrePick({ value, onChange }: { value: string; onChange: (v: string) =
   )
 }
 
+/** Where a song was found. */
+const SOURCE = { apple: 'Apple Music', spotify: 'Spotify', both: 'Apple Music + Spotify' } as const
+
 const thumb = (url: string) => url.replace(/\/1000x1000bb\.jpg$/, '/120x120bb.jpg')
 
 function LookBadge({
@@ -831,17 +845,18 @@ function LookBadge({
       {r.look === 'sure' && best && (
         <span className={`${pill} bg-jade/15 text-jade`}>
           <Sparkles size={12} /> Đã nhận diện • {pct}
+          {best.source && ` • ${SOURCE[best.source]}`}
         </span>
       )}
       {r.look === 'likely' && (
         <span className={`${pill} bg-amber-400/15 text-amber-300`}>
-          <TriangleAlert size={12} /> {best ? `Cần xem lại • ${pct}` : 'Cần xem lại'}
+          <TriangleAlert size={12} /> {best ? `Cần xem lại • ${pct}${best.source ? ` • ${SOURCE[best.source]}` : ''}` : 'Cần xem lại'}
         </span>
       )}
       {r.look === 'sure' && !best && <span className={`${pill} bg-white/[0.06] text-subdued`}>Bạn đã tự điền</span>}
       {r.look === 'none' && (
         <span className={`${pill} bg-white/[0.06] text-subdued`}>
-          Không có trên Apple Music • đã điền theo tên file, xem lại rồi bấm Thêm
+          Không có trên Apple Music{spotifyState === 'ok' ? ' và Spotify' : ''} • đã điền theo tên file, xem lại rồi bấm Thêm
         </span>
       )}
       {r.look === 'error' && <span className={`${pill} bg-red-500/15 text-red-300`}>Không tra được (mạng)</span>}
@@ -1016,6 +1031,7 @@ function RowCard({
                         {f.artists.join(', ')} • {f.album || 'Đĩa đơn'}
                         {f.year && ` • ${f.year}`}
                         {f.duration && ` • ${Math.floor(f.duration / 60)}:${String(f.duration % 60).padStart(2, '0')}`}
+                        {f.source && ` • ${SOURCE[f.source]}`}
                       </span>
                     </span>
                     <span className="shrink-0 text-xs font-bold text-subdued tabular-nums">{Math.round(f.score * 100)}%</span>

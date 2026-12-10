@@ -5,8 +5,13 @@
  * for the details only: the name with its proper accents, the artists, the album, the year, the
  * genre, the track number and the cover. Never the music.
  *
+ * Spotify's details of the song (through Studio's artist-info function, details only too) are checked against
+ * Apple Music's: a song both list alike is surer, and one only Spotify has is still found.
+ *
  * Each result gets a score: how well its name, its artists and its length fit the file.
  */
+
+import { supabase } from './supabase'
 
 const API = 'https://itunes.apple.com/search'
 
@@ -45,6 +50,8 @@ export interface Found {
   /** 0–1: how sure this is the same song. */
   score: number
   url: string
+  /** Where it was found: Apple Music, Spotify, or both alike. */
+  source?: 'apple' | 'spotify' | 'both'
 }
 
 interface Entry {
@@ -59,6 +66,7 @@ interface Entry {
   trackTimeMillis?: number
   artworkUrl100?: string
   trackViewUrl?: string
+  fromSpotify?: boolean
 }
 
 /** What we know about the file. */
@@ -181,6 +189,8 @@ function score(e: Entry, c: Clues): { s: number; title: number; named: boolean }
   let s = Math.max(0, Math.min(1, 0.5 * title + 0.3 * artist + 0.2 * length - 0.3 * extra - accentMiss))
   // Same name, another singer ("Cảm Ơn" by RIO for "Cảm Ơn - MCK"): another song, never filled in by itself.
   if (knownArtist && !named) s = Math.min(s, 0.55)
+  // Far longer or shorter than the file (a remix, a live take, a short edit under the same name): never sure by itself.
+  if (length === 0) s = Math.min(s, 0.75)
   return { s, title, named }
 }
 
@@ -201,7 +211,86 @@ function toFound(e: Entry, s: number): Found {
     artwork: (e.artworkUrl100 ?? '').replace(/\/\d+x\d+bb\.(jpg|png)$/, '/1000x1000bb.jpg'),
     score: Math.round(s * 100) / 100,
     url: e.trackViewUrl ?? '',
+    source: e.fromSpotify ? 'spotify' : 'apple',
   }
+}
+
+interface SpotifyTrack {
+  name: string
+  artists: string[]
+  album: string
+  albumType: string
+  albumTracks: number
+  albumArtists: string[]
+  release: string
+  track: number | null
+  ms: number | null
+  cover: string | null
+  url: string
+}
+
+/**
+ * Whether Spotify can be asked: 'old' when the artist-info function on Supabase predates song lookups (it has to be
+ * pasted again), 'off' without Spotify keys (or not an admin). Apple Music alone is used then.
+ */
+export let spotifyState: 'unknown' | 'ok' | 'old' | 'off' = 'unknown'
+const spotifyAsked = new Map<string, Promise<Entry[]>>()
+
+/** A Spotify song as an Apple Music entry, to be scored alike. Spotify calls an EP a single of 4 songs or more. */
+const fromSpotify = (t: SpotifyTrack): Entry => {
+  const type = t.albumType === 'single' ? (t.albumTracks >= 4 ? 'EP' : 'Single') : 'Album'
+  return {
+    kind: 'song',
+    trackName: t.name,
+    artistName: t.artists.join(', '),
+    collectionName: type === 'Album' ? t.album : `${t.album} - ${type}`,
+    collectionArtistName: t.albumArtists.join(', '),
+    releaseDate: t.release,
+    primaryGenreName: '',
+    trackNumber: t.track ?? undefined,
+    trackTimeMillis: t.ms ?? undefined,
+    artworkUrl100: t.cover ?? undefined,
+    trackViewUrl: t.url,
+    fromSpotify: true,
+  }
+}
+
+/** The songs Spotify finds for these searches (one call for all of them); none when it can't be asked. */
+function spotifySongs(terms: string[]): Promise<Entry[]> {
+  if (!supabase || spotifyState === 'old' || spotifyState === 'off' || !terms.length) return Promise.resolve([])
+  const key = terms.map(fold).join('|')
+  const cached = spotifyAsked.get(key)
+  if (cached) return cached
+  const run = (async () => {
+    const { data, error } = await supabase!.functions.invoke('artist-info', { body: { find: 'track', q: terms } })
+    if (error) {
+      const status = ((error as { context?: unknown }).context as Response | undefined)?.status
+      // 400: a function from before song lookups (it wants an artist's name). 403/404/502: no admin, no function, no keys.
+      if (status === 400) spotifyState = 'old'
+      else if (status === 403 || status === 404 || status === 502) spotifyState = 'off'
+      return []
+    }
+    if (data?.error) {
+      spotifyState = 'off'
+      return []
+    }
+    if (!Array.isArray(data?.tracks) || (data.v ?? 0) < 4) {
+      spotifyState = 'old'
+      return []
+    }
+    spotifyState = 'ok'
+    return (data.tracks as SpotifyTrack[]).filter((t) => t.name).map(fromSpotify)
+  })().catch(() => [] as Entry[])
+  spotifyAsked.set(key, run)
+  return run
+}
+
+/** The same recording on both: same name (guests aside), a shared artist, lengths within a few seconds. */
+function sameSong(a: Found, b: Found) {
+  if (bare(a.title) !== bare(b.title)) return false
+  const theirs = new Set(b.artists.map(fold))
+  if (!a.artists.some((x) => theirs.has(fold(x)))) return false
+  return !a.duration || !b.duration || Math.abs(a.duration - b.duration) <= 4
 }
 
 /** Best matches first (at most 4); empty when nothing fits at all. */
@@ -214,15 +303,18 @@ export async function identify(c: Clues): Promise<Found[]> {
     c.title,
   ].filter((t, i, all) => t.trim().length > 1 && all.findIndex((x) => fold(x) === fold(t)) === i)
 
+  // Spotify, asked once for all the searches while Apple Music is looked through.
+  const spotify = spotifySongs(terms.slice(0, 3))
+
   const seen = new Map<string, Found>()
-  const add = (list: Entry[]) => {
+  const add = (list: Entry[], into = seen) => {
     for (const e of list) {
       const key = `${fold(e.trackName)}|${fold(e.artistName)}|${fold(e.collectionName ?? '')}`
-      if (seen.has(key)) continue
+      if (into.has(key)) continue
       const m = score(e, c)
       // Not this song: another title by the same singer, or (when the singer is sure) someone else's.
       if (m.title < 0.5 || (c.firmArtist && !m.named)) continue
-      seen.set(key, toFound(e, m.s))
+      into.set(key, toFound(e, m.s))
     }
   }
   // First the singer's whole list (shared by every file of theirs), then the song itself.
@@ -232,7 +324,26 @@ export async function identify(c: Clues): Promise<Found[]> {
     // Sure enough already: no need to ask again.
     if ([...seen.values()].some((f) => f.score >= SURE)) break
   }
-  return [...seen.values()]
+  const apple = [...seen.values()]
+  const fromSp = new Map<string, Found>()
+  add(await spotify, fromSp)
+  // A song Spotify and Apple Music both list alike: Spotify's details (as on its pages), Apple Music's genre (Spotify
+  // has none for songs), and surer. Either one alone counts as before.
+  const both = new Set<Found>()
+  const merged = [...fromSp.values()].map((sp) => {
+    const twins = apple.filter((a) => sameSong(sp, a))
+    if (!twins.length) return sp
+    twins.forEach((a) => both.add(a))
+    const best = twins.reduce((x, y) => (y.score > x.score ? y : x))
+    return {
+      ...sp,
+      genre: best.genre,
+      artwork: sp.artwork || best.artwork,
+      score: Math.round(Math.min(1, Math.max(sp.score, best.score) + 0.1) * 100) / 100,
+      source: 'both' as const,
+    }
+  })
+  return [...merged, ...apple.filter((a) => !both.has(a))]
     .filter((f) => f.score >= 0.35)
     .sort((a, b) => b.score - a.score || (a.album ? 0 : 1) - (b.album ? 0 : 1))
     .slice(0, 4)

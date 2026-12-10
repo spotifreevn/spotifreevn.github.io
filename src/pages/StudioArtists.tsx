@@ -66,7 +66,7 @@ const ytState = () => localStorage.getItem(YT_KEY) as YtState | null
  */
 const NOBIO_KEY = 'spotifree-artist-nobio-3'
 /** The artist-info version this Studio needs: older ones are asked to be updated. */
-const FN_VERSION = 3
+const FN_VERSION = 4
 function noBio(): Record<string, number> {
   try {
     return JSON.parse(localStorage.getItem(NOBIO_KEY) || '{}') as Record<string, number>
@@ -1003,8 +1003,11 @@ function YouTubeHint({ state, onRetry, busy }: { state: 'off' | 'key'; onRetry: 
   )
 }
 
-/** The function on Supabase is older than this Studio: paste the new one (it finds featured artists' channels). */
-function UpdateFunction() {
+/**
+ * The function on Supabase is older than this Studio: paste the new one (it finds featured artists' channels, and
+ * looks songs up on Spotify for Nhập hàng loạt).
+ */
+export function UpdateFunction() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(functionCode)
@@ -1019,8 +1022,8 @@ function UpdateFunction() {
       <span className="min-w-[14rem] flex-1 leading-relaxed">
         <b>Hàm artist-info trên Supabase là bản cũ</b>{' '}
         <span className="text-subdued">
-          nên chưa tìm được kênh YouTube của nghệ sĩ chỉ góp giọng (feat.) để lấy giới thiệu. Bấm Sao chép, rồi vào Supabase → Edge
-          Functions → artist-info → Code, dán đè toàn bộ và bấm Deploy. Lần mở Studio sau sẽ tự tìm lại.
+          nên chưa đối chiếu bài hát với Spotify khi nhập hàng loạt, và chưa tìm được kênh YouTube của nghệ sĩ chỉ góp giọng (feat.). Bấm
+          Sao chép, rồi vào Supabase → Edge Functions → artist-info → Code, dán đè toàn bộ và bấm Deploy. Lần mở Studio sau sẽ tự tìm lại.
         </span>
       </span>
       <button

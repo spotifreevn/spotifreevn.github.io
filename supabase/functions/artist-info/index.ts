@@ -18,7 +18,8 @@
 //   name: picture, wide banner, and its description as the "about".
 // - youtubeIssue: why nothing came from YouTube ('off' no key, 'quota' today's quota used up, 'key' wrong key or
 //   YouTube Data API v3 not enabled). Each artist costs 100 to 300 of the 10 000 daily units (one to three searches).
-// - v: this file's version (3), for Studio to ask for the update when Supabase still has an older one.
+// - v: this file's version (VERSION), for Studio to ask for the update when Supabase still has an older one.
+// Also { find: "track", q }: a song's details on Spotify, for Studio → Nhập hàng loạt to check against Apple Music.
 // Information only: no music is fetched.
 
 const CORS = {
@@ -29,6 +30,8 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
+/** This file's version, for Studio to ask for the update when Supabase still has an older one. */
+const VERSION = 4
 const env = (k: string) => Deno.env.get(k) ?? ''
 const enc = encodeURIComponent
 const fold = (s: string) =>
@@ -111,6 +114,22 @@ const toArtist = (a: any): Artist => ({
   fans: a.followers?.total ?? 0,
   genres: a.genres ?? [],
   url: a.external_urls?.spotify ?? `https://open.spotify.com/artist/${a.id}`,
+})
+
+/** A song as Spotify lists it (details only). */
+const toTrack = (t: any) => ({
+  name: String(t.name ?? ''),
+  artists: ((t.artists ?? []) as any[]).map((a) => String(a.name ?? '')).filter(Boolean),
+  album: String(t.album?.name ?? ''),
+  /** 'album' | 'single' | 'compilation' (Spotify calls an EP a single with 4–6 songs). */
+  albumType: String(t.album?.album_type ?? ''),
+  albumTracks: Number(t.album?.total_tracks) || 0,
+  albumArtists: ((t.album?.artists ?? []) as any[]).map((a) => String(a.name ?? '')).filter(Boolean),
+  release: String(t.album?.release_date ?? ''),
+  track: Number(t.track_number) || null,
+  ms: Number(t.duration_ms) || null,
+  cover: (t.album?.images?.[0]?.url as string | undefined) ?? null,
+  url: String(t.external_urls?.spotify ?? ''),
 })
 
 async function findOnSpotify(name: string, titles: string[]) {
@@ -343,8 +362,37 @@ export async function handle(req: Request): Promise<Response> {
       return null
     }
   }
-  const answer = (a: object) => json({ ...a, youtubeIssue, v: 3 })
+  const answer = (a: object) => json({ ...a, youtubeIssue, v: VERSION })
   const picked = typeof body?.spotifyId === 'string' && /^([A-Za-z0-9]{22}|UC[\w-]{22})$/.test(body.spotifyId) ? body.spotifyId : null
+
+  // Studio → Nhập hàng loạt: { find: 'track', q: [up to 3 searches] } → Spotify's details of the songs found
+  // (name, artists, album, release, track number, length, cover), for Studio to check against Apple Music.
+  if (body?.find === 'track') {
+    if (!withSpotify) return json({ error: 'missing_keys', missing: SPOTIFY_KEYS })
+    const qs: string[] = (Array.isArray(body.q) ? body.q : [body.q])
+      .map((q: unknown) =>
+        String(q ?? '')
+          .trim()
+          .slice(0, 200),
+      )
+      .filter(Boolean)
+      .slice(0, 3)
+    try {
+      const found = new Map<string, unknown>()
+      for (const q of qs) {
+        const res = await spotify(`search?type=track&market=VN&limit=10&q=${enc(q)}`)
+        for (const t of (res?.tracks?.items ?? []) as any[]) if (t?.id && !found.has(t.id)) found.set(t.id, toTrack(t))
+      }
+      return json({ tracks: [...found.values()], v: VERSION })
+    } catch (err) {
+      const msg = String((err as Error)?.message ?? err)
+      return json(
+        { error: msg === 'spotify_forbidden' ? 'spotify_premium' : msg.startsWith('spotify_login') ? 'spotify_keys' : 'failed' },
+        502,
+      )
+    }
+  }
+
   if (!name) return json({ error: 'no_name' }, 400)
 
   try {
