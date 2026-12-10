@@ -1028,7 +1028,7 @@ function RowCard({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold">{f.title}</span>
                       <span className="block truncate text-xs text-subdued">
-                        {f.artists.join(', ')} • {f.album || 'Đĩa đơn'}
+                        {f.artists.join(', ')} • {f.album ? `${f.albumType ?? 'Album'} ${f.album}` : 'Đĩa đơn'}
                         {f.year && ` • ${f.year}`}
                         {f.duration && ` • ${Math.floor(f.duration / 60)}:${String(f.duration % 60).padStart(2, '0')}`}
                         {f.source && ` • ${SOURCE[f.source]}`}

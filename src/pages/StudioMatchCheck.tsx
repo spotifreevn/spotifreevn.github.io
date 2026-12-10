@@ -29,13 +29,18 @@ interface Result {
   /** What "Sửa cho giống" writes, and what's saved now. */
   fix?: Partial<SongFields>
   was: SongFields
-  /** The album's year as found, when it's another. */
-  albumYear?: { id: string; title: string; from: number | null; to: number }
+  /** The release it's on, when its year or its kind (album, EP, single) is another there. */
+  albumFix?: AlbumFix[]
+  /** Every release the song is on, on Spotify / Apple Music ("Đĩa đơn · 2022", "Album Gieo · 2022"). */
+  releases: string[]
 }
+type AlbumFix = { id: string; title: string; field: 'year' | 'type'; from: string | number | null; to: string | number }
 interface Done {
   songs: { id: string; was: Partial<SongFields>; now: Partial<SongFields> }[]
-  albums: { id: string; was: number | null; now: number }[]
+  albums: { id: string; field: 'year' | 'type'; was: string | number | null; now: string | number }[]
 }
+const kindOf = (f: Found) => f.albumType ?? 'Đĩa đơn'
+const KINDS = ['Album', 'EP', 'Đĩa đơn']
 
 const SOURCE = { apple: 'Apple Music', spotify: 'Spotify', both: 'Apple Music + Spotify' } as const
 const hasFeat = (s: string) => /[([](feat|ft|with|với)(\.|\s)/i.test(s)
@@ -66,27 +71,42 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
       if (stop.current) break
       const artists = s.performers.split(/\s*,\s*/).filter(Boolean)
       const album = s.album_id ? albumOf.get(s.album_id) : undefined
-      // A single is saved as a release of its own ("Đĩa đơn") or as no album at all.
-      const savedAlbum = album && album.type !== 'Đĩa đơn' ? album.title : ''
+      // What it's saved as: an album, an EP or a single (a release of its own, or no release at all).
+      const savedKind = !album ? 'Đĩa đơn' : KINDS.includes(album.type ?? '') ? album.type! : 'Album'
+      const savedAlbum = album && savedKind !== 'Đĩa đơn' ? album.title : ''
       const was: SongFields = { title: s.title, year: s.year, track_number: s.track_number }
       let r: Result
       try {
-        const found = await identify({
-          title: s.title,
-          artists: artists.slice(0, 1),
-          text: `${artists[0] ?? ''} - ${s.title}`,
-          duration: s.duration,
-          firmArtist: true,
-        })
+        // Every release the song is on (its single, the album, an EP), not only the best one.
+        const found = await identify(
+          {
+            title: s.title,
+            artists: artists.slice(0, 1),
+            text: `${artists[0] ?? ''} - ${s.title}`,
+            duration: s.duration,
+            firmArtist: true,
+          },
+          0,
+        )
         const look = certainty(found)
         const best = found[0]
-        // The song on the release it's saved on (Spotify and Apple Music list its single and its album apart).
-        const ref = found.find((f) => fold(f.album) === fold(savedAlbum) && bare(f.title) === bare(s.title)) ?? best
-        const onRelease = !!ref && fold(ref.album) === fold(savedAlbum)
+        const ours = new Set(artists.map(fold))
+        const sameSong = (f: Found) => bare(f.title) === bare(best?.title ?? s.title) && f.artists.some((a) => ours.has(fold(a)))
+        const copies = found.filter(sameSong)
+        const releases = [...new Set(copies.map((f) => `${kindOf(f)}${f.album ? ` ${f.album}` : ''}${f.year ? ` · ${f.year}` : ''}`))]
+        // The song on the release it's saved on: the same album or EP by name, or its single for a single (a single is
+        // often saved under its own name, or with the album's name as both Spotify and Apple Music also list it).
+        const onThis = (f: Found) =>
+          bare(f.title) === bare(s.title) &&
+          (f.album
+            ? !!album && fold(f.album) === fold(album.title)
+            : savedKind === 'Đĩa đơn' || (!!album && bare(album.title) === bare(s.title)))
+        const ref = found.find(onThis) ?? best
+        const onRelease = !!ref && onThis(ref)
         const sure = look === 'sure' && !!ref && ref.score >= SURE
         const diffs: Result['diffs'] = []
         const fix: Partial<SongFields> = {}
-        let albumYear: Result['albumYear']
+        const albumFix: AlbumFix[] = []
         if (ref) {
           if (bare(ref.title) !== bare(s.title)) {
             const title = hasFeat(s.title) ? ref.title : ref.title.replace(/\s*[([](feat|ft|with|với)(\.|\s)[^)\]]*[)\]]/gi, '').trim()
@@ -95,7 +115,18 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
           }
           const theirs = new Set(ref.artists.map(fold))
           if (!artists.some((a) => theirs.has(fold(a)))) diffs.push(['Nghệ sĩ', s.performers, ref.artists.join(', '), false])
-          if (!onRelease) diffs.push(['Album', savedAlbum || 'Đĩa đơn', ref.album || 'Đĩa đơn', false])
+          if (!onRelease)
+            diffs.push([
+              'Bản phát hành',
+              savedAlbum ? `${savedKind} ${savedAlbum}` : 'Đĩa đơn',
+              `${releases.join(', ') || 'bản khác'}${savedKind === 'Đĩa đơn' ? ' (không có bản đĩa đơn)' : ''}`,
+              false,
+            ])
+          // An EP saved as an album, a single saved as an album…: the release's kind as Spotify / Apple Music have it.
+          if (onRelease && album && kindOf(ref) !== savedKind) {
+            diffs.push(['Loại', `${savedKind} ${album.title}`, kindOf(ref), sure])
+            if (sure) albumFix.push({ id: album.id, title: album.title, field: 'type', from: album.type ?? null, to: kindOf(ref) })
+          }
           if (onRelease && ref.track && s.track_number !== ref.track) {
             diffs.push(['Số thứ tự', s.track_number ? String(s.track_number) : 'chưa có', String(ref.track), sure])
             if (sure) fix.track_number = ref.track
@@ -105,8 +136,8 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
             diffs.push(['Năm', s.year ? String(s.year) : 'chưa có', ref.year, sure])
             if (sure) fix.year = Number(ref.year)
           }
-          if (sure && onRelease && album && album.type !== 'Đĩa đơn' && ref.year && String(album.year ?? '') !== ref.year)
-            albumYear = { id: album.id, title: album.title, from: album.year, to: Number(ref.year) }
+          if (sure && onRelease && album && ref.year && String(album.year ?? '') !== ref.year)
+            albumFix.push({ id: album.id, title: album.title, field: 'year', from: album.year, to: Number(ref.year) })
         }
         const verdict: Verdict = look === 'none' ? 'none' : look === 'likely' ? 'likely' : diffs.length ? 'diff' : 'same'
         r = {
@@ -117,11 +148,12 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
           best: ref,
           diffs,
           was,
-          albumYear,
+          releases,
+          ...(albumFix.length ? { albumFix } : {}),
           ...(Object.keys(fix).length ? { fix } : {}),
         }
       } catch {
-        r = { id: s.id, title: s.title, performers: s.performers, verdict: 'error', diffs: [], was }
+        r = { id: s.id, title: s.title, performers: s.performers, verdict: 'error', diffs: [], was, releases: [] }
       }
       setResults((rs) => [...rs, r])
       setDone(i + 1)
@@ -130,11 +162,13 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
     setPhase('finished')
   }
 
-  const toFix = results.filter((r) => r.fix)
-  // An album's year, when every song of it that was found agrees.
-  const albumFixes = [...new Map(results.filter((r) => r.albumYear).map((r) => [r.albumYear!.id, r.albumYear!])).values()].filter((a) =>
-    results.every((r) => !r.albumYear || r.albumYear.id !== a.id || r.albumYear.to === a.to),
+  // A release's year or kind, when every song of it that was found agrees.
+  const all = results.flatMap((r) => r.albumFix ?? [])
+  const albumFixes = [...new Map(all.map((a) => [`${a.id}|${a.field}`, a])).values()].filter((a) =>
+    all.every((b) => b.id !== a.id || b.field !== a.field || b.to === a.to),
   )
+  const toFix = results.filter((r) => r.fix || r.albumFix?.some((a) => albumFixes.includes(a)))
+  const multi = results.filter((r) => new Set(r.releases.map((x) => x.split(' ')[0])).size > 1).length
   const manual = results.filter((r) => r.verdict === 'diff' && r.diffs.some((d) => !d[3])).length
 
   /** "Sửa cho giống": each song (and album year) only if it's still as it was read. */
@@ -142,7 +176,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
     setSaving(true)
     const log: Done = { songs: [], albums: [] }
     try {
-      for (const r of toFix) {
+      for (const r of toFix.filter((x) => x.fix)) {
         const fix = r.fix!
         const was = Object.fromEntries(Object.keys(fix).map((k) => [k, r.was[k as keyof SongFields]])) as Partial<SongFields>
         const { data, error } = await sameAs(supabase!.from('songs').update(fix).eq('id', r.id), was).select('id')
@@ -150,20 +184,26 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
         if (data?.length) log.songs.push({ id: r.id, was, now: fix })
       }
       for (const a of albumFixes) {
-        const { data, error } = await sameAs(supabase!.from('albums').update({ year: a.to }).eq('id', a.id), { year: a.from }).select('id')
+        const { data, error } = await sameAs(
+          supabase!
+            .from('albums')
+            .update({ [a.field]: a.to })
+            .eq('id', a.id),
+          { [a.field]: a.from },
+        ).select('id')
         if (error) throw new Error(error.message)
-        if (data?.length) log.albums.push({ id: a.id, was: a.from, now: a.to })
+        if (data?.length) log.albums.push({ id: a.id, field: a.field, was: a.from, now: a.to })
       }
-      const fixed = new Set(log.songs.map((x) => x.id))
+      const fixed = new Set([...log.songs.map((x) => x.id), ...toFix.filter((r) => !r.fix).map((r) => r.id)])
       setResults((rs) =>
         rs.map((r) => {
           if (!fixed.has(r.id)) return r
           const diffs = r.diffs.filter((d) => !d[3])
-          return { ...r, fix: undefined, albumYear: undefined, diffs, verdict: diffs.length ? r.verdict : 'same' }
+          return { ...r, fix: undefined, albumFix: undefined, diffs, verdict: diffs.length ? r.verdict : 'same' }
         }),
       )
       setApplied(log)
-      toast(`Đã sửa ${log.songs.length} bài${log.albums.length ? ` và năm của ${log.albums.length} album` : ''}`)
+      toast(`Đã sửa ${log.songs.length} bài${log.albums.length ? ` và ${log.albums.length} chỗ ở album/EP/đĩa đơn` : ''}`)
     } catch (err) {
       setApplied(log.songs.length || log.albums.length ? log : null)
       toast(viError(err))
@@ -183,7 +223,13 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
         if (error) throw new Error(error.message)
       }
       for (const a of applied.albums) {
-        const { error } = await sameAs(supabase!.from('albums').update({ year: a.was }).eq('id', a.id), { year: a.now })
+        const { error } = await sameAs(
+          supabase!
+            .from('albums')
+            .update({ [a.field]: a.was })
+            .eq('id', a.id),
+          { [a.field]: a.now },
+        )
         if (error) throw new Error(error.message)
       }
       setApplied(null)
@@ -232,6 +278,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
               <span className="text-subdued tabular-nums">
                 {done}/{songs.length} · {count('same')} khớp · {count('diff')} khác · {count('likely')} chưa chắc · {count('none')} không
                 tìm thấy{count('error') > 0 && ` · ${count('error')} lỗi mạng`} · {fromBoth} bài cả hai nguồn cùng có
+                {multi > 0 && ` · ${multi} bài vừa có đĩa đơn vừa nằm trong album/EP`}
                 {spotify === 'off' && ' · không hỏi được Spotify (thiếu khóa Spotify trong Supabase)'}
               </span>
             </>
@@ -272,7 +319,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
             {applied && !toFix.length ? (
               <>
                 <b>
-                  Đã sửa {applied.songs.length} bài{applied.albums.length > 0 && ` và năm của ${applied.albums.length} album`}
+                  Đã sửa {applied.songs.length} bài{applied.albums.length > 0 && ` và ${applied.albums.length} chỗ ở album, EP, đĩa đơn`}
                 </b>{' '}
                 <span className="text-subdued">cho giống Spotify và Apple Music.</span>
               </>
@@ -280,11 +327,13 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
               <>
                 <b>
                   {toFix.length} bài khác Spotify và Apple Music
-                  {albumFixes.length > 0 && `, ${albumFixes.length} album sai năm`}
+                  {albumFixes.length > 0 && `, ${albumFixes.length} chỗ sai ở album, EP, đĩa đơn (năm hoặc loại)`}
                 </b>{' '}
                 <span className="text-subdued">
-                  Sửa tên bài, năm và số thứ tự theo đúng bản phát hành bài đang nằm trong (chỉ những bài nhận ra chắc chắn).
-                  {manual > 0 && ` Nghệ sĩ hay việc bài là đĩa đơn hay trong album thì không tự đổi: ${manual} bài ghi "sửa tay" bên dưới.`}
+                  Sửa tên bài, năm, số thứ tự, và loại (Album, EP, đĩa đơn) theo đúng bản phát hành bài đang nằm trong (chỉ những bài nhận
+                  ra chắc chắn).
+                  {manual > 0 &&
+                    ` Nghệ sĩ, hay chuyển bài sang bản phát hành khác, thì không tự đổi: ${manual} bài ghi "sửa tay" bên dưới.`}
                 </span>
               </>
             )}
@@ -338,6 +387,7 @@ export function MatchCheck({ songs, albums, onSaved }: { songs: Song[]; albums: 
                   )}
                 </p>
               )}
+              {r.releases.length > 1 && <p className="mt-1 text-subdued">Có trên: {r.releases.join(' · ')}</p>}
               {r.diffs.length > 0 && (
                 <ul className="mt-1.5 space-y-0.5">
                   {r.diffs.map(([what, saved, found, auto]) => (

@@ -300,8 +300,11 @@ function sameSong(a: Found, b: Found) {
   return !a.duration || !b.duration || Math.abs(a.duration - b.duration) <= 4
 }
 
-/** Best matches first (at most 4); empty when nothing fits at all. */
-export async function identify(c: Clues): Promise<Found[]> {
+/**
+ * Best matches first (at most `limit`); empty when nothing fits at all. The same song on another release (its single,
+ * the album, an EP) is another match: `limit` 0 keeps them all.
+ */
+export async function identify(c: Clues, limit = 4): Promise<Found[]> {
   const main = c.artists[0] ?? ''
   const terms = [
     main && c.title ? `${c.title} ${main}` : '',
@@ -353,7 +356,7 @@ export async function identify(c: Clues): Promise<Found[]> {
   return [...merged, ...apple.filter((a) => !both.has(a))]
     .filter((f) => f.score >= 0.35)
     .sort((a, b) => b.score - a.score || (a.album ? 0 : 1) - (b.album ? 0 : 1))
-    .slice(0, 4)
+    .slice(0, limit || undefined)
 }
 
 /**
@@ -409,22 +412,39 @@ export async function itunesGenre(title: string, artists: string[]): Promise<str
   return pick(await catalogue(artists[0])) || pick(await lookup(`${artists[0]} ${title}`))
 }
 
+export type ReleaseKind = 'Album' | 'EP' | 'Đĩa đơn'
+/** "Suýt 1 - EP" → EP, "… - Single" → Đĩa đơn, anything else → Album (Spotify's are named alike in fromSpotify). */
+const kindOf = (collection: string): ReleaseKind =>
+  / - EP$/i.test(collection) ? 'EP' : / - Single$/i.test(collection) ? 'Đĩa đơn' : 'Album'
+
 /**
- * What Apple Music calls a release already on Spotifree: an album, an EP ("Suýt 1 - EP") or a single
- * ("… - Single"). '' when Apple doesn't have it under that name and artist. One lookup per artist.
+ * What a release already on Spotifree is: an album, an EP or a single, as Spotify has it (an EP is what
+ * Spotify lists as a single of 4 songs or more), else as Apple Music names it ("Suýt 1 - EP", "… - Single").
+ * Both are given when found, to see where they agree. Releases shared by several artists ("VSTRA, Tyronee,
+ * TGSN") are found by any of them. Throws only when Apple Music keeps refusing.
  */
-export async function releaseType(title: string, artist: string): Promise<'Album' | 'EP' | 'Đĩa đơn' | ''> {
+export async function releaseType(
+  title: string,
+  artist: string,
+): Promise<{ kind: ReleaseKind | ''; spotify?: ReleaseKind; apple?: ReleaseKind }> {
   const want = fold(title)
-  const who = fold(artist)
-  if (!want || !who) return ''
-  const e = (await catalogue(artist)).find(
-    (e) =>
-      !!e.collectionName &&
-      fold(e.collectionName.replace(/ - (EP|Single)$/i, '')) === want &&
-      splitCredit(e.collectionArtistName ?? e.artistName).some((a) => fold(a) === who),
-  )
-  if (!e?.collectionName) return ''
-  return / - EP$/i.test(e.collectionName) ? 'EP' : / - Single$/i.test(e.collectionName) ? 'Đĩa đơn' : 'Album'
+  const names = splitCredit(artist).map(fold).filter(Boolean)
+  if (!want || !names.length) return { kind: '' }
+  const pick = (list: Entry[]) =>
+    list.find(
+      (e) =>
+        !!e.collectionName &&
+        fold(e.collectionName.replace(/ - (EP|Single)$/i, '')) === want &&
+        splitCredit(e.collectionArtistName || e.artistName).some((a) => names.includes(fold(a))),
+    )
+  const first = splitCredit(artist)[0] ?? artist
+  const [onSpotify, onApple] = await Promise.all([
+    spotifySongs([`album:"${title}" artist:"${first}"`, `${title} ${first}`]).then(pick),
+    catalogue(first).then(pick),
+  ])
+  const spotify = onSpotify?.collectionName ? kindOf(onSpotify.collectionName) : undefined
+  const apple = onApple?.collectionName ? kindOf(onApple.collectionName) : undefined
+  return { kind: spotify ?? apple ?? '', spotify, apple }
 }
 
 /** The cover as a file to upload; null if it can't be fetched. */

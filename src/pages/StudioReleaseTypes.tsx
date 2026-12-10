@@ -14,11 +14,14 @@ interface Change {
   artist: string
   from: Kind
   to: Kind
+  /** Who says so: "Spotify", "Apple Music", or both. */
+  by: string
   on: boolean
 }
 
 /**
- * Studio → Album: which releases are albums, EPs or singles, as Apple Music has them ("Suýt 1 - EP").
+ * Studio → Album: which releases are albums, EPs or singles, as Spotify has them (an EP is a "single" of 4 songs or
+ * more there), else as Apple Music names them ("Suýt 1 - EP").
  * Nothing changes until the admin ticks and applies: a type chosen by hand is never overwritten on its own.
  */
 export function ReleaseTypeCheck({ albums, artists, onSaved }: { albums: DbAlbum[]; artists: DbArtist[]; onSaved: () => Promise<void> }) {
@@ -42,9 +45,17 @@ export function ReleaseTypeCheck({ albums, artists, onSaved }: { albums: DbAlbum
       const a = albums[i]
       const artist = (a.artist_id && nameOf.get(a.artist_id)) || ''
       try {
-        const apple = await releaseType(a.title, artist)
-        if (!apple) notFound++
-        else if (apple !== kindOf(a.type)) found.push({ id: a.id, title: a.title, artist, from: kindOf(a.type), to: apple, on: true })
+        const r = await releaseType(a.title, artist)
+        const by =
+          r.spotify && r.apple
+            ? r.spotify === r.apple
+              ? 'Spotify và Apple Music'
+              : `Spotify (Apple Music ghi ${r.apple})`
+            : r.spotify
+              ? 'Spotify'
+              : 'Apple Music'
+        if (!r.kind) notFound++
+        else if (r.kind !== kindOf(a.type)) found.push({ id: a.id, title: a.title, artist, from: kindOf(a.type), to: r.kind, by, on: true })
       } catch {
         setMsg({ ok: false, text: 'Apple Music đang từ chối tra cứu (quá nhiều lượt). Thử lại sau vài phút.' })
         break
@@ -83,8 +94,8 @@ export function ReleaseTypeCheck({ albums, artists, onSaved }: { albums: DbAlbum
         <div className="min-w-0 flex-1">
           <h2 className="text-lg leading-[1.3] font-extrabold tracking-[-0.01em]">Album, EP hay đĩa đơn</h2>
           <p className="mt-0.5 text-sm leading-relaxed text-subdued">
-            So từng bản phát hành với Apple Music (ví dụ Apple ghi "Suýt 1 - EP" là EP) rồi liệt kê chỗ khác. Bạn tick chọn rồi mới đổi,
-            loại bạn tự chọn không bị thay. Bài tải lên hàng loạt về sau tự lấy đúng loại.
+            So từng bản phát hành với Spotify và Apple Music (Spotify gọi EP là đĩa đơn từ 4 bài trở lên, Apple ghi "Suýt 1 - EP") rồi liệt
+            kê chỗ khác. Bạn tick chọn rồi mới đổi, loại bạn tự chọn không bị thay. Bài tải lên hàng loạt về sau tự lấy đúng loại.
           </p>
         </div>
       </div>
@@ -96,7 +107,7 @@ export function ReleaseTypeCheck({ albums, artists, onSaved }: { albums: DbAlbum
               <div className="flex items-center gap-2 text-sm">
                 <Loader2 size={15} className="animate-spin text-accent" />
                 <span>
-                  Đang so với Apple Music: {run.i + 1}/{run.n}
+                  Đang so với Spotify và Apple Music: {run.i + 1}/{run.n}
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
@@ -146,6 +157,7 @@ export function ReleaseTypeCheck({ albums, artists, onSaved }: { albums: DbAlbum
                       </span>
                       <span className="shrink-0 text-sm tabular-nums">
                         <span className="text-subdued">{c.from}</span> → <b className="text-accent">{c.to}</b>
+                        <span className="ml-2 text-xs text-subdued">theo {c.by}</span>
                       </span>
                     </label>
                   </li>
@@ -162,12 +174,12 @@ export function ReleaseTypeCheck({ albums, artists, onSaved }: { albums: DbAlbum
             </>
           ) : (
             <p className="flex items-center gap-2 text-sm font-semibold text-jade">
-              <Check size={16} /> Mọi bản phát hành Apple Music có đều đã đúng loại
+              <Check size={16} /> Mọi bản phát hành Spotify và Apple Music có đều đã đúng loại
             </p>
           )}
           {missing > 0 && (
             <p className="mt-2 text-xs text-subdued">
-              {missing} bản phát hành Apple Music không có (hoặc tên khác), giữ nguyên loại đang chọn.
+              {missing} bản phát hành Spotify và Apple Music đều không có (hoặc tên khác), giữ nguyên loại đang chọn.
             </p>
           )}
         </div>
