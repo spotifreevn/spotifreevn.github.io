@@ -86,3 +86,50 @@ export function fansLabel(n: number) {
   if (n >= 1e3) return `${(n / 1e3).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} N`
   return String(n)
 }
+
+/**
+ * What a picture looks like, as 64 bits (difference hash of its centre square): the same photo saved again or
+ * resized gives (nearly) the same bits, another photo gives very different ones. Null when it can't be read.
+ */
+export async function pictureHash(url: string): Promise<bigint | null> {
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const bmp = await createImageBitmap(await res.blob())
+    const side = Math.min(bmp.width, bmp.height)
+    // Drawn at 72×64 first and averaged in 8×8 blocks: a straight shrink to 9×8 would only sample a few pixels.
+    const c = document.createElement('canvas')
+    c.width = 72
+    c.height = 64
+    const x = c.getContext('2d', { willReadFrequently: true })!
+    x.imageSmoothingQuality = 'high'
+    x.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 72, 64)
+    bmp.close()
+    const d = x.getImageData(0, 0, 72, 64).data
+    const cell = (cx: number, cy: number) => {
+      let sum = 0
+      for (let y = cy * 8; y < cy * 8 + 8; y++)
+        for (let i = cx * 8; i < cx * 8 + 8; i++) {
+          const p = (y * 72 + i) * 4
+          sum += d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114
+        }
+      return sum
+    }
+    let h = 0n
+    for (let cy = 0; cy < 8; cy++) for (let cx = 0; cx < 8; cx++) h = (h << 1n) | (cell(cx, cy) > cell(cx + 1, cy) ? 1n : 0n)
+    return h
+  } catch {
+    return null
+  }
+}
+
+/** How many of the 64 bits differ: 0–10 the same photo, 20+ another one. */
+export function hashDistance(a: bigint, b: bigint) {
+  let x = a ^ b
+  let n = 0
+  while (x) {
+    n += Number(x & 1n)
+    x >>= 1n
+  }
+  return n
+}

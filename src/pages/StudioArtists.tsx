@@ -1,7 +1,21 @@
-import { Check, Copy, ExternalLink, KeyRound, Loader2, Mic2, RotateCcw, ScanSearch, Sparkles, Undo2, Wand2 } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
+  Images,
+  KeyRound,
+  Loader2,
+  Mic2,
+  RotateCcw,
+  ScanSearch,
+  Sparkles,
+  Undo2,
+  Wand2,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import functionCode from '../../supabase/functions/artist-info/index.ts?raw'
-import { fansLabel, imageFile, lookupArtist, NotReady, type Candidate, type Lookup } from '../lib/artistInfo'
+import { fansLabel, hashDistance, imageFile, lookupArtist, NotReady, pictureHash, type Candidate, type Lookup } from '../lib/artistInfo'
 import { viError } from '../lib/errors'
 import { uploadFile } from '../lib/studio'
 import { supabase, type DbArtist } from '../lib/supabase'
@@ -374,7 +388,237 @@ export function ArtistAutoFill({
           ))}
         </ul>
       )}
+      <PhotoCheck artists={artists} titlesOf={titlesOf} onSaved={onSaved} />
     </section>
+  )
+}
+
+type PhotoStep = 'diff' | 'busy' | 'done' | 'error'
+interface PhotoRow {
+  id: string
+  name: string
+  step: PhotoStep
+  /** The photo now, and the one on their Spotify page. */
+  cur: string
+  next: string
+  msg?: string
+  /** To put the old photo back (its file is kept), and the new file to remove then. */
+  undo?: { url: string; path: string | null; newPath: string }
+}
+
+/**
+ * "So ảnh với Spotify": artists whose photo isn't the one on their Spotify page (filled by an older Studio from
+ * Wikipedia or Deezer, or picked by hand), side by side. Nothing is replaced until you say so, the old photo's file
+ * is kept, and every change can be undone.
+ */
+function PhotoCheck({
+  artists,
+  titlesOf,
+  onSaved,
+}: {
+  artists: DbArtist[]
+  titlesOf: (id: string) => string[]
+  onSaved: () => Promise<void>
+}) {
+  const [rows, setRows] = useState<PhotoRow[]>([])
+  const [phase, setPhase] = useState<'idle' | 'running' | 'finished'>('idle')
+  const [progress, setProgress] = useState({ done: 0, total: 0, same: 0, unknown: 0 })
+  const stop = useRef(false)
+  const latest = useRef(artists)
+  latest.current = artists
+  const update = (id: string, patch: Partial<PhotoRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+
+  const check = async () => {
+    const list = latest.current.filter((a) => a.image_url)
+    stop.current = false
+    setRows([])
+    setPhase('running')
+    let same = 0
+    let unknown = 0
+    setProgress({ done: 0, total: list.length, same, unknown })
+    for (const [i, a] of list.entries()) {
+      if (stop.current) break
+      try {
+        const look = await lookupArtist(a.name, titlesOf(a.id))
+        // Only an artist Spotify is sure about (one of their songs is theirs there) is compared.
+        const pic = look.sure?.source === 'spotify' ? look.sure.picture : null
+        if (!pic) unknown++
+        else {
+          const [now, there] = await Promise.all([pictureHash(a.image_url!), pictureHash(pic)])
+          if (now !== null && there !== null && hashDistance(now, there) <= 10) same++
+          else setRows((rs) => [...rs, { id: a.id, name: a.name, step: 'diff', cur: a.image_url!, next: pic }])
+        }
+      } catch (err) {
+        if (err instanceof NotReady) {
+          toast('Cần bật hàm artist-info với khóa Spotify trước (xem hướng dẫn ở trên)')
+          break
+        }
+        unknown++
+      }
+      setProgress({ done: i + 1, total: list.length, same, unknown })
+    }
+    setPhase('finished')
+  }
+
+  const replace = async (r: PhotoRow) => {
+    const a = latest.current.find((x) => x.id === r.id)
+    if (!a) return
+    update(r.id, { step: 'busy' })
+    try {
+      const file = await imageFile(r.next, a.name)
+      if (!file) throw new Error('Không tải được ảnh từ Spotify, thử lại sau.')
+      const up = await uploadFile('images', file)
+      const { error } = await supabase!.from('artists').update({ image_url: up.url, image_path: up.path }).eq('id', a.id)
+      if (error) {
+        await supabase!.storage.from('images').remove([up.path])
+        throw new Error(error.message)
+      }
+      update(r.id, { step: 'done', undo: { url: r.cur, path: a.image_path ?? null, newPath: up.path } })
+      return true
+    } catch (err) {
+      update(r.id, { step: 'error', msg: viError(err) })
+      return false
+    }
+  }
+
+  const useAll = async () => {
+    let changed = false
+    for (const r of rows.filter((x) => x.step === 'diff' || x.step === 'error')) changed = (await replace(r)) || changed
+    if (changed) await onSaved()
+  }
+
+  const undo = async (r: PhotoRow) => {
+    if (!r.undo) return
+    update(r.id, { step: 'busy' })
+    const { error } = await supabase!.from('artists').update({ image_url: r.undo.url, image_path: r.undo.path }).eq('id', r.id)
+    if (error) return update(r.id, { step: 'error', msg: viError(error.message) })
+    await supabase!.storage.from('images').remove([r.undo.newPath])
+    update(r.id, { step: 'diff', undo: undefined })
+    await onSaved()
+  }
+
+  const waiting = rows.filter((r) => r.step === 'diff' || r.step === 'error').length
+  const pic = 'h-14 w-14 shrink-0 rounded-full object-cover ring-1 ring-white/10'
+  return (
+    <div className="mt-4 rounded-2xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.06]">
+      <div className="flex flex-wrap items-center gap-3">
+        <Images size={18} className="shrink-0 text-accent" />
+        <span className="min-w-[14rem] flex-1 text-sm">
+          {phase === 'running' ? (
+            <>
+              <b>Đang so ảnh</b>{' '}
+              <span className="text-subdued tabular-nums">
+                {progress.done}/{progress.total}
+              </span>
+            </>
+          ) : phase === 'finished' ? (
+            <>
+              {rows.length ? <b>{rows.length} nghệ sĩ có ảnh khác Spotify</b> : <b>Ảnh đã khớp Spotify</b>}
+              <span className="text-subdued">
+                {' '}
+                · {progress.same} khớp
+                {progress.unknown > 0 && ` · ${progress.unknown} chưa so được (Spotify chưa chắc là ai)`}
+              </span>
+            </>
+          ) : (
+            <>
+              <b>Ảnh có đúng như trên Spotify không?</b>{' '}
+              <span className="text-subdued">So từng ảnh đại diện với trang Spotify của nghệ sĩ, bạn chọn ảnh nào thì mới thay.</span>
+            </>
+          )}
+        </span>
+        {phase === 'running' ? (
+          <button
+            type="button"
+            onClick={() => (stop.current = true)}
+            className="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ring-1 ring-white/15 transition hover:bg-white/10"
+          >
+            Dừng
+          </button>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {waiting > 1 && (
+              <button
+                type="button"
+                onClick={() => void useAll()}
+                className="bg-brand flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-on-accent transition hover:brightness-110"
+              >
+                <Check size={15} /> Dùng ảnh Spotify cho cả {waiting}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void check()}
+              className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/15 transition hover:bg-white/10"
+            >
+              <ScanSearch size={15} /> {phase === 'finished' ? 'So lại' : 'So ảnh với Spotify'}
+            </button>
+          </div>
+        )}
+      </div>
+      {phase === 'running' && (
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div
+            className="bg-brand h-full rounded-full transition-[width] duration-500"
+            style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` }}
+          />
+        </div>
+      )}
+      {rows.length > 0 && (
+        <ul className="mt-3 grid max-h-[30rem] gap-2 overflow-y-auto pr-1 lg:grid-cols-2">
+          {rows.map((r) => (
+            <li key={r.id} data-photo-row className="flex items-center gap-3 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
+              <figure className="flex items-center gap-2">
+                <img src={r.cur} alt={`Ảnh hiện tại của ${r.name}`} className={`${pic} ${r.step === 'done' ? 'opacity-40' : ''}`} />
+                <ArrowRight size={16} className="shrink-0 text-subdued" />
+                <img src={r.next} alt={`Ảnh trên Spotify của ${r.name}`} className={`${pic} ring-2 ring-accent/60`} />
+              </figure>
+              <div className="min-w-0 flex-1">
+                <b className="block truncate text-sm">{r.name}</b>
+                {r.step === 'done' ? (
+                  <span className="mt-1 flex items-center gap-2 text-xs">
+                    <span className="flex items-center gap-1 font-semibold text-accent">
+                      <Check size={12} /> Đã dùng ảnh Spotify
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void undo(r)}
+                      className="flex items-center gap-1 font-semibold text-subdued transition hover:text-white"
+                    >
+                      <Undo2 size={12} /> Hoàn tác
+                    </button>
+                  </span>
+                ) : r.step === 'busy' ? (
+                  <span className="mt-1 flex items-center gap-1.5 text-xs text-subdued">
+                    <Loader2 size={12} className="animate-spin text-accent" /> Đang lưu…
+                  </span>
+                ) : (
+                  <>
+                    {r.step === 'error' && <p className="text-xs text-red-300">{r.msg}</p>}
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => (await replace(r)) && (await onSaved())}
+                        className="rounded-full bg-accent/15 px-3 py-1 text-xs font-bold text-accent transition hover:bg-accent/25"
+                      >
+                        Dùng ảnh Spotify
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}
+                        className="rounded-full px-3 py-1 text-xs font-semibold text-subdued ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
+                      >
+                        Giữ ảnh hiện tại
+                      </button>
+                    </span>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
