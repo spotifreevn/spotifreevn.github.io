@@ -126,9 +126,12 @@ const catalogue = (artist: string) => lookup(artist, '&entity=song&attribute=art
 /** "VSTRA & Tyronee" / "Obito, Shiki & VSTRA" → names. */
 export const splitCredit = (s: string) =>
   s
-    .split(/\s*(?:,|&|\bx\b|\bvà\b|\bfeat\.?|\bft\.?)\s*/i)
+    .split(/\s*(?:,|&|\bx\b|\bvà\b|\bvới\b|\bfeat\.?|\bft\.?)\s*/i)
     .map((x) => x.trim())
     .filter(Boolean)
+
+/** "(feat. X)", "(ft. X)", "(with X)", "(với X)": the guests, not the name. */
+const FEAT = /\s*[([](feat|ft|with|với)(?:\.|\s)[^)\]]*[)\]]/gi
 
 const has = (hay: string, needle: string) => !!needle && ` ${hay} `.includes(` ${needle} `)
 const words = (s: string) => s.split(' ').filter(Boolean)
@@ -136,12 +139,12 @@ const words = (s: string) => s.split(' ').filter(Boolean)
 /** How well a result fits (0–1), and whether its name and its artist are ours at all. */
 function score(e: Entry, c: Clues): { s: number; title: number; named: boolean } {
   const hay = fold(`${c.text} ${c.title} ${c.artists.join(' ')}`)
-  const name = fold(e.trackName.replace(/\s*[([](feat|ft|with)\.?[^)\]]*[)\]]/gi, ''))
+  const name = fold(e.trackName.replace(FEAT, ''))
   const plain = fold(name.replace(VERSION, ' '))
   const credits = splitCredit(e.artistName).map(fold)
 
   // Name: the same as ours, or found word for word in the file name.
-  const mine = fold(c.title)
+  const mine = fold(c.title.replace(FEAT, ''))
   let title = 0
   if (name === mine || plain === mine) title = 1
   else if (has(hay, name) || has(hay, plain)) {
@@ -170,7 +173,11 @@ function score(e: Entry, c: Clues): { s: number; title: number; named: boolean }
     e.trackName
       .toLowerCase()
       .replace(/\s*[([].*$/, '')
-      .trim() !== c.title.toLowerCase().trim()
+      .trim() !==
+      c.title
+        .toLowerCase()
+        .replace(/\s*[([].*$/, '')
+        .trim()
       ? 0.05
       : 0
 
@@ -380,7 +387,8 @@ export function genreFrom(name: string): string {
   return ''
 }
 
-const bare = (s: string) => fold(s.replace(/\s*[([](feat|ft|with)\.?[^)\]]*[)\]]/gi, ''))
+/** A song's name without its guests, folded: "Gội Đầu (feat. Hà Lê)" → "goi dau". */
+export const bare = (s: string) => fold(s.replace(FEAT, ''))
 
 /**
  * Apple Music's genre name for a song already on Spotifree ('' when Apple doesn't have it for sure: the
