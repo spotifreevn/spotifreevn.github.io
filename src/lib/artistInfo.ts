@@ -103,7 +103,7 @@ export function whyNothing(missing: { photo: boolean; about: boolean }, look: Lo
             : look.v === undefined
               ? 'YouTube không trả kết quả (cập nhật hàm artist-info để biết lý do)'
               : !look.youtube
-                ? 'không thấy kênh YouTube nào có video bài hát của họ'
+                ? 'không tìm thấy kênh YouTube nào mang tên họ có đăng bài của họ'
                 : 'kênh YouTube của họ không có phần giới thiệu'
     why.push(`Chưa có giới thiệu: ${yt}`)
   }

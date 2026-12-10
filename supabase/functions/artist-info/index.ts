@@ -13,10 +13,12 @@
 // - sure: the artist, when one of `titles` is theirs on Spotify (featured artists included); without
 //   Spotify, when a video of one of `titles` is on a YouTube channel named like them. Otherwise
 //   `candidates` to choose from, nothing filled in.
-// - youtube: their channel, only when a video of one of their songs is on it (or, for a name with no
-//   songs yet, a channel with exactly that name): picture, wide banner, and its description as the "about".
+// - youtube: their channel, only when it is named like them and has one of their songs (their own releases
+//   on Spotify count, for featured artists), or, for a name with no songs yet, a channel with exactly that
+//   name: picture, wide banner, and its description as the "about".
 // - youtubeIssue: why nothing came from YouTube ('off' no key, 'quota' today's quota used up, 'key' wrong key or
-//   YouTube Data API v3 not enabled). Each artist costs about 200 of the 10 000 daily units (two searches).
+//   YouTube Data API v3 not enabled). Each artist costs 100 to 300 of the 10 000 daily units (one to three searches).
+// - v: this file's version (3), for Studio to ask for the update when Supabase still has an older one.
 // Information only: no music is fetched.
 
 const CORS = {
@@ -182,13 +184,48 @@ function aboutText(s: string) {
   return text.length >= 30 ? text.slice(0, 2000) : null
 }
 
-/** The channel whose video of one of `titles` (or, with no songs, whose exact name) says it's theirs. */
+/** The latest videos a channel uploaded (1 unit a page, against 100 for a search). */
+async function uploads(channelId: string): Promise<string[]> {
+  const out: string[] = []
+  let page = ''
+  for (let k = 0; k < 2; k++) {
+    const res = await youtube(`playlistItems?part=snippet&maxResults=50&playlistId=UU${channelId.slice(2)}${page && `&pageToken=${page}`}`)
+    for (const v of res?.items ?? []) out.push(fold(v.snippet?.title ?? ''))
+    page = res?.nextPageToken ?? ''
+    if (!page) break
+  }
+  return out
+}
+
+/**
+ * Their channel: one named like them that uploaded one of `titles` (their own releases on Spotify, then their
+ * songs on Spotifree: a featured artist's songs are on the main artist's channel), or a video of one of the
+ * first two on a channel named like them. With no songs at all, a channel with exactly their name, to be checked by hand.
+ */
 async function channelFor(names: string[], titles: string[]): Promise<{ id: string; sure: boolean } | null> {
   const wanted = new Set(names.map(fold).filter(Boolean))
   const fits = (title: string) => {
     const g = channelName(title)
     return [...wanted].some((w) => g === w || (w.length >= 3 && has(g, w)))
   }
+  // Short titles ("Ma", "Em") would be found in anyone's uploads.
+  const cores = [...new Set(titles.map(core))].filter((c) => c.length >= 4)
+
+  // Channels named like them (one search), each checked against what it uploaded.
+  const res = await youtube(`search?part=snippet&type=channel&maxResults=10&q=${enc(names[0])}`)
+  const named = ((res?.items ?? []) as any[])
+    .map((c) => ({ id: (c.snippet?.channelId ?? c.id?.channelId) as string | undefined, title: String(c.snippet?.title ?? '') }))
+    .filter((c) => c.id && !isTopic(c.title) && fits(c.title))
+    .sort((a, b) => Number(wanted.has(channelName(b.title))) - Number(wanted.has(channelName(a.title))))
+  if (!titles.length) {
+    const exact = named.find((c) => wanted.has(channelName(c.title)))
+    return exact ? { id: exact.id!, sure: false } : null
+  }
+  for (const c of cores.length ? named.slice(0, 3) : []) {
+    const up = await uploads(c.id!)
+    if (up.some((v) => cores.some((t) => has(v, t)))) return { id: c.id!, sure: true }
+  }
+
   // A video of one of their songs, on a channel named like them.
   for (const t of titles.slice(0, 2)) {
     const res = await youtube(`search?part=snippet&type=video&maxResults=8&regionCode=VN&q=${enc(`${bare(t)} ${names[0]}`)}`)
@@ -196,15 +233,6 @@ async function channelFor(names: string[], titles: string[]): Promise<{ id: stri
       (v) => has(fold(v.snippet?.title ?? ''), core(t)) && !isTopic(v.snippet?.channelTitle ?? '') && fits(v.snippet?.channelTitle ?? ''),
     )
     if (item) return { id: item.snippet.channelId, sure: true }
-  }
-  // No songs to go by (adding a new artist): a channel with exactly their name, to be checked by hand.
-  if (!titles.length) {
-    const res = await youtube(`search?part=snippet&type=channel&maxResults=5&q=${enc(names[0])}`)
-    const item = ((res?.items ?? []) as any[]).find(
-      (c) => !isTopic(c.snippet?.title ?? '') && wanted.has(channelName(c.snippet?.title ?? '')),
-    )
-    const id = item?.snippet?.channelId ?? item?.id?.channelId
-    if (id) return { id, sure: false }
   }
   return null
 }
@@ -227,10 +255,18 @@ async function channel(id: string): Promise<Channel | null> {
   }
 }
 
+/** Their own albums and singles on Spotify, newest first (none when Spotify won't say). */
+async function releases(id: string): Promise<string[]> {
+  const res = await spotify(`artists/${id}/albums?include_groups=album,single&market=VN&limit=10`).catch(() => null)
+  return ((res?.items ?? []) as any[]).map((a) => String(a.name ?? '')).filter(Boolean)
+}
+
 /** The channel of an artist already known (found on Spotify, or picked by hand when there are no songs). */
-async function findOnYouTube(names: string[], titles: string[]) {
-  const found = await channelFor(names, titles)
-  return found && (found.sure || !titles.length) ? channel(found.id) : null
+async function findOnYouTube(names: string[], titles: string[], own: string[] = []) {
+  // Their own releases first: a featured artist's songs here are on someone else's channel.
+  const all = [...new Map([...own, ...titles].map((t) => [core(t), t])).values()]
+  const found = await channelFor(names, all)
+  return found && (found.sure || !all.length) ? channel(found.id) : null
 }
 
 /** The artist as their channel shows them: "RPT MCK Official" → "RPT MCK". */
@@ -307,7 +343,7 @@ export async function handle(req: Request): Promise<Response> {
       return null
     }
   }
-  const answer = (a: object) => json({ ...a, youtubeIssue, v: 2 })
+  const answer = (a: object) => json({ ...a, youtubeIssue, v: 3 })
   const picked = typeof body?.spotifyId === 'string' && /^([A-Za-z0-9]{22}|UC[\w-]{22})$/.test(body.spotifyId) ? body.spotifyId : null
   if (!name) return json({ error: 'no_name' }, 400)
 
@@ -331,7 +367,8 @@ export async function handle(req: Request): Promise<Response> {
       return answer((await viaYouTube(() => byYouTube(name, titles, null))) ?? none)
     }
     // YouTube only for who it is: the artist found, or the one picked.
-    const yt = sure && askYouTube ? await viaYouTube(() => findOnYouTube([name, sure!.name], titles)) : null
+    const own = sure && askYouTube ? await releases(sure.id) : []
+    const yt = sure && askYouTube ? await viaYouTube(() => findOnYouTube([name, sure!.name], titles, own)) : null
     return answer({ sure, candidates, youtube: yt })
   } catch (err) {
     const msg = String((err as Error)?.message ?? err)

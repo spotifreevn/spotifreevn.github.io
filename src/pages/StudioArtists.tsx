@@ -58,8 +58,13 @@ function markTried(id: string) {
 type YtState = 'ok' | 'off' | 'quota' | 'key'
 const YT_KEY = 'spotifree-artist-youtube'
 const ytState = () => localStorage.getItem(YT_KEY) as YtState | null
-/** Artists looked up while YouTube worked who have no "about" there: an "about" is optional, so they are left alone. */
-const NOBIO_KEY = 'spotifree-artist-nobio'
+/**
+ * Artists looked up while YouTube worked who have no "about" there: an "about" is optional, so they are left alone.
+ * Only the function's version 3 and later counts (earlier ones missed featured artists' channels).
+ */
+const NOBIO_KEY = 'spotifree-artist-nobio-3'
+/** The artist-info version this Studio needs: older ones are asked to be updated. */
+const FN_VERSION = 3
 function noBio(): Record<string, number> {
   try {
     return JSON.parse(localStorage.getItem(NOBIO_KEY) || '{}') as Record<string, number>
@@ -180,58 +185,80 @@ export function ArtistAutoFill({
     const st: YtState = look.youtubeIssue ?? 'ok'
     localStorage.setItem(YT_KEY, st)
     setYt(st)
-    if (st === 'ok' && !gotBio && !a.bio?.trim()) localStorage.setItem(NOBIO_KEY, JSON.stringify({ ...noBio(), [a.id]: Date.now() }))
+    if (st === 'ok' && (look.v ?? 0) >= FN_VERSION && !gotBio && !a.bio?.trim())
+      localStorage.setItem(NOBIO_KEY, JSON.stringify({ ...noBio(), [a.id]: Date.now() }))
   }
   const update = (id: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
+  /** One run at a time: artists asked for meanwhile wait their turn (the opening run and the "about" search may overlap). */
+  const runBusy = useRef(false)
+  const queue = useRef<DbArtist[]>([])
   const run = useCallback(
-    async (list: DbArtist[]) => {
-      if (!list.length) return
+    async (asked: DbArtist[]) => {
+      if (!asked.length) return
+      if (runBusy.current) {
+        queue.current.push(...asked.filter((a) => !queue.current.some((q) => q.id === a.id)))
+        return
+      }
+      runBusy.current = true
       stop.current = false
       setRunning(true)
-      setRows((rs) => [
-        ...list.map((a): Row => ({ id: a.id, name: a.name, step: 'wait', pic: a.image_url })),
-        ...rs.filter((r) => !list.some((a) => a.id === r.id)),
-      ])
       let changed = false
-      for (const first of list) {
-        if (stop.current) break
-        const a = latest.current.find((x) => x.id === first.id) ?? first
-        update(a.id, { step: 'busy' })
-        try {
-          // YouTube only for what only it has (the "about" text, the banner): its daily quota is small.
-          const look = await lookupArtist(a.name, titlesOf(a.id), undefined, { youtube: !a.bio?.trim() || !a.banner_url })
-          setSetup(null)
-          markTried(a.id)
-          if (look.sure) {
-            const r = await fillArtist(a, look)
-            noteYouTube(a, look, r.got.includes('Giới thiệu từ YouTube'))
-            changed ||= r.got.length > 0
-            if (look.v === undefined && !look.youtube) setOldFn(true)
-            update(
-              a.id,
-              r.got.length
-                ? { step: 'done', ...r, spotify: spotifyPage(a, look, r.got.includes('Giới thiệu từ YouTube')) }
-                : {
-                    step: 'none',
-                    pic: r.pic,
-                    msg: whyNothing({ photo: !a.image_url, about: !a.bio?.trim() }, look),
-                    spotify: spotifyPage(a, look, false),
-                  },
-            )
-          } else if (look.candidates.length) update(a.id, { step: 'pick', cands: look.candidates })
-          else update(a.id, { step: 'none', msg: 'Không tìm thấy nghệ sĩ này' })
-        } catch (err) {
-          if (err instanceof NotReady) {
-            setSetup(err.missing)
-            break
-          }
-          update(a.id, { step: 'error', msg: viError(err) })
-        }
+      const seen = new Set<string>()
+      for (let list = asked; list.length && !stop.current;) {
+        list.forEach((a) => seen.add(a.id))
+        setRows((rs) => [
+          ...list.map((a): Row => ({ id: a.id, name: a.name, step: 'wait', pic: a.image_url })),
+          ...rs.filter((r) => !list.some((a) => a.id === r.id)),
+        ])
+        await runList(list)
+        list = queue.current.filter((a) => !seen.has(a.id))
+        queue.current = []
       }
+      queue.current = []
+      runBusy.current = false
       setRows((rs) => rs.filter((r) => r.step !== 'wait' && r.step !== 'busy'))
       setRunning(false)
       if (changed) await onSaved()
+
+      async function runList(list: DbArtist[]) {
+        for (const first of list) {
+          if (stop.current) break
+          const a = latest.current.find((x) => x.id === first.id) ?? first
+          update(a.id, { step: 'busy' })
+          try {
+            // YouTube only for what only it has (the "about" text, the banner): its daily quota is small.
+            const look = await lookupArtist(a.name, titlesOf(a.id), undefined, { youtube: !a.bio?.trim() || !a.banner_url })
+            setSetup(null)
+            markTried(a.id)
+            if (look.sure) {
+              const r = await fillArtist(a, look)
+              noteYouTube(a, look, r.got.includes('Giới thiệu từ YouTube'))
+              changed ||= r.got.length > 0
+              if ((look.v ?? 0) < FN_VERSION && !look.youtube) setOldFn(true)
+              update(
+                a.id,
+                r.got.length
+                  ? { step: 'done', ...r, spotify: spotifyPage(a, look, r.got.includes('Giới thiệu từ YouTube')) }
+                  : {
+                      step: 'none',
+                      pic: r.pic,
+                      msg: whyNothing({ photo: !a.image_url, about: !a.bio?.trim() }, look),
+                      spotify: spotifyPage(a, look, false),
+                    },
+              )
+            } else if (look.candidates.length) update(a.id, { step: 'pick', cands: look.candidates })
+            else update(a.id, { step: 'none', msg: 'Không tìm thấy nghệ sĩ này' })
+          } catch (err) {
+            if (err instanceof NotReady) {
+              setSetup(err.missing)
+              stop.current = true
+              break
+            }
+            update(a.id, { step: 'error', msg: viError(err) })
+          }
+        }
+      }
     },
     [titlesOf, onSaved],
   )
@@ -258,27 +285,33 @@ export function ArtistAutoFill({
     void findBios()
   }
 
-  // The YouTube key may have been added since the last visit: one artist who needs an "about" tells (without a key
-  // the function answers at once and spends nothing). If it works now, everyone missing an "about" is filled.
+  // On opening, while someone still needs an "about": is there a YouTube key now, and is the function on Supabase
+  // new enough? Asked about one of them without YouTube, so none of its daily quota is spent. If both, everyone
+  // missing an "about" is looked up (also those tried before the key was added or the function updated).
   const probed = useRef(false)
   useEffect(() => {
-    if (probed.current || yt !== 'off' || running || !artists.length) return
+    if (probed.current || running || !artists.length) return
     const first = artists.find((a) => a.image_url && !a.bio?.trim() && !noBio()[a.id])
     if (!first) return
     probed.current = true
     void (async () => {
       try {
-        const look = await lookupArtist(first.name, titlesOf(first.id))
-        if (!look.sure || look.v === undefined || look.youtubeIssue === 'off') return
-        const st: YtState = look.youtubeIssue ?? 'ok'
-        localStorage.setItem(YT_KEY, st)
-        setYt(st)
-        if (st === 'ok' && auto) void findBios()
+        const look = await lookupArtist(first.name, titlesOf(first.id), undefined, { youtube: false })
+        if (look.youtubeIssue === 'off') {
+          localStorage.setItem(YT_KEY, 'off')
+          return setYt('off')
+        }
+        if ((look.v ?? 0) < FN_VERSION) return setOldFn(true)
+        if (ytState() === 'off') {
+          localStorage.removeItem(YT_KEY)
+          setYt(null)
+        }
+        if (auto) void findBios()
       } catch {
         // Offline or not set up: the hint stays, "Tìm giới thiệu ngay" is there.
       }
     })()
-  }, [yt, running, artists, titlesOf, auto, findBios])
+  }, [running, artists, titlesOf, auto, findBios])
 
   useEffect(() => () => void (stop.current = true), [])
 
@@ -801,7 +834,7 @@ function YouTubeHint({ state, onRetry, busy }: { state: 'off' | 'key'; onRetry: 
   )
 }
 
-/** The function on Supabase is the first version: paste the new one so Studio can say why YouTube gave nothing. */
+/** The function on Supabase is older than this Studio: paste the new one (it finds featured artists' channels). */
 function UpdateFunction() {
   const copy = async () => {
     try {
@@ -817,8 +850,8 @@ function UpdateFunction() {
       <span className="min-w-[14rem] flex-1 leading-relaxed">
         <b>Hàm artist-info trên Supabase là bản cũ</b>{' '}
         <span className="text-subdued">
-          nên không biết vì sao YouTube không trả ảnh bìa và giới thiệu. Bấm Sao chép, rồi vào Supabase → Edge Functions → artist-info →
-          Code, dán đè toàn bộ và bấm Deploy.
+          nên chưa tìm được kênh YouTube của nghệ sĩ chỉ góp giọng (feat.) để lấy giới thiệu. Bấm Sao chép, rồi vào Supabase → Edge
+          Functions → artist-info → Code, dán đè toàn bộ và bấm Deploy. Lần mở Studio sau sẽ tự tìm lại.
         </span>
       </span>
       <button
