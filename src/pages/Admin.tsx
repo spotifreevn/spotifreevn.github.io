@@ -922,7 +922,6 @@ function ArtistForm({ lists, onSaved }: { lists: Lists; onSaved: () => Promise<v
       setBio(x.bio)
       got.push('giới thiệu')
     }
-    if (got.length && !existing?.verified) setVerified(true)
     return got
   }
 
@@ -2603,7 +2602,7 @@ function VerifiedToggle({ checked, onChange }: { checked: boolean; onChange: (v:
       <BadgeCheck size={22} className="shrink-0 text-on-accent" fill="var(--color-accent)" />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">Nghệ sĩ đã xác minh</span>
-        <span className="block text-xs text-subdued">Hiện dấu tích xanh cạnh tên, như trên Spotify.</span>
+        <span className="block text-xs text-subdued">Chỉ tích khi trang Spotify của nghệ sĩ có dấu “Do Spotify xác minh”.</span>
       </span>
     </label>
   )

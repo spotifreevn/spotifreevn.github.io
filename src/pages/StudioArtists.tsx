@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BadgeCheck,
   Check,
   Copy,
   ExternalLink,
@@ -34,7 +35,8 @@ import { toast } from '../store/ui'
 /**
  * Studio → Nghệ sĩ, filled in by itself: each artist is recognised on Spotify by one of their songs on Spotifree
  * (src/lib/artistInfo.ts) and gets their Spotify photo, and from their YouTube channel the wide banner and the
- * "about" text, plus the verified tick. Artists it isn't sure about are only offered, never filled. Only what's
+ * "about" text. The verified tick is never set here: Spotify's API doesn't say who is "Do Spotify xác minh", so it is
+ * checked by hand (VerifyCheck). Artists it isn't sure about are only offered, never filled. Only what's
  * still empty is filled: nothing typed or picked in Studio is replaced, and every change can be undone.
  */
 
@@ -135,10 +137,6 @@ async function fillArtist(a: DbArtist, look: Lookup) {
     if (!a.bio?.trim() && yt?.bio) {
       fields.bio = yt.bio
       got.push('Giới thiệu từ YouTube')
-    }
-    if (!a.verified) {
-      fields.verified = true
-      got.push('Dấu xác minh')
     }
     if (Object.keys(fields).length) {
       const { error } = await supabase!.from('artists').update(fields).eq('id', a.id)
@@ -365,9 +363,9 @@ export function ArtistAutoFill({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold tracking-[-0.01em]">Tự động hoàn thiện nghệ sĩ</h2>
           <p className="mt-0.5 text-sm leading-relaxed text-subdued">
-            Studio tìm từng nghệ sĩ qua chính bài hát của họ trên Spotify, nên không nhầm người trùng tên, rồi điền ảnh và dấu xác minh (có
-            khóa YouTube thì thêm ảnh bìa và giới thiệu từ kênh của họ). Chưa chắc là ai thì để bạn chọn. Chỉ điền chỗ còn trống, không thay
-            những gì bạn đã nhập.
+            Studio tìm từng nghệ sĩ qua chính bài hát của họ trên Spotify, nên không nhầm người trùng tên, rồi điền ảnh (có khóa YouTube thì
+            thêm ảnh bìa và giới thiệu từ kênh của họ). Dấu xác minh thì bạn rà soát ở dưới. Chưa chắc là ai thì để bạn chọn. Chỉ điền chỗ
+            còn trống, không thay những gì bạn đã nhập.
           </p>
         </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/[0.04] py-2 pr-2 pl-3.5 ring-1 ring-white/[0.08]">
@@ -539,6 +537,7 @@ export function ArtistAutoFill({
         </ul>
       )}
       <PhotoCheck artists={artists} titlesOf={titlesOf} onSaved={onSaved} />
+      <VerifyCheck artists={artists} titlesOf={titlesOf} onSaved={onSaved} />
     </section>
   )
 }
@@ -768,6 +767,176 @@ function PhotoCheck({
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+/** What you saw on each artist's Spotify page: true = "Do Spotify xác minh", false = not. */
+const VERIFY_KEY = 'spotifree-verified-reviewed'
+/** Their Spotify artist page, once Spotify was sure who they are (it doesn't change). */
+const SPOTIFY_URL_KEY = 'spotifree-artist-spotify-url'
+const readMap = <T,>(key: string): Record<string, T> => {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}') as Record<string, T>
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * "Rà soát dấu xác minh": only artists whose Spotify page says "Do Spotify xác minh" get the tick. Spotify's API
+ * doesn't tell (and its pages may not be read by a program), so each artist's page is opened here for you to look,
+ * and the tick follows what you answer. Nothing changes until you answer.
+ */
+function VerifyCheck({
+  artists,
+  titlesOf,
+  onSaved,
+}: {
+  artists: DbArtist[]
+  titlesOf: (id: string) => string[]
+  onSaved: () => Promise<void>
+}) {
+  const [open, setOpen] = useState(false)
+  const [seen, setSeen] = useState(() => readMap<boolean>(VERIFY_KEY))
+  const [urls, setUrls] = useState(() => readMap<string>(SPOTIFY_URL_KEY))
+  const [busy, setBusy] = useState<string | null>(null)
+  const [onlyLeft, setOnlyLeft] = useState(false)
+  const latest = useRef(artists)
+  latest.current = artists
+
+  // Their exact Spotify pages (Spotify only, no YouTube quota), one at a time while the list is open.
+  useEffect(() => {
+    if (!open) return
+    let off = false
+    void (async () => {
+      for (const a of latest.current) {
+        if (off) break
+        if (readMap<string>(SPOTIFY_URL_KEY)[a.id]) continue
+        try {
+          const look = await lookupArtist(a.name, titlesOf(a.id), undefined, { youtube: false })
+          if (off || look.sure?.source !== 'spotify') continue
+          const next = { ...readMap<string>(SPOTIFY_URL_KEY), [a.id]: look.sure.url }
+          localStorage.setItem(SPOTIFY_URL_KEY, JSON.stringify(next))
+          setUrls(next)
+        } catch (err) {
+          if (err instanceof NotReady) break
+        }
+      }
+    })()
+    return () => void (off = true)
+  }, [open, titlesOf])
+
+  const answer = async (a: DbArtist, yes: boolean) => {
+    setBusy(a.id)
+    try {
+      if (!!a.verified !== yes) {
+        const { error } = await supabase!.from('artists').update({ verified: yes }).eq('id', a.id)
+        if (error) throw new Error(error.message)
+      }
+      const next = { ...readMap<boolean>(VERIFY_KEY), [a.id]: yes }
+      localStorage.setItem(VERIFY_KEY, JSON.stringify(next))
+      setSeen(next)
+      if (!!a.verified !== yes) {
+        toast(yes ? `Đã tích xác minh cho ${a.name}` : `Đã bỏ dấu xác minh của ${a.name}`)
+        await onSaved()
+      }
+    } catch (err) {
+      toast(viError(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const done = artists.filter((a) => a.id in seen).length
+  const ticked = artists.filter((a) => a.verified).length
+  const list = [...artists].sort((a, b) => a.name.localeCompare(b.name, 'vi')).filter((a) => !onlyLeft || !(a.id in seen))
+  const chip = 'rounded-full px-3 py-1 text-xs font-bold transition disabled:opacity-50'
+  return (
+    <div className="mt-4 rounded-2xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.06]">
+      <div className="flex flex-wrap items-center gap-3">
+        <BadgeCheck size={18} className="shrink-0 text-accent" />
+        <span className="min-w-[14rem] flex-1 text-sm">
+          <b>Dấu xác minh có đúng như Spotify không?</b>{' '}
+          <span className="text-subdued">
+            Chỉ nghệ sĩ có dòng “Do Spotify xác minh” trên trang Spotify mới được tích. Spotify không cho ứng dụng khác biết điều này, nên
+            bạn mở trang của từng người để xem.{' '}
+            <span className="tabular-nums">
+              Đang tích {ticked}/{artists.length} · đã rà soát {done}/{artists.length}
+            </span>
+          </span>
+        </span>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/15 transition hover:bg-white/10"
+        >
+          <BadgeCheck size={15} /> {open ? 'Thu gọn' : done ? 'Tiếp tục rà soát' : 'Rà soát dấu xác minh'}
+        </button>
+      </div>
+      {open && (
+        <>
+          <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-xs text-subdued">
+            <input
+              type="checkbox"
+              checked={onlyLeft}
+              onChange={(e) => setOnlyLeft(e.target.checked)}
+              className="accent-[var(--color-accent)]"
+            />
+            Chỉ hiện nghệ sĩ chưa rà soát ({artists.length - done})
+          </label>
+          <ul className="mt-2 grid max-h-[30rem] gap-2 overflow-y-auto pr-1 lg:grid-cols-2">
+            {list.map((a) => {
+              const said = seen[a.id]
+              const url = urls[a.id]
+              return (
+                <li key={a.id} data-verify-row className="flex items-center gap-3 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/[0.06] text-subdued">
+                    {a.image_url ? <img src={a.image_url} alt="" className="h-full w-full object-cover" /> : <Mic2 size={16} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <b className="truncate text-sm">{a.name}</b>
+                      {a.verified && (
+                        <BadgeCheck size={15} className="shrink-0 text-on-accent" fill="var(--color-accent)" aria-label="Đang tích" />
+                      )}
+                    </span>
+                    <a
+                      href={url ?? `https://open.spotify.com/search/${encodeURIComponent(a.name)}/artists`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-accent underline-offset-2 hover:underline"
+                    >
+                      {url ? 'Mở trang Spotify' : 'Tìm trên Spotify'} <ExternalLink size={11} />
+                    </a>
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy === a.id}
+                        aria-pressed={said === true}
+                        onClick={() => void answer(a, true)}
+                        className={`${chip} ${said === true ? 'bg-accent text-on-accent' : 'bg-accent/15 text-accent hover:bg-accent/25'}`}
+                      >
+                        Có “Do Spotify xác minh”
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy === a.id}
+                        aria-pressed={said === false}
+                        onClick={() => void answer(a, false)}
+                        className={`${chip} ${said === false ? 'bg-white/20 text-white' : 'text-subdued ring-1 ring-white/10 hover:bg-white/10 hover:text-white'}`}
+                      >
+                        Không có
+                      </button>
+                      {busy === a.id && <Loader2 size={14} className="animate-spin self-center text-accent" />}
+                    </span>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </>
       )}
     </div>
   )
