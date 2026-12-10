@@ -249,6 +249,37 @@ export function ArtistAutoFill({
     return () => clearTimeout(t)
   }, [auto, artists, run, yt])
 
+  /** Everyone still without an "about" (and not known to have none), looked up again whatever was tried before. */
+  const findBios = useCallback(() => run(latest.current.filter((a) => a.image_url && !a.bio?.trim() && !noBio()[a.id])), [run])
+  /** "Tìm giới thiệu ngay": the key was just added. */
+  const retryYouTube = () => {
+    localStorage.removeItem(YT_KEY)
+    setYt(null)
+    void findBios()
+  }
+
+  // The YouTube key may have been added since the last visit: one artist who needs an "about" tells (without a key
+  // the function answers at once and spends nothing). If it works now, everyone missing an "about" is filled.
+  const probed = useRef(false)
+  useEffect(() => {
+    if (probed.current || yt !== 'off' || running || !artists.length) return
+    const first = artists.find((a) => a.image_url && !a.bio?.trim() && !noBio()[a.id])
+    if (!first) return
+    probed.current = true
+    void (async () => {
+      try {
+        const look = await lookupArtist(first.name, titlesOf(first.id))
+        if (!look.sure || look.v === undefined || look.youtubeIssue === 'off') return
+        const st: YtState = look.youtubeIssue ?? 'ok'
+        localStorage.setItem(YT_KEY, st)
+        setYt(st)
+        if (st === 'ok' && auto) void findBios()
+      } catch {
+        // Offline or not set up: the hint stays, "Tìm giới thiệu ngay" is there.
+      }
+    })()
+  }, [yt, running, artists, titlesOf, auto, findBios])
+
   useEffect(() => () => void (stop.current = true), [])
 
   const pick = async (row: Row, c: Candidate) => {
@@ -385,7 +416,7 @@ export function ArtistAutoFill({
       )}
 
       {oldFn && <UpdateFunction />}
-      {!oldFn && (yt === 'off' || yt === 'key') && withoutBio > 0 && <YouTubeHint state={yt} />}
+      {!oldFn && (yt === 'off' || yt === 'key') && withoutBio > 0 && <YouTubeHint state={yt} onRetry={retryYouTube} busy={running} />}
       {rows.length > 0 && (
         <ul className="mt-3 grid max-h-[30rem] gap-2 overflow-y-auto pr-1 lg:grid-cols-2">
           {rows.map((r) => (
@@ -713,7 +744,7 @@ function PhotoCheck({
  * How to get "about" texts: Spotify's API has none, so they come from the artist's own YouTube channel, which
  * needs a (free) YouTube key in Supabase. Optional: artists without one are fine.
  */
-function YouTubeHint({ state }: { state: 'off' | 'key' }) {
+function YouTubeHint({ state, onRetry, busy }: { state: 'off' | 'key'; onRetry: () => void; busy: boolean }) {
   const link = 'font-semibold text-accent underline-offset-2 hover:underline'
   return (
     <div className="mt-3 rounded-2xl bg-white/[0.03] p-3.5 text-[13px] leading-relaxed ring-1 ring-white/[0.08]">
@@ -758,6 +789,14 @@ function YouTubeHint({ state }: { state: 'off' | 'key' }) {
           Quay lại đây bấm <b>Tìm lại</b> ở một nghệ sĩ. Google cho khoảng 50 nghệ sĩ mỗi ngày, miễn phí.
         </li>
       </ol>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onRetry}
+        className="bg-brand mt-3 flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-on-accent transition hover:brightness-110 disabled:opacity-60"
+      >
+        <Wand2 size={15} /> Đã thêm khóa? Tìm giới thiệu ngay
+      </button>
     </div>
   )
 }
