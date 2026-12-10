@@ -54,8 +54,25 @@ function markTried(id: string) {
   localStorage.setItem(TRIED_KEY, JSON.stringify({ ...triedAt(), [id]: Date.now() }))
 }
 
-/** No photo of their own, or nothing about them yet. */
-export const incomplete = (a: DbArtist) => !a.image_url || !a.bio?.trim()
+/** What YouTube said last time (it is the only source of "about" texts: Spotify's API has none). */
+type YtState = 'ok' | 'off' | 'quota' | 'key'
+const YT_KEY = 'spotifree-artist-youtube'
+const ytState = () => localStorage.getItem(YT_KEY) as YtState | null
+/** Artists looked up while YouTube worked who have no "about" there: an "about" is optional, so they are left alone. */
+const NOBIO_KEY = 'spotifree-artist-nobio'
+function noBio(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(NOBIO_KEY) || '{}') as Record<string, number>
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Still worth looking up: no photo, or no "about" while YouTube may have one. Artists with no "about" anywhere
+ * (or while there's no YouTube key) are fine as they are.
+ */
+export const incomplete = (a: DbArtist, yt = ytState(), none = noBio()) => !a.image_url || (!a.bio?.trim() && yt !== 'off' && !none[a.id])
 
 interface Undo {
   fields: ('image_url' | 'image_path' | 'banner_url' | 'banner_path' | 'bio' | 'verified')[]
@@ -148,7 +165,17 @@ export function ArtistAutoFill({
   latest.current = artists
   const started = useRef(false)
 
-  const todo = artists.filter(incomplete)
+  const [yt, setYt] = useState(ytState)
+  const todo = artists.filter((a) => incomplete(a, yt))
+  const withoutBio = artists.filter((a) => a.image_url && !a.bio?.trim()).length
+  /** Remembers what YouTube said (only when it was asked: the artist was recognised) and who has no "about". */
+  const noteYouTube = (a: DbArtist, look: Lookup, gotBio: boolean) => {
+    if (!look.sure || look.v === undefined) return
+    const st: YtState = look.youtubeIssue ?? 'ok'
+    localStorage.setItem(YT_KEY, st)
+    setYt(st)
+    if (st === 'ok' && !gotBio && !a.bio?.trim()) localStorage.setItem(NOBIO_KEY, JSON.stringify({ ...noBio(), [a.id]: Date.now() }))
+  }
   const update = (id: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
   const run = useCallback(
@@ -171,6 +198,7 @@ export function ArtistAutoFill({
           markTried(a.id)
           if (look.sure) {
             const r = await fillArtist(a, look)
+            noteYouTube(a, look, r.got.includes('Giới thiệu từ YouTube'))
             changed ||= r.got.length > 0
             if (look.v === undefined && !look.youtube) setOldFn(true)
             update(
@@ -200,14 +228,14 @@ export function ArtistAutoFill({
   useEffect(() => {
     if (started.current || !auto || !artists.length) return
     const tried = triedAt()
-    const fresh = artists.filter((a) => incomplete(a) && !(Date.now() - (tried[a.id] ?? 0) < AGAIN_AFTER))
+    const fresh = artists.filter((a) => incomplete(a, yt) && !(Date.now() - (tried[a.id] ?? 0) < AGAIN_AFTER))
     if (!fresh.length) return
     const t = setTimeout(() => {
       started.current = true
       void run(fresh)
     }, 1200)
     return () => clearTimeout(t)
-  }, [auto, artists, run])
+  }, [auto, artists, run, yt])
 
   useEffect(() => () => void (stop.current = true), [])
 
@@ -219,6 +247,7 @@ export function ArtistAutoFill({
       const look = await lookupArtist(a.name, titlesOf(a.id), c.id)
       if (!look.sure) return update(row.id, { step: 'error', msg: 'Không lấy được thông tin nghệ sĩ này, thử lại sau.' })
       const r = await fillArtist(a, look)
+      noteYouTube(a, look, r.got.includes('Giới thiệu từ YouTube'))
       update(
         row.id,
         r.got.length
@@ -314,11 +343,15 @@ export function ArtistAutoFill({
           <span className="min-w-[14rem] flex-1 text-sm">
             {todo.length ? (
               <>
-                <b>{todo.length} nghệ sĩ</b> <span className="text-subdued">còn thiếu ảnh hoặc giới thiệu</span>
+                <b>{todo.length} nghệ sĩ</b>{' '}
+                <span className="text-subdued">{yt === 'off' ? 'còn thiếu ảnh' : 'còn thiếu ảnh hoặc giới thiệu'}</span>
               </>
             ) : (
               <span className="flex items-center gap-2 text-subdued">
-                <Check size={16} className="text-accent" /> Nghệ sĩ nào cũng đã có ảnh và giới thiệu
+                <Check size={16} className="text-accent" />
+                {withoutBio
+                  ? `Nghệ sĩ nào cũng đã có ảnh · ${withoutBio} nghệ sĩ chưa có giới thiệu (không bắt buộc)`
+                  : 'Nghệ sĩ nào cũng đã có ảnh và giới thiệu'}
               </span>
             )}
           </span>
@@ -335,6 +368,7 @@ export function ArtistAutoFill({
       )}
 
       {oldFn && <UpdateFunction />}
+      {!oldFn && (yt === 'off' || yt === 'key') && withoutBio > 0 && <YouTubeHint state={yt} />}
       {rows.length > 0 && (
         <ul className="mt-3 grid max-h-[30rem] gap-2 overflow-y-auto pr-1 lg:grid-cols-2">
           {rows.map((r) => (
@@ -647,6 +681,59 @@ function PhotoCheck({
   )
 }
 
+/**
+ * How to get "about" texts: Spotify's API has none, so they come from the artist's own YouTube channel, which
+ * needs a (free) YouTube key in Supabase. Optional: artists without one are fine.
+ */
+function YouTubeHint({ state }: { state: 'off' | 'key' }) {
+  const link = 'font-semibold text-accent underline-offset-2 hover:underline'
+  return (
+    <div className="mt-3 rounded-2xl bg-white/[0.03] p-3.5 text-[13px] leading-relaxed ring-1 ring-white/[0.08]">
+      <p className="flex items-center gap-2 text-sm font-bold">
+        <KeyRound size={16} className="shrink-0 text-accent" />
+        {state === 'off' ? 'Muốn tự thêm giới thiệu cho nghệ sĩ? (không bắt buộc)' : 'Khóa YouTube không dùng được'}
+      </p>
+      <p className="mt-1 text-subdued">
+        Spotify không cho ứng dụng khác lấy phần giới thiệu nghệ sĩ, nên Studio lấy giới thiệu từ kênh YouTube chính thức của họ (kênh có
+        video bài hát của họ). Nghệ sĩ không có giới thiệu thì cứ để trống.{' '}
+        {state === 'off' ? 'Cần một khóa YouTube miễn phí:' : 'Kiểm tra lại khóa:'}
+      </p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>
+          Vào{' '}
+          <a
+            href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=spotifree-517101"
+            target="_blank"
+            rel="noreferrer"
+            className={link}
+          >
+            YouTube Data API v3 trong Google Cloud
+          </a>{' '}
+          → bấm <b>Enable</b> (Bật).
+        </li>
+        <li>
+          Vào{' '}
+          <a
+            href="https://console.cloud.google.com/apis/credentials?project=spotifree-517101"
+            target="_blank"
+            rel="noreferrer"
+            className={link}
+          >
+            Credentials
+          </a>{' '}
+          → <b>Create credentials → API key</b>, chép khóa.
+        </li>
+        <li>
+          Supabase → <b>Edge Functions → Secrets</b> → thêm tên <b>YOUTUBE_API_KEY</b>, dán khóa vào giá trị, lưu.
+        </li>
+        <li>
+          Quay lại đây bấm <b>Tìm lại</b> ở một nghệ sĩ. Google cho khoảng 50 nghệ sĩ mỗi ngày, miễn phí.
+        </li>
+      </ol>
+    </div>
+  )
+}
+
 /** The function on Supabase is the first version: paste the new one so Studio can say why YouTube gave nothing. */
 function UpdateFunction() {
   const copy = async () => {
@@ -707,8 +794,8 @@ function SetupCard({ missing, onRetry }: { missing: string[]; onRetry: () => voi
           <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer" className={link}>
             developer.spotify.com/dashboard
           </a>{' '}
-          → Create app (tên không được bắt đầu bằng "Spot") → Settings → chép <b>Client ID</b> và <b>Client secret</b>. Spotify cho tên, ảnh
-          đại diện và dấu xác minh, nhưng không có ảnh bìa và giới thiệu.
+          → Create app (tên không được bắt đầu bằng "Spot") → Settings → chép <b>Client ID</b> và <b>Client secret</b>. Spotify cho tên và
+          ảnh đại diện, nhưng không có ảnh bìa và giới thiệu.
         </li>
         <li>
           <b>YouTube (không bắt buộc, thêm ảnh bìa và giới thiệu):</b> vào{' '}

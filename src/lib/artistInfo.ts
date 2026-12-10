@@ -99,13 +99,13 @@ export function whyNothing(missing: { photo: boolean; about: boolean }, look: Lo
         : look.youtubeIssue === 'key'
           ? 'khóa YouTube không dùng được (sai khóa, hoặc chưa bật YouTube Data API v3 trong Google Cloud)'
           : look.youtubeIssue === 'off'
-            ? 'chưa có khóa YouTube nên không lấy được giới thiệu'
+            ? 'cần khóa YouTube để lấy giới thiệu từ kênh của họ (không bắt buộc)'
             : look.v === undefined
               ? 'YouTube không trả kết quả (cập nhật hàm artist-info để biết lý do)'
               : !look.youtube
                 ? 'không thấy kênh YouTube nào có video bài hát của họ'
                 : 'kênh YouTube của họ không có phần giới thiệu'
-    why.push(`Spotify không có giới thiệu, ${yt}`)
+    why.push(`Chưa có giới thiệu: ${yt}`)
   }
   return why.length ? `Đã nhận ra. ${why.join('. ')}.` : 'Đã nhận ra, không có gì mới để điền'
 }
