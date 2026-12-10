@@ -95,6 +95,8 @@ export default function AlbumPage() {
         rows={rows}
         context={context}
         defaultOrder={t('Thứ tự trong album')}
+        // Every song here is on this release: an "Album" column would only repeat its name (and call a single an album).
+        showAlbum={false}
         showPlays={rows.some((r) => r.track.plays !== undefined)}
       />
 
