@@ -243,6 +243,18 @@ interface SpotifyTrack {
  * pasted again), 'off' without Spotify keys (or not an admin). Apple Music alone is used then.
  */
 export let spotifyState: 'unknown' | 'ok' | 'old' | 'off' = 'unknown'
+/**
+ * Calls Spotify gave no answer to (busy, signed out, network), counted so a check can tell "not on Spotify" from
+ * "Spotify wasn't asked", and why the last one failed (said to the admin).
+ */
+export let spotifyMissed = 0
+export let spotifyWhy = ''
+/** The artist-info function's version, as it last answered (5 tells "Spotify busy" apart from "nothing found"). */
+export let spotifyVersion = 0
+const WHY: Record<number, string> = {
+  401: 'phiên đăng nhập đã hết hạn, hãy tải lại trang và đăng nhập lại',
+  429: 'Spotify đang giới hạn số lần hỏi, đợi vài phút rồi kiểm tra lại',
+}
 const spotifyAsked = new Map<string, Promise<Entry[]>>()
 
 /** A Spotify song as an Apple Music entry, to be scored alike. Spotify calls an EP a single of 4 songs or more. */
@@ -272,12 +284,25 @@ function spotifySongs(terms: string[]): Promise<Entry[]> {
   const cached = spotifyAsked.get(key)
   if (cached) return cached
   const run = (async () => {
-    const { data, error } = await supabase!.functions.invoke('artist-info', { body: { find: 'track', q: terms } })
-    if (error) {
-      const status = ((error as { context?: unknown }).context as Response | undefined)?.status
-      // 400: a function from before song lookups (it wants an artist's name). 403/404/502: no admin, no function, no keys.
+    // Busy (429) or a hiccup: asked again after a pause, twice at most.
+    let data: { tracks?: SpotifyTrack[]; error?: string; v?: number } | null = null
+    let status = 0
+    for (let k = 0; k < 3; k++) {
+      const res = await supabase!.functions.invoke('artist-info', { body: { find: 'track', q: terms } })
+      data = res.data
+      status = res.error ? (((res.error as { context?: unknown }).context as Response | undefined)?.status ?? -1) : 200
+      if (status !== 429 && status !== -1 && status < 500) break
+      if (k < 2) await pause(k ? 20000 : 8000)
+    }
+    if (status !== 200) {
+      // 400: a function from before song lookups (it wants an artist's name). 403/404: no admin, no function.
       if (status === 400) spotifyState = 'old'
-      else if (status === 403 || status === 404 || status === 502) spotifyState = 'off'
+      else if (status === 403 || status === 404) spotifyState = 'off'
+      else {
+        spotifyMissed++
+        spotifyWhy = WHY[status] ?? (status === -1 ? 'mạng lỗi hoặc không gọi được hàm artist-info' : `hàm artist-info báo lỗi ${status}`)
+        spotifyAsked.delete(key)
+      }
       return []
     }
     if (data?.error) {
@@ -289,6 +314,7 @@ function spotifySongs(terms: string[]): Promise<Entry[]> {
       return []
     }
     spotifyState = 'ok'
+    spotifyVersion = data.v ?? 4
     return (data.tracks as SpotifyTrack[]).filter((t) => t.name).map(fromSpotify)
   })().catch(() => [] as Entry[])
   spotifyAsked.set(key, run)

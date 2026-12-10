@@ -1007,7 +1007,7 @@ function YouTubeHint({ state, onRetry, busy }: { state: 'off' | 'key'; onRetry: 
  * The function on Supabase is older than this Studio: paste the new one (it finds featured artists' channels, and
  * looks songs up on Spotify for Nhập hàng loạt).
  */
-export function UpdateFunction() {
+export function UpdateFunction({ why }: { why?: string } = {}) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(functionCode)
@@ -1022,8 +1022,10 @@ export function UpdateFunction() {
       <span className="min-w-[14rem] flex-1 leading-relaxed">
         <b>Hàm artist-info trên Supabase là bản cũ</b>{' '}
         <span className="text-subdued">
-          nên chưa đối chiếu bài hát với Spotify khi nhập hàng loạt, và chưa tìm được kênh YouTube của nghệ sĩ chỉ góp giọng (feat.). Bấm
-          Sao chép, rồi vào Supabase → Edge Functions → artist-info → Code, dán đè toàn bộ và bấm Deploy. Lần mở Studio sau sẽ tự tìm lại.
+          {why ??
+            'nên chưa đối chiếu bài hát với Spotify khi nhập hàng loạt, và chưa tìm được kênh YouTube của nghệ sĩ chỉ góp giọng (feat.).'}{' '}
+          Bấm Sao chép, rồi vào Supabase → Edge Functions → artist-info → Code, dán đè toàn bộ và bấm Deploy. Lần mở Studio sau sẽ tự tìm
+          lại.
         </span>
       </span>
       <button

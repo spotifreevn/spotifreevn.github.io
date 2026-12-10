@@ -31,7 +31,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
 /** This file's version, for Studio to ask for the update when Supabase still has an older one. */
-const VERSION = 4
+const VERSION = 5
 const env = (k: string) => Deno.env.get(k) ?? ''
 const enc = encodeURIComponent
 const fold = (s: string) =>
@@ -92,17 +92,27 @@ async function spotifyToken() {
   return token.value
 }
 
+/** Searches Spotify wouldn't answer (too many at once, 429): told to Studio so "nothing found" isn't taken for "not on Spotify". */
+let busy = 0
+
 async function spotify(path: string): Promise<any> {
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < 3; k++) {
     const res = await fetch(`https://api.spotify.com/v1/${path}`, { headers: { Authorization: `Bearer ${await spotifyToken()}` } })
-    if (res.status === 429 && k === 0) {
-      await new Promise((r) => setTimeout(r, Math.min(5, Number(res.headers.get('Retry-After')) || 2) * 1000))
+    if (res.status === 429) {
+      if (k === 2) break
+      await new Promise((r) => setTimeout(r, Math.min(8, Number(res.headers.get('Retry-After')) || 2) * 1000))
+      continue
+    }
+    if (res.status >= 500) {
+      if (k === 2) break
+      await new Promise((r) => setTimeout(r, 1000))
       continue
     }
     // 403: the app can't use the Web API (Spotify asks for Premium): go on without Spotify.
     if (res.status === 403) throw new Error('spotify_forbidden')
     return res.ok ? res.json() : null
   }
+  busy++
   return null
 }
 
@@ -379,11 +389,14 @@ export async function handle(req: Request): Promise<Response> {
       .slice(0, 3)
     try {
       const found = new Map<string, unknown>()
+      busy = 0
       for (const q of qs) {
         const res = await spotify(`search?type=track&market=VN&limit=10&q=${enc(q)}`)
         for (const t of (res?.tracks?.items ?? []) as any[]) if (t?.id && !found.has(t.id)) found.set(t.id, toTrack(t))
       }
-      return json({ tracks: [...found.values()], v: VERSION })
+      // Spotify answered none of the searches: busy, not "not on Spotify".
+      if (busy && busy === qs.length) return json({ error: 'spotify_busy', v: VERSION }, 429)
+      return json({ tracks: [...found.values()], busy, v: VERSION })
     } catch (err) {
       const msg = String((err as Error)?.message ?? err)
       return json(

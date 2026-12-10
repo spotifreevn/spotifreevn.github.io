@@ -2,7 +2,8 @@ import { Check, ExternalLink, Loader2, ScanSearch, Undo2, Wand2 } from 'lucide-r
 import { useRef, useState } from 'react'
 import { VN_GENRES } from '../data/catalog'
 import { viError } from '../lib/errors'
-import { bare, certainty, fold, genreFrom, identify, SURE, spotifyState, type Found } from '../lib/songMatch'
+import * as match from '../lib/songMatch'
+import { bare, certainty, fold, genreFrom, identify, SURE, type Found } from '../lib/songMatch'
 import { supabase, type DbAlbum, type DbArtist, type DbSong } from '../lib/supabase'
 import { toast } from '../store/ui'
 import { UpdateFunction } from './StudioArtists'
@@ -39,6 +40,8 @@ interface Result {
   releases: string[]
   /** Things kept as they are, said for the record (a single only out on an album, an artist Spotify doesn't credit…). */
   notes: string[]
+  /** Spotify answered for it (found or not). When it didn't (busy, signed out), nothing is fixed on its own. */
+  asked: boolean
 }
 type AlbumField = 'year' | 'type' | 'title' | 'genre'
 type AlbumFix = { id: string; title: string; field: AlbumField; from: string | number | null; to: string | number }
@@ -82,26 +85,31 @@ export function MatchCheck({
   const [phase, setPhase] = useState<'idle' | 'running' | 'finished'>('idle')
   const [results, setResults] = useState<Result[]>([])
   const [done, setDone] = useState(0)
-  const [spotify, setSpotify] = useState(spotifyState)
+  const [spotify, setSpotify] = useState(match.spotifyState)
   const [saving, setSaving] = useState(false)
   const [applied, setApplied] = useState<Done | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   /** Songs the admin unticked: "Sửa cho giống" leaves them (and their releases) alone. */
   const [skip, setSkip] = useState<Set<string>>(new Set())
   const stop = useRef(false)
+  const [total, setTotal] = useState(songs.length)
+  const [version, setVersion] = useState(match.spotifyVersion)
 
-  const check = async () => {
+  const check = async (only?: Set<string>) => {
     stop.current = false
-    setResults([])
+    if (!only) setResults([])
     setApplied(null)
     setSkip(new Set())
     setFilter('all')
     setDone(0)
     setPhase('running')
+    const list = only ? songs.filter((s) => only.has(s.id)) : songs
+    setTotal(list.length)
     const albumOf = new Map(albums.map((a) => [a.id, a]))
     const nameOf = new Map(artists.map((a) => [a.id, a.name]))
-    for (const [i, s] of songs.entries()) {
+    for (const [i, s] of list.entries()) {
       if (stop.current) break
+      const missed = match.spotifyMissed
       const performers = s.performers.split(/\s*,\s*/).filter(Boolean)
       const album = s.album_id ? albumOf.get(s.album_id) : undefined
       // What it's saved as: an album, an EP or a single (a release of its own, or no release at all).
@@ -122,6 +130,8 @@ export function MatchCheck({
           0,
         )
         const look = certainty(found)
+        // Spotify gave an answer for this song (it may not have it): only then is anything fixed on its own.
+        const asked = match.spotifyState === 'ok' && match.spotifyMissed === missed
         const best = found[0]
         const ours = new Set(performers.map(fold))
         const sameSong = (f: Found) => bare(f.title) === bare(best?.title ?? s.title) && f.artists.some((a) => ours.has(fold(a)))
@@ -136,9 +146,10 @@ export function MatchCheck({
             : savedKind === 'Đĩa đơn' || (!!album && bare(album.title) === bare(s.title)))
         const ref = found.find(onThis) ?? best
         const onRelease = !!ref && onThis(ref)
-        // Spotify not reachable: Apple Music alone can disagree with it (Ng'bthg is 2016 there, 2017 on Spotify), so
-        // nothing is fixed on its own then, only shown.
-        const sure = spotifyState === 'ok' && look === 'sure' && !!ref && ref.score >= SURE
+        // Fixed only as Spotify has it: Apple Music alone can disagree with it (Ng'bthg is 2016 there, 2017 on Spotify),
+        // so what only Apple Music says, or anything while Spotify didn't answer, is shown and left for the admin.
+        const known = asked && look === 'sure' && !!ref && ref.score >= SURE
+        const sure = known && ref.source !== 'apple'
         const diffs: Result['diffs'] = []
         const fix: Partial<SongFields> = {}
         const albumFix: AlbumFix[] = []
@@ -213,12 +224,16 @@ export function MatchCheck({
           // Genre (Apple Music's; Spotify has none for songs): only where none was chosen yet.
           const genre = genreFrom(copies.find((f) => f.genre)?.genre ?? ref.genre)
           if (genre && !s.genre) {
-            diffs.push(['Thể loại', 'chưa có', genreName(genre), sure])
-            if (sure) fix.genre = genre
+            diffs.push(['Thể loại', 'chưa có', genreName(genre), known])
+            if (known) fix.genre = genre
           }
-          if (genre && sure && onRelease && album && !album.genre)
+          if (genre && known && onRelease && album && !album.genre)
             albumFix.push({ id: album.id, title: album.title, field: 'genre', from: null, to: genre })
         }
+        if (!asked && match.spotifyState !== 'off' && match.spotifyState !== 'old')
+          notes.push(`Spotify chưa trả lời bài này${match.spotifyWhy ? ` (${match.spotifyWhy})` : ''}: chưa sửa gì, bấm “Hỏi lại Spotify”.`)
+        else if (asked && ref?.source === 'apple' && diffs.some((d) => d[0] !== 'Thể loại'))
+          notes.push('Chỉ Apple Music có bài này, Spotify không có: không tự sửa theo Apple Music.')
         const verdict: Verdict = look === 'none' ? 'none' : look === 'likely' ? 'likely' : diffs.length ? 'diff' : 'same'
         r = {
           id: s.id,
@@ -230,16 +245,18 @@ export function MatchCheck({
           was,
           releases,
           notes,
+          asked,
           ...(addArtists.length ? { addArtists } : {}),
           ...(albumFix.length ? { albumFix } : {}),
           ...(Object.keys(fix).length ? { fix } : {}),
         }
       } catch {
-        r = { id: s.id, title: s.title, performers: s.performers, verdict: 'error', diffs: [], was, releases: [], notes: [] }
+        r = { id: s.id, title: s.title, performers: s.performers, verdict: 'error', diffs: [], was, releases: [], notes: [], asked: false }
       }
-      setResults((rs) => [...rs, r])
+      setResults((rs) => (only ? rs.map((x) => (x.id === r.id ? r : x)) : [...rs, r]))
       setDone(i + 1)
-      setSpotify(spotifyState)
+      setSpotify(match.spotifyState)
+      setVersion(match.spotifyVersion)
     }
     setPhase('finished')
   }
@@ -381,6 +398,8 @@ export function MatchCheck({
   }
 
   const count = (v: Verdict) => results.filter((r) => r.verdict === v).length
+  // Songs Spotify gave no answer for while it was otherwise reachable.
+  const unasked = spotify === 'ok' || spotify === 'unknown' ? results.filter((r) => !r.asked && r.verdict !== 'error') : []
   const fromBoth = results.filter((r) => r.best?.source === 'both').length
   const needsLook = (r: Result) => r.verdict !== 'same' || r.notes.length > 0
   const pick: Record<Filter, (r: Result) => boolean> = {
@@ -438,10 +457,11 @@ export function MatchCheck({
             <>
               <b>{phase === 'running' ? 'Đang kiểm tra' : 'Đã kiểm tra'}</b>{' '}
               <span className="text-subdued tabular-nums">
-                {done}/{songs.length} · {count('same')} khớp · {count('diff')} khác · {count('likely')} chưa chắc · {count('none')} không
-                tìm thấy{count('error') > 0 && ` · ${count('error')} lỗi mạng`} · {fromBoth} bài cả hai nguồn cùng có
+                {done}/{total} · {count('same')} khớp · {count('diff')} khác · {count('likely')} chưa chắc · {count('none')} không tìm thấy
+                {count('error') > 0 && ` · ${count('error')} lỗi mạng`} · {fromBoth} bài cả hai nguồn cùng có
                 {multi > 0 && ` · ${multi} bài vừa có đĩa đơn vừa nằm trong album/EP`}
-                {spotify === 'off' && ' · không hỏi được Spotify (thiếu khóa Spotify trong Supabase)'}
+                {spotify === 'off' && ' · không hỏi được Spotify (thiếu khóa Spotify, hoặc chưa đăng nhập tài khoản quản trị)'}
+                {unasked.length > 0 && ` · Spotify chưa trả lời ${unasked.length} bài`}
               </span>
             </>
           )}
@@ -469,11 +489,32 @@ export function MatchCheck({
         <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10">
           <div
             className="bg-brand h-full rounded-full transition-[width] duration-500"
-            style={{ width: `${Math.round((done / Math.max(1, songs.length)) * 100)}%` }}
+            style={{ width: `${Math.round((done / Math.max(1, total)) * 100)}%` }}
           />
         </div>
       )}
       {spotify === 'old' && <UpdateFunction />}
+      {spotify === 'ok' && version > 0 && version < 5 && (
+        <UpdateFunction why="(bản 4) nên khi Spotify đang bận, Studio không biết và tưởng Spotify không có bài (lúc đó sẽ thấy 0 bài cả hai nguồn cùng có). Bản 5 báo rõ Spotify đang bận để Studio tự hỏi lại." />
+      )}
+      {phase === 'finished' && unasked.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-400/[0.07] p-3 text-sm ring-1 ring-amber-300/20">
+          <span className="min-w-[14rem] flex-1">
+            <b>Spotify chưa trả lời {unasked.length} bài</b>{' '}
+            <span className="text-subdued">
+              {match.spotifyWhy ? `(${match.spotifyWhy}). ` : ''}Những bài này chưa sửa gì. Bấm Hỏi lại để chỉ kiểm tra lại các bài đó.
+            </span>
+          </span>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void check(new Set(unasked.map((r) => r.id)))}
+            className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/15 transition hover:bg-white/10 disabled:opacity-60"
+          >
+            <ScanSearch size={15} /> Hỏi lại Spotify {unasked.length} bài
+          </button>
+        </div>
+      )}
       {phase !== 'idle' && (spotify === 'off' || spotify === 'old') && (
         <p className="mt-2 text-xs text-amber-300">
           Không hỏi được Spotify nên chỉ so với Apple Music và không tự sửa gì: Apple Music đôi khi ghi khác Spotify (năm, tên có “feat.”).
@@ -500,8 +541,9 @@ export function MatchCheck({
               <>
                 <b>Sửa {toFix.length} bài cho giống Spotify và Apple Music</b>{' '}
                 <span className="text-subdued">
-                  Sẽ sửa: {plan.map(([n, what]) => `${n} ${what}`).join(', ')}. Chỉ những bài nhận ra chắc chắn, bỏ tích ở bài nào thì bài
-                  đó giữ nguyên. Không xoá gì, không chuyển bài sang bản phát hành khác, không gỡ nghệ sĩ.
+                  Sẽ sửa: {plan.map(([n, what]) => `${n} ${what}`).join(', ')}. Chỉ sửa theo Spotify (Apple Music chỉ dùng cho thể loại),
+                  chỉ những bài nhận ra chắc chắn, bỏ tích ở bài nào thì bài đó giữ nguyên. Không xoá gì, không chuyển bài sang bản phát
+                  hành khác, không gỡ nghệ sĩ.
                   {manual > 0 && ` ${manual} bài có chỗ ghi "sửa tay" bên dưới.`}
                 </span>
               </>
@@ -626,7 +668,7 @@ export function MatchCheck({
                   )
                 )
               })()}
-              {r.verdict === 'none' && spotify === 'ok' && fold(r.title) === fold(r.performers.split(',')[0] ?? '') && (
+              {r.verdict === 'none' && r.asked && fold(r.title) === fold(r.performers.split(',')[0] ?? '') && (
                 <p className="mt-1 text-amber-300">Tên bài đang trùng tên nghệ sĩ: có thể bài này bị đặt sai tên khi đăng.</p>
               )}
             </li>
